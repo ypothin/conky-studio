@@ -7,8 +7,9 @@ qui vise à fonctionner sur un maximum d'environnements : X11, Wayland (layer-sh
 
 ```
 crates/
-├── core/   bibliothèque : thèmes, détection du backend, processus conky
-└── cli/    binaire `conky-studio`
+├── core/   bibliothèque : thèmes, backends, processus, réglages, autostart
+├── cli/    binaire `conky-studio` (ligne de commande)
+└── gui/    binaire `conky-studio-gui` (GTK4 / libadwaita)
 ```
 
 ## Backends
@@ -28,6 +29,18 @@ dans `$XDG_RUNTIME_DIR/conky-studio/` qui charge le thème (`dofile`) puis ajust
 ```bash
 sudo dnf install conky rust cargo
 ```
+
+## Interface graphique
+
+```bash
+sudo dnf install gtk4-devel libadwaita-devel   # dépendances de compilation
+cargo run -p conky-studio-gui
+```
+
+Pour chaque thème : interrupteur lancer/arrêter, couche d'affichage, écran, et accès
+rapide à la config, au dossier et au journal. L'état est resynchronisé toutes les 2 s
+avec les processus (un conky lancé ou arrêté depuis la CLI apparaît dans l'interface).
+Le démarrage automatique s'active d'un clic (il utilise le programme `conky-studio`).
 
 ## Utilisation
 
@@ -78,7 +91,7 @@ Les journaux de conky sont dans `$XDG_RUNTIME_DIR/conky-studio/*.log`.
 1. ~~Core + CLI : découverte, détection du backend, start/stop~~
    - ~~Réglages persistants par widget, `set` et `restore`~~
 2. Édition des configs (position, transparence, taille) avec `full_moon`
-3. Interface GTK4 / libadwaita
+3. ~~Interface GTK4 / libadwaita~~ (première version)
 4. ~~Démarrage automatique (service `systemd --user` ou XDG autostart)~~
 5. Extension GNOME Shell
 6. Convertisseur 1.9 → 1.10, multi-écran, éditeur visuel de position
