@@ -20,6 +20,12 @@ pub enum Error {
     #[error("le thème « {0} » est déjà lancé")]
     AlreadyRunning(String),
 
+    #[error("fichier de réglages invalide ({}) : {message}", .path.display())]
+    InvalidSettings { path: PathBuf, message: String },
+
+    #[error("conky ne s'est pas arrêté à temps (PID {0})")]
+    StopTimeout(u32),
+
     #[error("conky s'est arrêté juste après son lancement (voir le journal : {})", .log.display())]
     ConkyExited { log: PathBuf },
 }

@@ -238,6 +238,26 @@ pub fn stop_pid(pid: u32) -> Result<()> {
     Ok(())
 }
 
+/// Arrête les instances d'un thème et attend qu'elles aient disparu
+/// (utile avant de relancer avec d'autres réglages).
+pub fn stop_and_wait(theme: &Theme, timeout: Duration) -> Result<usize> {
+    let instances = instances_of(theme);
+    for r in &instances {
+        stop_pid(r.pid)?;
+    }
+    let deadline = std::time::Instant::now() + timeout;
+    loop {
+        let left = instances_of(theme);
+        match left.first() {
+            None => return Ok(instances.len()),
+            Some(r) if std::time::Instant::now() >= deadline => {
+                return Err(Error::StopTimeout(r.pid));
+            }
+            Some(_) => thread::sleep(Duration::from_millis(50)),
+        }
+    }
+}
+
 /// Arrête toutes les instances d'un thème. Renvoie le nombre arrêté.
 pub fn stop(theme: &Theme) -> Result<usize> {
     let instances = instances_of(theme);

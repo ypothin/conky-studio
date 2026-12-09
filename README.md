@@ -32,15 +32,22 @@ sudo dnf install conky rust cargo
 ## Utilisation
 
 ```bash
-cargo run -- detect          # environnement et backend détectés
-cargo run -- list            # thèmes installés (● = lancé)
-cargo run -- start gotham    # lance un thème (nom, morceau de nom ou chemin)
-cargo run -- start gotham --layer above   # toujours visible au-dessus des fenêtres
-cargo run -- start gotham --screen 1      # sur le 2ᵉ écran (ordre de `xrandr --listmonitors`)
-cargo run -- status          # conky en cours
-cargo run -- stop gotham     # arrête un thème
-cargo run -- stop --all      # arrête tous les conky
+cargo run -- detect                       # environnement et backend détectés
+cargo run -- list                         # thèmes installés (● lancé, ↻ relancé par restore)
+cargo run -- start gotham                 # lance un thème avec ses réglages mémorisés
+cargo run -- start gotham --layer above   # … en le gardant au-dessus des fenêtres
+cargo run -- start gotham --screen 1      # … sur le 2ᵉ écran (ordre de `xrandr --listmonitors`)
+cargo run -- set gotham                   # affiche les réglages d'un thème
+cargo run -- set gotham --layer desktop   # modifie les réglages (relance s'il tourne)
+cargo run -- status                       # conky en cours
+cargo run -- stop gotham                  # arrête un thème et le retire de restore
+cargo run -- stop --all                   # arrête tous les conky
+cargo run -- restore                      # relance tous les widgets actifs
 ```
+
+Les réglages de chaque widget (couche, écran, mode brut, présence dans `restore`) sont
+mémorisés dans `~/.config/conky-studio/settings.toml`. Une option non précisée garde sa
+valeur mémorisée ; `--any-screen` et `--no-raw` annulent `--screen` et `--raw`.
 
 Sous GNOME, la couche `desktop` (par défaut) range le widget sous toutes les fenêtres :
 il n'est visible que sur un bureau dégagé. Utilise `--layer above` pour le garder visible.
@@ -50,6 +57,7 @@ Les journaux de conky sont dans `$XDG_RUNTIME_DIR/conky-studio/*.log`.
 ## Feuille de route
 
 1. ~~Core + CLI : découverte, détection du backend, start/stop~~
+   - ~~Réglages persistants par widget, `set` et `restore`~~
 2. Édition des configs (position, transparence, taille) avec `full_moon`
 3. Interface GTK4 / libadwaita
 4. Démarrage automatique (service `systemd --user`)

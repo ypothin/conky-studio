@@ -3,6 +3,8 @@
 use std::env;
 use std::fmt;
 
+use serde::{Deserialize, Serialize};
+
 /// Façon dont conky doit s'afficher dans la session courante.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Backend {
@@ -27,7 +29,8 @@ impl fmt::Display for Backend {
 }
 
 /// Couche d'affichage d'un widget par rapport aux fenêtres.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Layer {
     /// Sous les fenêtres, posé sur le bureau (comportement classique).
     /// Sous GNOME, le widget est donc caché dès qu'une fenêtre le recouvre.
