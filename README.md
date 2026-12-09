@@ -30,6 +30,16 @@ dans `$XDG_RUNTIME_DIR/conky-studio/` qui charge le thème (`dofile`) puis ajust
 sudo dnf install conky rust cargo
 ```
 
+## Installation
+
+```bash
+sudo dnf install conky rust cargo gtk4-devel libadwaita-devel
+./install.sh                 # binaires dans ~/.local/bin, entrée du menu Applications + icône
+./install.sh --uninstall     # désinstalle (garde réglages et démarrage automatique)
+```
+
+`PREFIX=/autre/chemin ./install.sh` change le dossier d'installation (par défaut `~/.local`).
+
 ## Interface graphique
 
 ```bash

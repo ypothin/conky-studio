@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=conky-studio
+GenericName=Gestionnaire de widgets Conky
+GenericName[en]=Conky widget manager
+Comment=Lancer, configurer et démarrer automatiquement vos widgets Conky
+Comment[en]=Launch, configure and autostart your Conky widgets
+Exec=@BINDIR@/conky-studio-gui
+Icon=io.github.conky_studio.ConkyStudio
+Terminal=false
+Categories=GTK;Settings;DesktopSettings;
+Keywords=conky;widget;desktop;monitor;bureau;système;system;
+StartupNotify=true
