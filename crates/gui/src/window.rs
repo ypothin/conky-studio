@@ -7,18 +7,38 @@
 use std::cell::{Cell, RefCell};
 use std::path::Path;
 use std::rc::{Rc, Weak};
+use std::time::Duration;
 
 use adw::prelude::*;
 use conky_studio_core::autostart;
-use conky_studio_core::backend::{self, Backend, Layer};
-use conky_studio_core::manager::{self, Launched};
+use conky_studio_core::backend::{self, Alignment, Backend, Layer};
+use conky_studio_core::manager::{self, Applied, Launched};
 use conky_studio_core::process;
 use conky_studio_core::settings::{Settings, WidgetSettings};
 use conky_studio_core::theme::{self, ConfigFormat, Theme};
+use conky_studio_core::theme_config::{self, ThemeConfig};
 use gtk::{gio, glib};
 
 /// Intervalle de synchronisation de l'état des widgets avec les processus.
 const SYNC_INTERVAL_SECS: u32 = 2;
+
+/// Attente après le dernier changement d'un curseur ou d'un champ numérique
+/// avant d'appliquer la valeur (évite de recharger conky à chaque cran).
+const DEBOUNCE: Duration = Duration::from_millis(400);
+
+/// Planifie `f` après [`DEBOUNCE`], en annulant l'appel précédent encore en attente.
+fn debounce(slot: &Rc<RefCell<Option<glib::SourceId>>>, f: impl FnOnce() + 'static) {
+    if let Some(id) = slot.borrow_mut().take() {
+        id.remove();
+    }
+    let pending = slot.clone();
+    let id = glib::timeout_add_local_once(DEBOUNCE, move || {
+        // Le délai est écoulé : l'identifiant ne doit plus être annulé.
+        pending.borrow_mut().take();
+        f();
+    });
+    *slot.borrow_mut() = Some(id);
+}
 
 const LAYERS: [(Layer, &str); 2] = [
     (Layer::Desktop, "Sur le bureau"),
@@ -28,6 +48,7 @@ const LAYERS: [(Layer, &str); 2] = [
 /// Une ligne de thème, gardée pour synchroniser son interrupteur.
 struct Row {
     theme: Theme,
+    expander: adw::ExpanderRow,
     switch: gtk::Switch,
     handler: glib::SignalHandlerId,
 }
@@ -324,7 +345,8 @@ impl Ui {
                 .iter()
                 .any(|r| r.config.as_deref() == Some(t.path.as_path()));
             let w = settings.get_or_default(&t.path);
-            group.add(&self.theme_row(t, &w, on, monitors));
+            let cfg = theme_config::read(&t);
+            group.add(&self.theme_row(t, &w, &cfg, on, monitors));
         }
 
         self.page.add(&group);
@@ -335,6 +357,7 @@ impl Ui {
         self: &Rc<Self>,
         theme: Theme,
         w: &WidgetSettings,
+        cfg: &ThemeConfig,
         running: bool,
         monitors: u32,
     ) -> adw::ExpanderRow {
@@ -401,6 +424,8 @@ impl Ui {
         });
         row.add_row(&screen_row);
 
+        self.add_placement_rows(&row, &theme, w, cfg, legacy);
+
         if legacy {
             row.add_row(
                 &adw::ActionRow::builder()
@@ -415,10 +440,141 @@ impl Ui {
 
         self.rows.borrow_mut().push(Row {
             theme,
+            expander: row.clone(),
             switch,
             handler,
         });
         row
+    }
+
+    /// Lignes position, décalages et opacité du fond. Une valeur non modifiée
+    /// reste celle du thème (affichée en sous-titre).
+    fn add_placement_rows(
+        self: &Rc<Self>,
+        row: &adw::ExpanderRow,
+        theme: &Theme,
+        w: &WidgetSettings,
+        cfg: &ThemeConfig,
+        ignored: bool,
+    ) {
+        // Position.
+        let theme_alignment = cfg
+            .alignment
+            .map_or("par défaut".to_owned(), |a| a.label().to_lowercase());
+        let mut names = vec![format!("Comme le thème ({theme_alignment})")];
+        names.extend(Alignment::ALL.iter().map(|a| a.label().to_owned()));
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        let selected = w
+            .alignment
+            .and_then(|a| Alignment::ALL.iter().position(|x| *x == a))
+            .map_or(0, |i| i as u32 + 1);
+        let align_row = adw::ComboRow::builder()
+            .title("Position")
+            .model(&gtk::StringList::new(&names))
+            .selected(selected)
+            .sensitive(!ignored)
+            .build();
+        let (weak, t) = (Rc::downgrade(self), theme.clone());
+        align_row.connect_selected_notify(move |combo| {
+            let alignment = combo
+                .selected()
+                .checked_sub(1)
+                .and_then(|i| Alignment::ALL.get(i as usize).copied());
+            apply(&weak, &t, move |w| w.alignment = alignment);
+        });
+        row.add_row(&align_row);
+
+        // Décalages (en pixels depuis le bord choisi).
+        let gap_row = |title: &str, current: Option<i32>, theme_value: Option<i32>| {
+            let spin = adw::SpinRow::with_range(-2000.0, 8000.0, 1.0);
+            spin.set_title(title);
+            spin.set_subtitle(&format!("Thème : {} px", theme_value.unwrap_or(0)));
+            spin.set_value(f64::from(current.or(theme_value).unwrap_or(0)));
+            spin.set_sensitive(!ignored);
+            spin
+        };
+        let gap_x = gap_row("Décalage horizontal", w.gap_x, cfg.gap_x);
+        let gap_y = gap_row("Décalage vertical", w.gap_y, cfg.gap_y);
+        for (spin, horizontal) in [(&gap_x, true), (&gap_y, false)] {
+            let (weak, t) = (Rc::downgrade(self), theme.clone());
+            let pending = Rc::new(RefCell::new(None));
+            spin.connect_value_notify(move |spin| {
+                let value = spin.value().round() as i32;
+                let (weak, t) = (weak.clone(), t.clone());
+                debounce(&pending, move || {
+                    apply(&weak, &t, move |w| {
+                        if horizontal {
+                            w.gap_x = Some(value);
+                        } else {
+                            w.gap_y = Some(value);
+                        }
+                    });
+                });
+            });
+            row.add_row(spin);
+        }
+
+        // Opacité du fond (le texte reste opaque).
+        let scale = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 100.0, 5.0);
+        scale.set_value(f64::from(w.opacity.unwrap_or_else(|| cfg.opacity())));
+        scale.set_digits(0);
+        scale.set_draw_value(true);
+        scale.set_value_pos(gtk::PositionType::Left);
+        scale.set_width_request(220);
+        scale.set_valign(gtk::Align::Center);
+        scale.set_sensitive(!ignored);
+        let opacity_row = adw::ActionRow::builder()
+            .title("Opacité du fond")
+            .subtitle(format!("En %, thème : {} %", cfg.opacity()))
+            .build();
+        opacity_row.add_suffix(&scale);
+        let (weak, t) = (Rc::downgrade(self), theme.clone());
+        let pending = Rc::new(RefCell::new(None));
+        scale.connect_value_changed(move |scale| {
+            let value = scale.value().round().clamp(0.0, 100.0) as u8;
+            let (weak, t) = (weak.clone(), t.clone());
+            debounce(&pending, move || apply(&weak, &t, move |w| w.opacity = Some(value)));
+        });
+        row.add_row(&opacity_row);
+
+        // Retour aux valeurs du thème.
+        let reset = gtk::Button::builder()
+            .label("Réinitialiser")
+            .valign(gtk::Align::Center)
+            .sensitive(!ignored)
+            .build();
+        let reset_row = adw::ActionRow::builder()
+            .title("Position et transparence du thème")
+            .subtitle("Oublie les réglages ci-dessus")
+            .build();
+        reset_row.add_suffix(&reset);
+        let (weak, t) = (Rc::downgrade(self), theme.clone());
+        reset.connect_clicked(move |_| {
+            let (weak, t) = (weak.clone(), t.clone());
+            spawn(
+                {
+                    let t = t.clone();
+                    move || manager::update(&t, WidgetSettings::reset_placement)
+                },
+                move |res| {
+                    let Some(ui) = weak.upgrade() else { return };
+                    if let Err(e) = res {
+                        ui.toast(&format!("Erreur : {e}"));
+                    }
+                    // Recrée la liste pour afficher les valeurs du thème.
+                    ui.reload_themes();
+                    ui.expand(&t);
+                },
+            );
+        });
+        row.add_row(&reset_row);
+    }
+
+    /// Déplie la ligne d'un thème.
+    fn expand(&self, theme: &Theme) {
+        if let Some(r) = self.rows.borrow().iter().find(|r| r.theme.path == theme.path) {
+            r.expander.set_expanded(true);
+        }
     }
 
     /// Ligne « Fichiers » : modifier la config, ouvrir le dossier, journal.
@@ -536,11 +692,12 @@ fn apply(weak: &Weak<Ui>, theme: &Theme, edit: impl FnOnce(&mut WidgetSettings) 
         move |res| {
             let Some(ui) = weak.upgrade() else { return };
             match res {
-                Ok((_, Some(launched))) => {
+                Ok((_, Applied::Restarted(launched))) => {
                     ui.show_warnings(&launched);
                     ui.toast("Widget relancé avec les nouveaux réglages");
                 }
-                Ok((_, None)) => {}
+                // Appliqué à chaud ou simplement enregistré : rien à signaler.
+                Ok((_, Applied::Reloaded | Applied::Saved)) => {}
                 Err(e) => ui.toast(&format!("Erreur : {e}")),
             }
             ui.sync_switches();

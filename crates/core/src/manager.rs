@@ -7,6 +7,7 @@
 
 use std::fmt;
 use std::path::PathBuf;
+use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
 use crate::backend::{self, Backend, Layer};
@@ -17,6 +18,16 @@ use crate::{Error, Result};
 
 /// Délai laissé à conky pour s'arrêter avant de le relancer.
 const RESTART_TIMEOUT: Duration = Duration::from_secs(3);
+
+/// Sérialise les opérations : l'interface peut en lancer plusieurs à la suite
+/// (curseur déplacé, interrupteur…) et elles lisent puis réécrivent les
+/// réglages et les processus.
+static OPERATIONS: Mutex<()> = Mutex::new(());
+
+fn lock() -> MutexGuard<'static, ()> {
+    // Une opération qui a paniqué ne laisse pas d'état incohérent ici.
+    OPERATIONS.lock().unwrap_or_else(|e| e.into_inner())
+}
 
 /// Réglage demandé mais sans effet dans la situation actuelle.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -79,6 +90,7 @@ pub fn start(
     theme: &Theme,
     edit: impl FnOnce(&mut WidgetSettings),
 ) -> Result<(Launched, WidgetSettings)> {
+    let _guard = lock();
     if process::is_running(theme) {
         return Err(Error::AlreadyRunning(theme.name.clone()));
     }
@@ -93,12 +105,24 @@ pub fn start(
     Ok((launched, w))
 }
 
-/// Modifie les réglages d'un thème et le relance s'il tourne.
-/// Renvoie les nouveaux réglages et le lancement éventuel.
+/// Comment de nouveaux réglages ont été appliqués.
+#[derive(Debug, Clone)]
+pub enum Applied {
+    /// Le thème ne tourne pas : réglages seulement enregistrés.
+    Saved,
+    /// Appliqués à chaud : conky a rechargé sa config, sans redémarrer.
+    Reloaded,
+    /// conky a dû être redémarré.
+    Restarted(Launched),
+}
+
+/// Modifie les réglages d'un thème et les applique s'il tourne : à chaud si
+/// possible, sinon en le redémarrant.
 pub fn update(
     theme: &Theme,
     edit: impl FnOnce(&mut WidgetSettings),
-) -> Result<(WidgetSettings, Option<Launched>)> {
+) -> Result<(WidgetSettings, Applied)> {
+    let _guard = lock();
     let mut settings = Settings::load()?;
     let mut w = settings.get_or_default(&theme.path);
     edit(&mut w);
@@ -106,11 +130,15 @@ pub fn update(
     settings.save()?;
 
     if !process::is_running(theme) {
-        return Ok((w, None));
+        return Ok((w, Applied::Saved));
+    }
+    let backend = backend::detect().backend;
+    if process::reload(theme, backend, &w.options(), w.raw)? {
+        return Ok((w, Applied::Reloaded));
     }
     process::stop_and_wait(theme, RESTART_TIMEOUT)?;
-    let launched = launch(theme, &w, backend::detect().backend)?;
-    Ok((w, Some(launched)))
+    let launched = launch(theme, &w, backend)?;
+    Ok((w, Applied::Restarted(launched)))
 }
 
 /// Résultat d'un arrêt.
@@ -124,6 +152,7 @@ pub struct Stopped {
 
 /// Arrête un thème et le retire de `restore`.
 pub fn stop(theme: &Theme) -> Result<Stopped> {
+    let _guard = lock();
     let instances = process::stop(theme)?;
     let mut settings = Settings::load()?;
     let mut was_enabled = false;
@@ -144,6 +173,7 @@ pub fn stop(theme: &Theme) -> Result<Stopped> {
 /// Arrête tous les conky et retire tous les widgets de `restore`.
 /// Renvoie le nombre de processus arrêtés.
 pub fn stop_all() -> Result<usize> {
+    let _guard = lock();
     let running = process::running();
     for r in &running {
         process::stop_pid(r.pid)?;
@@ -172,6 +202,7 @@ impl RestoreReport {
 
 /// Relance tous les widgets marqués pour `restore` qui ne tournent pas.
 pub fn restore() -> Result<RestoreReport> {
+    let _guard = lock();
     let settings = Settings::load()?;
     let backend = backend::detect().backend;
     let mut report = RestoreReport::default();

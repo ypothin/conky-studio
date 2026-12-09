@@ -62,18 +62,24 @@ cargo run -- start gotham --layer above   # … en le gardant au-dessus des fen�
 cargo run -- start gotham --screen 1      # … sur le 2ᵉ écran (ordre de `xrandr --listmonitors`)
 cargo run -- set gotham                   # affiche les réglages d'un thème
 cargo run -- set gotham --layer desktop   # modifie les réglages (relance s'il tourne)
+cargo run -- set gotham --align top-right --gap-x 40 --opacity 60   # position, décalage, fond
+cargo run -- set gotham --reset-placement # revient à la position et au fond du thème
 cargo run -- status                       # conky en cours
 cargo run -- stop gotham                  # arrête un thème et le retire de restore
 cargo run -- stop --all                   # arrête tous les conky
 cargo run -- restore                      # relance tous les widgets actifs
 ```
 
-Les réglages de chaque widget (couche, écran, mode brut, présence dans `restore`) sont
+Les réglages de chaque widget (couche, écran, position, décalages, opacité du fond, mode brut, présence dans `restore`) sont
 mémorisés dans `~/.config/conky-studio/settings.toml`. Une option non précisée garde sa
 valeur mémorisée ; `--any-screen` et `--no-raw` annulent `--screen` et `--raw`.
 
 Sous GNOME, la couche `desktop` (par défaut) range le widget sous toutes les fenêtres :
 il n'est visible que sur un bureau dégagé. Utilise `--layer above` pour le garder visible.
+
+Position, décalages et opacité sont **appliqués à chaud** : conky-studio réécrit le
+wrapper et conky recharge sa config sans redémarrer. Les valeurs d'origine du thème sont
+lues sans exécuter son code (analyse syntaxique avec `full_moon`).
 
 ## Démarrage automatique
 
@@ -100,7 +106,7 @@ Les journaux de conky sont dans `$XDG_RUNTIME_DIR/conky-studio/*.log`.
 
 1. ~~Core + CLI : découverte, détection du backend, start/stop~~
    - ~~Réglages persistants par widget, `set` et `restore`~~
-2. Édition des configs (position, transparence, taille) avec `full_moon`
+2. ~~Position, décalages et transparence (appliqués à chaud)~~ — reste : enregistrer dans le thème lui-même
 3. ~~Interface GTK4 / libadwaita~~ (première version)
 4. ~~Démarrage automatique (service `systemd --user` ou XDG autostart)~~
 5. Extension GNOME Shell

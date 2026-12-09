@@ -3,11 +3,11 @@ use std::path::Path;
 use anyhow::{Result, bail};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use conky_studio_core::autostart::{self, Method};
-use conky_studio_core::backend::{self, Backend, Layer};
-use conky_studio_core::manager::{self, Launched};
+use conky_studio_core::backend::{self, Alignment, Backend, Layer};
+use conky_studio_core::manager::{self, Applied, Launched};
 use conky_studio_core::process;
 use conky_studio_core::settings::{Settings, WidgetSettings};
-use conky_studio_core::theme;
+use conky_studio_core::{theme, theme_config};
 
 #[derive(Parser)]
 #[command(name = "conky-studio", version, about = "Gestionnaire de thèmes Conky")]
@@ -105,6 +105,21 @@ struct WidgetArgs {
     /// Annule --raw
     #[arg(long)]
     no_raw: bool,
+    /// Position du widget à l'écran
+    #[arg(long, value_enum)]
+    align: Option<AlignArg>,
+    /// Décalage horizontal depuis le bord, en pixels
+    #[arg(long, value_name = "PX", allow_negative_numbers = true)]
+    gap_x: Option<i32>,
+    /// Décalage vertical depuis le bord, en pixels
+    #[arg(long, value_name = "PX", allow_negative_numbers = true)]
+    gap_y: Option<i32>,
+    /// Opacité du fond, de 0 (transparent) à 100 (opaque) ; le texte reste opaque
+    #[arg(long, value_name = "%", value_parser = clap::value_parser!(u8).range(0..=100))]
+    opacity: Option<u8>,
+    /// Revient à la position et à la transparence du thème
+    #[arg(long, conflicts_with_all = ["align", "gap_x", "gap_y", "opacity"])]
+    reset_placement: bool,
 }
 
 impl WidgetArgs {
@@ -114,6 +129,11 @@ impl WidgetArgs {
             && !self.any_screen
             && !self.raw
             && !self.no_raw
+            && self.align.is_none()
+            && self.gap_x.is_none()
+            && self.gap_y.is_none()
+            && self.opacity.is_none()
+            && !self.reset_placement
     }
 
     fn apply(&self, w: &mut WidgetSettings) {
@@ -131,6 +151,50 @@ impl WidgetArgs {
         }
         if self.no_raw {
             w.raw = false;
+        }
+        if self.reset_placement {
+            w.reset_placement();
+        }
+        if let Some(align) = self.align {
+            w.alignment = Some(align.into());
+        }
+        if let Some(x) = self.gap_x {
+            w.gap_x = Some(x);
+        }
+        if let Some(y) = self.gap_y {
+            w.gap_y = Some(y);
+        }
+        if let Some(opacity) = self.opacity {
+            w.opacity = Some(opacity);
+        }
+    }
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum AlignArg {
+    TopLeft,
+    TopMiddle,
+    TopRight,
+    MiddleLeft,
+    Center,
+    MiddleRight,
+    BottomLeft,
+    BottomMiddle,
+    BottomRight,
+}
+
+impl From<AlignArg> for Alignment {
+    fn from(a: AlignArg) -> Self {
+        match a {
+            AlignArg::TopLeft => Alignment::TopLeft,
+            AlignArg::TopMiddle => Alignment::TopMiddle,
+            AlignArg::TopRight => Alignment::TopRight,
+            AlignArg::MiddleLeft => Alignment::MiddleLeft,
+            AlignArg::Center => Alignment::MiddleMiddle,
+            AlignArg::MiddleRight => Alignment::MiddleRight,
+            AlignArg::BottomLeft => Alignment::BottomLeft,
+            AlignArg::BottomMiddle => Alignment::BottomMiddle,
+            AlignArg::BottomRight => Alignment::BottomRight,
         }
     }
 }
@@ -188,10 +252,25 @@ fn describe(w: &WidgetSettings) -> String {
         Layer::Desktop => "bureau",
         Layer::Above => "premier plan",
     };
-    match w.screen {
-        Some(n) => format!("{layer}, écran {n}"),
-        None => layer.into(),
+    let mut parts = vec![layer.to_owned()];
+    if let Some(n) = w.screen {
+        parts.push(format!("écran {n}"));
     }
+    if let Some(a) = w.alignment {
+        parts.push(a.label().to_lowercase());
+    }
+    match (w.gap_x, w.gap_y) {
+        (None, None) => {}
+        (x, y) => parts.push(format!(
+            "décalage {}×{}",
+            x.map_or("thème".into(), |v| v.to_string()),
+            y.map_or("thème".into(), |v| v.to_string())
+        )),
+    }
+    if let Some(o) = w.opacity {
+        parts.push(format!("fond {o} %"));
+    }
+    parts.join(", ")
 }
 
 /// Affiche les avertissements d'un lancement.
@@ -280,18 +359,30 @@ fn set(query: &str, opts: &WidgetArgs) -> Result<()> {
 
     if opts.is_empty() {
         let w = Settings::load()?.get_or_default(&t.path);
+        let cfg = theme_config::read(&t);
         println!("« {} »", t.name);
         println!("  réglages : {}", describe(&w));
+        println!(
+            "  thème    : {}, décalage {}×{}, fond {} %",
+            cfg.alignment.map_or("position par défaut", |a| a.label()).to_lowercase(),
+            cfg.gap_x.unwrap_or(0),
+            cfg.gap_y.unwrap_or(0),
+            cfg.opacity()
+        );
         println!("  restore  : {}", if w.enabled { "oui" } else { "non" });
         println!("  lancé    : {}", if process::is_running(&t) { "oui" } else { "non" });
         return Ok(());
     }
 
-    let (w, launched) = manager::update(&t, |w| opts.apply(w))?;
+    let (w, applied) = manager::update(&t, |w| opts.apply(w))?;
     println!("✓ Réglages de « {} » : {}", t.name, describe(&w));
-    if let Some(launched) = launched {
-        print_warnings(&launched);
-        println!("  relancé (PID {})", launched.pid);
+    match applied {
+        Applied::Saved => {}
+        Applied::Reloaded => println!("  appliqués à chaud (conky recharge sa config)"),
+        Applied::Restarted(launched) => {
+            print_warnings(&launched);
+            println!("  relancé (PID {})", launched.pid);
+        }
     }
     Ok(())
 }

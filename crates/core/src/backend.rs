@@ -40,12 +40,93 @@ pub enum Layer {
     Above,
 }
 
-/// Options de lancement choisies par l'utilisateur.
-#[derive(Debug, Clone, Copy, Default)]
+/// Position d'un widget à l'écran (réglage `alignment` de conky).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Alignment {
+    TopLeft,
+    TopMiddle,
+    TopRight,
+    MiddleLeft,
+    MiddleMiddle,
+    MiddleRight,
+    BottomLeft,
+    BottomMiddle,
+    BottomRight,
+}
+
+impl Alignment {
+    pub const ALL: [Alignment; 9] = [
+        Alignment::TopLeft,
+        Alignment::TopMiddle,
+        Alignment::TopRight,
+        Alignment::MiddleLeft,
+        Alignment::MiddleMiddle,
+        Alignment::MiddleRight,
+        Alignment::BottomLeft,
+        Alignment::BottomMiddle,
+        Alignment::BottomRight,
+    ];
+
+    /// Nom utilisé par conky.
+    pub fn conky_name(self) -> &'static str {
+        match self {
+            Alignment::TopLeft => "top_left",
+            Alignment::TopMiddle => "top_middle",
+            Alignment::TopRight => "top_right",
+            Alignment::MiddleLeft => "middle_left",
+            Alignment::MiddleMiddle => "middle_middle",
+            Alignment::MiddleRight => "middle_right",
+            Alignment::BottomLeft => "bottom_left",
+            Alignment::BottomMiddle => "bottom_middle",
+            Alignment::BottomRight => "bottom_right",
+        }
+    }
+
+    /// Libellé en français.
+    pub fn label(self) -> &'static str {
+        match self {
+            Alignment::TopLeft => "En haut à gauche",
+            Alignment::TopMiddle => "En haut au centre",
+            Alignment::TopRight => "En haut à droite",
+            Alignment::MiddleLeft => "Au milieu à gauche",
+            Alignment::MiddleMiddle => "Au centre",
+            Alignment::MiddleRight => "Au milieu à droite",
+            Alignment::BottomLeft => "En bas à gauche",
+            Alignment::BottomMiddle => "En bas au centre",
+            Alignment::BottomRight => "En bas à droite",
+        }
+    }
+
+    /// Lit une valeur conky, y compris les formes courtes (`tr`, `bl`…).
+    pub fn from_conky(s: &str) -> Option<Self> {
+        Some(match s.trim() {
+            "top_left" | "tl" => Alignment::TopLeft,
+            "top_middle" | "tm" => Alignment::TopMiddle,
+            "top_right" | "tr" => Alignment::TopRight,
+            "middle_left" | "ml" => Alignment::MiddleLeft,
+            "middle_middle" | "mm" => Alignment::MiddleMiddle,
+            "middle_right" | "mr" => Alignment::MiddleRight,
+            "bottom_left" | "bl" => Alignment::BottomLeft,
+            "bottom_middle" | "bm" => Alignment::BottomMiddle,
+            "bottom_right" | "br" => Alignment::BottomRight,
+            _ => return None,
+        })
+    }
+}
+
+/// Options de lancement choisies par l'utilisateur. `None` : valeur du thème.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct LaunchOptions {
     pub layer: Layer,
     /// Écran (index Xinerama, à partir de 0). `None` : choix de conky.
     pub screen: Option<u32>,
+    pub alignment: Option<Alignment>,
+    /// Décalages horizontal / vertical depuis le bord, en pixels.
+    pub gap_x: Option<i32>,
+    pub gap_y: Option<i32>,
+    /// Opacité du fond, de 0 (transparent) à 100 % (opaque).
+    pub opacity: Option<u8>,
 }
 
 /// Hints X11 d'une fenêtre widget pour une couche donnée.
@@ -98,6 +179,22 @@ impl Backend {
         if let Some(screen) = opts.screen {
             o.push(("xinerama_head", screen.to_string()));
         }
+        if let Some(alignment) = opts.alignment {
+            o.push(("alignment", format!("'{}'", alignment.conky_name())));
+        }
+        if let Some(x) = opts.gap_x {
+            o.push(("gap_x", x.to_string()));
+        }
+        if let Some(y) = opts.gap_y {
+            o.push(("gap_y", y.to_string()));
+        }
+        if let Some(opacity) = opts.opacity {
+            let opacity = u32::from(opacity.min(100));
+            // Le fond ARGB n'affecte que l'arrière-plan : le texte reste opaque.
+            o.push(("own_window_argb_visual", "true".into()));
+            o.push(("own_window_transparent", (opacity == 0).to_string()));
+            o.push(("own_window_argb_value", ((opacity * 255 + 50) / 100).to_string()));
+        }
         o
     }
 }
@@ -117,7 +214,7 @@ mod tests {
         assert!(get(&desktop, "own_window_hints").unwrap().contains("below"));
         let above = b.lua_overrides(&LaunchOptions {
             layer: Layer::Above,
-            screen: None,
+            ..Default::default()
         });
         assert!(get(&above, "own_window_hints").unwrap().contains("above"));
     }
@@ -128,16 +225,46 @@ mod tests {
         assert_eq!(get(&o, "own_window_type"), None);
         let o = Backend::X11.lua_overrides(&LaunchOptions {
             layer: Layer::Above,
-            screen: None,
+            ..Default::default()
         });
         assert_eq!(get(&o, "own_window_type").as_deref(), Some("'normal'"));
     }
 
     #[test]
+    fn placement_and_opacity_overrides() {
+        let o = Backend::XWayland { gnome: true }.lua_overrides(&LaunchOptions {
+            alignment: Some(Alignment::BottomRight),
+            gap_x: Some(-5),
+            opacity: Some(50),
+            ..Default::default()
+        });
+        assert_eq!(get(&o, "alignment").as_deref(), Some("'bottom_right'"));
+        assert_eq!(get(&o, "gap_x").as_deref(), Some("-5"));
+        assert_eq!(get(&o, "gap_y"), None);
+        assert_eq!(get(&o, "own_window_argb_value").as_deref(), Some("128"));
+        assert_eq!(get(&o, "own_window_transparent").as_deref(), Some("false"));
+
+        let o = Backend::X11.lua_overrides(&LaunchOptions {
+            opacity: Some(0),
+            ..Default::default()
+        });
+        assert_eq!(get(&o, "own_window_transparent").as_deref(), Some("true"));
+    }
+
+    #[test]
+    fn alignment_names_roundtrip() {
+        for a in Alignment::ALL {
+            assert_eq!(Alignment::from_conky(a.conky_name()), Some(a));
+        }
+        assert_eq!(Alignment::from_conky("br"), Some(Alignment::BottomRight));
+        assert_eq!(Alignment::from_conky("none"), None);
+    }
+
+    #[test]
     fn screen_sets_xinerama_head() {
         let o = Backend::LayerShell.lua_overrides(&LaunchOptions {
-            layer: Layer::Desktop,
             screen: Some(2),
+            ..Default::default()
         });
         assert_eq!(get(&o, "xinerama_head").as_deref(), Some("2"));
     }

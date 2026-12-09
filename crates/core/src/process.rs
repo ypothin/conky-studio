@@ -94,10 +94,33 @@ pub fn wrapper_content(theme: &Theme, backend: Backend, opts: &LaunchOptions) ->
     lua
 }
 
+/// Écrit le wrapper de façon atomique (fichier temporaire puis renommage) :
+/// un conky en cours le relit dès qu'il change et ne doit jamais tomber sur
+/// un fichier à moitié écrit.
 fn write_wrapper(theme: &Theme, backend: Backend, opts: &LaunchOptions) -> Result<PathBuf> {
     let path = runtime_dir().join(format!("{}.lua", sanitize(&theme.path)));
-    fs::write(&path, wrapper_content(theme, backend, opts))?;
+    let tmp = path.with_extension("lua.tmp");
+    fs::write(&tmp, wrapper_content(theme, backend, opts))?;
+    fs::rename(&tmp, &path)?;
     Ok(path)
+}
+
+/// Applique de nouvelles options à un thème lancé **sans le redémarrer** :
+/// conky surveille son fichier de config et se recharge quand il change.
+///
+/// Renvoie `false` (rien n'est fait) si ce n'est pas possible : thème non
+/// lancé, config 1.9, mode brut, ou instance lancée hors de conky-studio.
+pub fn reload(theme: &Theme, backend: Backend, opts: &LaunchOptions, raw: bool) -> Result<bool> {
+    let instances = instances_of(theme);
+    if raw
+        || theme.format == ConfigFormat::Legacy
+        || instances.is_empty()
+        || instances.iter().any(|r| !r.managed)
+    {
+        return Ok(false);
+    }
+    write_wrapper(theme, backend, opts)?;
+    Ok(true)
 }
 
 /// Si `config` est un wrapper conky-studio, renvoie le thème d'origine.

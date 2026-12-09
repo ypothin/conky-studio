@@ -1,6 +1,7 @@
 //! Cœur de conky-studio.
 //!
 //! - [`theme`] : découverte et identification des thèmes conky installés
+//! - [`theme_config`] : lecture (sans exécution) des réglages d'un thème
 //! - [`backend`] : détection de l'environnement graphique (X11, Wayland layer-shell, XWayland/GNOME)
 //! - [`process`] : lancement / arrêt / suivi des instances conky
 //! - [`settings`] : réglages persistants de chaque widget
@@ -14,5 +15,6 @@ pub mod manager;
 pub mod process;
 pub mod settings;
 pub mod theme;
+pub mod theme_config;
 
 pub use error::{Error, Result};

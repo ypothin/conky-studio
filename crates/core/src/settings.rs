@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::backend::{LaunchOptions, Layer};
+use crate::backend::{Alignment, LaunchOptions, Layer};
 use crate::{Error, Result};
 
 const CURRENT_VERSION: u32 = 1;
@@ -37,6 +37,15 @@ pub struct WidgetSettings {
     /// Lancer la config telle quelle, sans wrapper.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub raw: bool,
+    /// Position et transparence ; `None` : valeur du thème.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alignment: Option<Alignment>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gap_x: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gap_y: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opacity: Option<u8>,
 }
 
 impl WidgetSettings {
@@ -47,6 +56,10 @@ impl WidgetSettings {
             layer: Layer::default(),
             screen: None,
             raw: false,
+            alignment: None,
+            gap_x: None,
+            gap_y: None,
+            opacity: None,
         }
     }
 
@@ -54,7 +67,19 @@ impl WidgetSettings {
         LaunchOptions {
             layer: self.layer,
             screen: self.screen,
+            alignment: self.alignment,
+            gap_x: self.gap_x,
+            gap_y: self.gap_y,
+            opacity: self.opacity,
         }
+    }
+
+    /// Revient à la position et à la transparence du thème.
+    pub fn reset_placement(&mut self) {
+        self.alignment = None;
+        self.gap_x = None;
+        self.gap_y = None;
+        self.opacity = None;
     }
 }
 
@@ -174,7 +199,8 @@ mod tests {
             enabled: true,
             layer: Layer::Above,
             screen: Some(1),
-            raw: false,
+            opacity: Some(80),
+            ..WidgetSettings::new("/a.conf".into())
         });
         s.upsert(WidgetSettings::new("/b.conf".into()));
         s.save_to(&path).unwrap();
