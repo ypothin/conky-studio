@@ -1,0 +1,19 @@
+[package]
+name = "conky-studio-core"
+description = "Cœur de conky-studio : découverte des thèmes, backends d'affichage, gestion des processus conky"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[features]
+default = ["wayland"]
+# Détection fiable de layer-shell en interrogeant le compositeur Wayland.
+wayland = ["dep:wayland-client"]
+
+[dependencies]
+thiserror.workspace = true
+dirs = "6"
+walkdir = "2"
+nix = { version = "0.29", features = ["signal"] }
+wayland-client = { version = "0.31", optional = true }

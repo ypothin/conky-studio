@@ -1,0 +1,289 @@
+//! Lancement, arrêt et suivi des instances conky.
+//!
+//! Pour adapter un thème au backend détecté sans modifier le fichier de
+//! l'utilisateur, on génère un petit « wrapper » Lua dans `$XDG_RUNTIME_DIR` :
+//!
+//! ```lua
+//! -- conky-studio-source: /home/u/.conky/Gotham/Gotham.conf
+//! dofile([[/home/u/.conky/Gotham/Gotham.conf]])
+//! conky.config.out_to_x = true
+//! ...
+//! ```
+//!
+//! La première ligne permet de retrouver le thème d'origine d'un conky en cours.
+
+use std::fs;
+use std::io;
+use std::os::unix::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::thread;
+use std::time::Duration;
+
+use nix::sys::signal::{Signal, kill};
+use nix::unistd::Pid;
+
+use crate::backend::{Backend, LaunchOptions};
+use crate::theme::{ConfigFormat, Theme};
+use crate::{Error, Result};
+
+const SOURCE_MARKER: &str = "-- conky-studio-source: ";
+/// Délai après lequel on vérifie que conky n'a pas planté au démarrage.
+const STARTUP_CHECK: Duration = Duration::from_millis(400);
+
+/// Une instance conky en cours d'exécution.
+#[derive(Debug, Clone)]
+pub struct RunningConky {
+    pub pid: u32,
+    /// Config d'origine (le thème, pas le wrapper). `None` si conky a été
+    /// lancé sans `-c` (il utilise alors sa config par défaut).
+    pub config: Option<PathBuf>,
+    /// Vrai si l'instance a été lancée par conky-studio (via un wrapper).
+    pub managed: bool,
+}
+
+/// Dossier des fichiers temporaires (wrappers, journaux).
+pub fn runtime_dir() -> PathBuf {
+    dirs::runtime_dir()
+        .unwrap_or_else(std::env::temp_dir)
+        .join("conky-studio")
+}
+
+/// Chemin du journal (stdout/stderr de conky) d'un thème.
+pub fn log_path(theme: &Theme) -> PathBuf {
+    runtime_dir().join(format!("{}.log", sanitize(&theme.path)))
+}
+
+fn sanitize(path: &Path) -> String {
+    path.to_string_lossy()
+        .trim_start_matches('/')
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '.' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect()
+}
+
+/// Chaîne Lua longue (`[[...]]`, `[=[...]=]`…) qui ne peut pas être fermée
+/// par le contenu.
+fn lua_long_string(s: &str) -> String {
+    let mut level = 0;
+    loop {
+        let eq = "=".repeat(level);
+        if !s.contains(&format!("]{eq}]")) {
+            return format!("[{eq}[{s}]{eq}]");
+        }
+        level += 1;
+    }
+}
+
+/// Génère le contenu du wrapper Lua pour un thème, un backend et des options.
+pub fn wrapper_content(theme: &Theme, backend: Backend, opts: &LaunchOptions) -> String {
+    let source = theme.path.to_string_lossy();
+    let mut lua = format!(
+        "{SOURCE_MARKER}{source}\n-- Fichier généré par conky-studio : ne pas modifier.\ndofile({})\n",
+        lua_long_string(&source)
+    );
+    for (key, value) in backend.lua_overrides(opts) {
+        lua.push_str(&format!("conky.config.{key} = {value}\n"));
+    }
+    lua
+}
+
+fn write_wrapper(theme: &Theme, backend: Backend, opts: &LaunchOptions) -> Result<PathBuf> {
+    let path = runtime_dir().join(format!("{}.lua", sanitize(&theme.path)));
+    fs::write(&path, wrapper_content(theme, backend, opts))?;
+    Ok(path)
+}
+
+/// Si `config` est un wrapper conky-studio, renvoie le thème d'origine.
+fn wrapper_source(config: &Path) -> Option<PathBuf> {
+    if !config.starts_with(runtime_dir()) {
+        return None;
+    }
+    let content = fs::read_to_string(config).ok()?;
+    let first = content.lines().next()?;
+    Some(PathBuf::from(first.strip_prefix(SOURCE_MARKER)?))
+}
+
+/// Lance conky pour un thème. Renvoie le PID.
+///
+/// Avec `raw`, ou pour une config 1.9 (le wrapper Lua ne s'y applique pas),
+/// le fichier est passé tel quel à conky et `opts` est ignoré.
+pub fn start(theme: &Theme, backend: Backend, opts: &LaunchOptions, raw: bool) -> Result<u32> {
+    if is_running(theme) {
+        return Err(Error::AlreadyRunning(theme.name.clone()));
+    }
+    fs::create_dir_all(runtime_dir())?;
+
+    let config = if raw || theme.format == ConfigFormat::Legacy {
+        theme.path.clone()
+    } else {
+        write_wrapper(theme, backend, opts)?
+    };
+
+    let log_file = log_path(theme);
+    let log = fs::File::create(&log_file)?;
+    let mut child = Command::new("conky")
+        .arg("-c")
+        .arg(&config)
+        .current_dir(theme.dir())
+        .stdin(Stdio::null())
+        .stdout(log.try_clone()?)
+        .stderr(log)
+        // Nouveau groupe : un Ctrl+C dans le terminal ne tue pas conky.
+        .process_group(0)
+        .spawn()
+        .map_err(|e| {
+            if e.kind() == io::ErrorKind::NotFound {
+                Error::ConkyNotFound
+            } else {
+                Error::Io(e)
+            }
+        })?;
+
+    thread::sleep(STARTUP_CHECK);
+    if child.try_wait()?.is_some() {
+        return Err(Error::ConkyExited { log: log_file });
+    }
+    Ok(child.id())
+}
+
+/// Liste les conky en cours en lisant `/proc`.
+pub fn running() -> Vec<RunningConky> {
+    let Ok(entries) = fs::read_dir("/proc") else {
+        return Vec::new();
+    };
+    entries
+        .filter_map(|e| e.ok())
+        .filter_map(|entry| {
+            let pid: u32 = entry.file_name().to_str()?.parse().ok()?;
+            let raw = fs::read(entry.path().join("cmdline")).ok()?;
+            let args: Vec<String> = raw
+                .split(|b| *b == 0)
+                .filter(|a| !a.is_empty())
+                .map(|a| String::from_utf8_lossy(a).into_owned())
+                .collect();
+            let exe = Path::new(args.first()?).file_name()?.to_str()?;
+            if exe != "conky" {
+                return None;
+            }
+
+            let config = config_arg(&args[1..]).map(|c| {
+                let c = PathBuf::from(c);
+                if c.is_relative() {
+                    // Chemin relatif au dossier courant de conky.
+                    fs::read_link(entry.path().join("cwd"))
+                        .map(|cwd| cwd.join(&c))
+                        .unwrap_or(c)
+                } else {
+                    c
+                }
+            });
+            let (config, managed) = match config {
+                Some(c) => match wrapper_source(&c) {
+                    Some(src) => (Some(src), true),
+                    None => (Some(fs::canonicalize(&c).unwrap_or(c)), false),
+                },
+                None => (None, false),
+            };
+            Some(RunningConky {
+                pid,
+                config,
+                managed,
+            })
+        })
+        .collect()
+}
+
+/// Extrait la valeur de `-c` / `--config` d'une ligne de commande conky.
+fn config_arg(args: &[String]) -> Option<String> {
+    let mut iter = args.iter();
+    while let Some(arg) = iter.next() {
+        if arg == "-c" || arg == "--config" {
+            return iter.next().cloned();
+        }
+        if let Some(v) = arg.strip_prefix("--config=") {
+            return Some(v.to_owned());
+        }
+        if let Some(v) = arg.strip_prefix("-c") {
+            if !v.is_empty() && !arg.starts_with("--") {
+                return Some(v.to_owned());
+            }
+        }
+    }
+    None
+}
+
+/// Instances conky qui affichent ce thème.
+pub fn instances_of(theme: &Theme) -> Vec<RunningConky> {
+    running()
+        .into_iter()
+        .filter(|r| r.config.as_deref() == Some(theme.path.as_path()))
+        .collect()
+}
+
+pub fn is_running(theme: &Theme) -> bool {
+    !instances_of(theme).is_empty()
+}
+
+/// Envoie SIGTERM à un processus conky.
+pub fn stop_pid(pid: u32) -> Result<()> {
+    let pid = i32::try_from(pid).map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
+    kill(Pid::from_raw(pid), Signal::SIGTERM).map_err(io::Error::from)?;
+    Ok(())
+}
+
+/// Arrête toutes les instances d'un thème. Renvoie le nombre arrêté.
+pub fn stop(theme: &Theme) -> Result<usize> {
+    let instances = instances_of(theme);
+    for r in &instances {
+        stop_pid(r.pid)?;
+    }
+    Ok(instances.len())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn parses_config_arguments() {
+        assert_eq!(config_arg(&args(&["-c", "/a.conf"])), Some("/a.conf".into()));
+        assert_eq!(config_arg(&args(&["-d", "--config", "b"])), Some("b".into()));
+        assert_eq!(config_arg(&args(&["--config=/c"])), Some("/c".into()));
+        assert_eq!(config_arg(&args(&["-c/d"])), Some("/d".into()));
+        assert_eq!(config_arg(&args(&["-d"])), None);
+    }
+
+    #[test]
+    fn long_strings_cannot_be_closed_early() {
+        assert_eq!(lua_long_string("/a/b"), "[[/a/b]]");
+        assert_eq!(lua_long_string("/x]]y"), "[=[/x]]y]=]");
+    }
+
+    #[test]
+    fn wrapper_references_source_and_overrides() {
+        let theme = Theme {
+            name: "t".into(),
+            path: PathBuf::from("/home/u/.conky/t.conf"),
+            format: ConfigFormat::Lua,
+        };
+        let lua = wrapper_content(
+            &theme,
+            Backend::XWayland { gnome: true },
+            &LaunchOptions::default(),
+        );
+        assert!(lua.starts_with("-- conky-studio-source: /home/u/.conky/t.conf\n"));
+        assert!(lua.contains("dofile([[/home/u/.conky/t.conf]])"));
+        assert!(lua.contains("conky.config.own_window_type = 'normal'"));
+    }
+}

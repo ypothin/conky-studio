@@ -1,0 +1,14 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+authors = ["th3_cre4tor"]
+
+[workspace.dependencies]
+conky-studio-core = { path = "crates/core" }
+thiserror = "2"
+anyhow = "1"
