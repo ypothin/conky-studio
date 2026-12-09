@@ -23,6 +23,12 @@ pub enum Error {
     #[error("fichier de réglages invalide ({}) : {message}", .path.display())]
     InvalidSettings { path: PathBuf, message: String },
 
+    #[error("chemin non pris en charge pour le démarrage automatique : {}", .0.display())]
+    UnsupportedPath(PathBuf),
+
+    #[error("échec de systemctl : {0}")]
+    Systemctl(String),
+
     #[error("conky ne s'est pas arrêté à temps (PID {0})")]
     StopTimeout(u32),
 

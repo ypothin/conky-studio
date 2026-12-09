@@ -52,6 +52,25 @@ valeur mémorisée ; `--any-screen` et `--no-raw` annulent `--screen` et `--raw`
 Sous GNOME, la couche `desktop` (par défaut) range le widget sous toutes les fenêtres :
 il n'est visible que sur un bureau dégagé. Utilise `--layer above` pour le garder visible.
 
+## Démarrage automatique
+
+```bash
+cargo install --path crates/cli --root ~/.local   # installe ~/.local/bin/conky-studio
+conky-studio autostart enable    # relance `restore` à chaque ouverture de session
+conky-studio autostart status
+conky-studio autostart disable
+```
+
+La méthode est choisie automatiquement (forçable avec `--method`) :
+
+| Méthode | Environnements | Fichier |
+|---|---|---|
+| `systemd` | GNOME, KDE, toute session avec `graphical-session.target` | `~/.config/systemd/user/conky-studio.service` |
+| `xdg` | Xfce, MATE, Cinnamon, LXQt, i3/Openbox avec `dex`… | `~/.config/autostart/conky-studio.desktop` |
+
+Avec systemd, le service est de type `oneshot` + `RemainAfterExit` : les conky restent
+dans le groupe du service et sont arrêtés proprement à la fermeture de session.
+
 Les journaux de conky sont dans `$XDG_RUNTIME_DIR/conky-studio/*.log`.
 
 ## Feuille de route
@@ -60,6 +79,6 @@ Les journaux de conky sont dans `$XDG_RUNTIME_DIR/conky-studio/*.log`.
    - ~~Réglages persistants par widget, `set` et `restore`~~
 2. Édition des configs (position, transparence, taille) avec `full_moon`
 3. Interface GTK4 / libadwaita
-4. Démarrage automatique (service `systemd --user`)
+4. ~~Démarrage automatique (service `systemd --user` ou XDG autostart)~~
 5. Extension GNOME Shell
 6. Convertisseur 1.9 → 1.10, multi-écran, éditeur visuel de position

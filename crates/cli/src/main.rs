@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use anyhow::{Result, bail};
 use clap::{Args, Parser, Subcommand, ValueEnum};
+use conky_studio_core::autostart::{self, Method};
 use conky_studio_core::backend::{self, Backend, Layer};
 use conky_studio_core::process;
 use conky_studio_core::settings::{Settings, WidgetSettings};
@@ -49,6 +50,42 @@ enum Cmd {
     Restore,
     /// Liste les conky en cours d'exécution
     Status,
+    /// Gère le démarrage automatique des widgets à l'ouverture de session
+    Autostart {
+        #[command(subcommand)]
+        action: AutostartCmd,
+    },
+}
+
+#[derive(Subcommand)]
+enum AutostartCmd {
+    /// Active le démarrage automatique (lance `restore` à chaque session)
+    Enable {
+        /// Méthode à utiliser (par défaut : détectée selon la session)
+        #[arg(long, value_enum)]
+        method: Option<MethodArg>,
+    },
+    /// Désactive le démarrage automatique (les widgets en cours continuent)
+    Disable,
+    /// Affiche l'état du démarrage automatique
+    Status,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum MethodArg {
+    /// Service utilisateur systemd (GNOME, KDE…)
+    Systemd,
+    /// Fichier .desktop dans ~/.config/autostart (Xfce, MATE, Cinnamon…)
+    Xdg,
+}
+
+impl From<MethodArg> for Method {
+    fn from(m: MethodArg) -> Self {
+        match m {
+            MethodArg::Systemd => Method::Systemd,
+            MethodArg::Xdg => Method::Xdg,
+        }
+    }
 }
 
 /// Réglages d'un widget passés en ligne de commande. Ce qui n'est pas
@@ -127,6 +164,11 @@ fn main() -> Result<()> {
         Cmd::Stop { theme, all } => stop(theme.as_deref(), all),
         Cmd::Restore => restore(),
         Cmd::Status => status(),
+        Cmd::Autostart { action } => match action {
+            AutostartCmd::Enable { method } => autostart_enable(method.map(Into::into)),
+            AutostartCmd::Disable => autostart_disable(),
+            AutostartCmd::Status => autostart_status(),
+        },
     }
 }
 
@@ -377,5 +419,74 @@ fn status() -> Result<()> {
             .unwrap_or_default();
         println!("{:>7}  {:<12}  {config}{details}", r.pid, tag);
     }
+    Ok(())
+}
+
+/// Le binaire est-il une sortie de compilation de cargo (qui peut disparaître
+/// avec `cargo clean`) ?
+fn is_build_output(exe: &Path) -> bool {
+    exe.components().any(|c| c.as_os_str() == "target")
+}
+
+fn autostart_enable(method: Option<Method>) -> Result<()> {
+    let exe = std::env::current_exe()?;
+    let exe = exe.canonicalize().unwrap_or(exe);
+    let method = method.unwrap_or_else(autostart::recommended_method);
+    let file = autostart::enable(method, &exe)?;
+    println!("✓ Démarrage automatique activé : {method}");
+    println!("  fichier   : {}", pretty(&file));
+    println!("  programme : {}", pretty(&exe));
+    if is_build_output(&exe) {
+        eprintln!("⚠ Ce programme est une sortie de compilation (dossier target/) : il peut");
+        eprintln!("  disparaître avec `cargo clean`. Installe conky-studio puis relance la commande :");
+        eprintln!("    cargo install --path crates/cli --root ~/.local");
+        eprintln!("    conky-studio autostart enable");
+    }
+    let settings = Settings::load()?;
+    if settings.enabled().next().is_none() {
+        println!("ℹ Aucun widget actif pour l'instant : lance-en un avec `conky-studio start`.");
+    }
+    Ok(())
+}
+
+fn autostart_disable() -> Result<()> {
+    let removed = autostart::disable()?;
+    if removed.is_empty() {
+        println!("Le démarrage automatique n'était pas activé.");
+    } else {
+        println!("✓ Démarrage automatique désactivé");
+        for f in &removed {
+            println!("  supprimé : {}", pretty(f));
+        }
+    }
+    Ok(())
+}
+
+fn autostart_status() -> Result<()> {
+    let st = autostart::status()?;
+    if !st.is_enabled() && st.unit_file.is_none() {
+        println!("Démarrage automatique : désactivé");
+        println!("  méthode conseillée ici : {}", autostart::recommended_method());
+        return Ok(());
+    }
+    println!(
+        "Démarrage automatique : {}",
+        if st.is_enabled() { "activé" } else { "désactivé" }
+    );
+    if let Some(f) = &st.unit_file {
+        let state = st.unit_state.as_deref().unwrap_or("inconnu");
+        println!("  systemd : {} ({state})", pretty(f));
+    }
+    if let Some(f) = &st.desktop_file {
+        println!("  xdg     : {}", pretty(f));
+    }
+    if let Some((exe, exists)) = &st.exe {
+        println!("  programme : {}", pretty(exe));
+        if !exists {
+            eprintln!("⚠ Ce programme n'existe plus : relance `conky-studio autostart enable`.");
+        }
+    }
+    let n = Settings::load()?.enabled().count();
+    println!("  widgets relancés : {n}");
     Ok(())
 }
