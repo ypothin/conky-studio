@@ -81,6 +81,23 @@ Position, décalages et opacité sont **appliqués à chaud** : conky-studio ré
 wrapper et conky recharge sa config sans redémarrer. Les valeurs d'origine du thème sont
 lues sans exécuter son code (analyse syntaxique avec `full_moon`).
 
+## Import de thèmes
+
+```bash
+conky-studio import ~/Téléchargements/Gotham.zip           # zip, tar(.gz/.bz2/.xz), 7z, dossier ou config
+conky-studio import ~/Téléchargements/Gotham.7z --fonts    # installe aussi ses polices
+conky-studio remove Gotham                                 # supprime un thème importé
+```
+
+Dans l'interface : bouton « + », glisser-déposer sur la fenêtre, ou menu « Importer un dossier ».
+Les thèmes sont installés dans `~/.local/share/conky-studio/themes/`, leurs polices dans
+`~/.local/share/fonts/conky-studio/`.
+
+Les archives sont traitées comme non fiables : chemins `..`/absolus refusés, liens symboliques
+ignorés, tailles plafonnées (bombes de décompression), droits réduits, extraction dans un dossier
+temporaire. Rien n'est exécuté à l'import, et le bilan signale les commandes que le thème lancera
+(`${exec}`, `lua_load`, `os.execute`, scripts…).
+
 ## Démarrage automatique
 
 ```bash

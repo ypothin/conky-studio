@@ -107,6 +107,29 @@ fn name_for(path: &Path, root: &Path) -> String {
     name
 }
 
+/// Préfixe des dossiers temporaires d'import, ignorés par la découverte.
+pub(crate) const IMPORT_TMP_PREFIX: &str = ".import-";
+
+/// Configs conky trouvées sous `dir`, nommées relativement à `name_root`.
+pub fn scan_dir(dir: &Path, name_root: &Path) -> Vec<Theme> {
+    WalkDir::new(dir)
+        .max_depth(MAX_DEPTH)
+        .follow_links(true)
+        .into_iter()
+        // Le dossier de départ est toujours parcouru, même s'il est temporaire.
+        .filter_entry(|e| {
+            e.depth() == 0
+                || !e
+                    .file_name()
+                .to_str()
+                .is_some_and(|n| n.starts_with(IMPORT_TMP_PREFIX))
+        })
+        .filter_map(|e| e.ok())
+        .filter(|e| e.file_type().is_file())
+        .filter_map(|e| load(e.path(), name_for(e.path(), name_root)))
+        .collect()
+}
+
 /// Parcourt [`search_paths`] et renvoie tous les thèmes trouvés, triés par nom.
 pub fn discover() -> Vec<Theme> {
     let mut themes: Vec<Theme> = Vec::new();
@@ -114,18 +137,9 @@ pub fn discover() -> Vec<Theme> {
         if !root.exists() {
             continue;
         }
-        let entries = WalkDir::new(&root)
-            .max_depth(MAX_DEPTH)
-            .follow_links(true)
-            .into_iter()
-            .filter_map(|e| e.ok())
-            .filter(|e| e.file_type().is_file());
-        for entry in entries {
-            let path = entry.path();
-            if let Some(theme) = load(path, name_for(path, &root)) {
-                if !themes.iter().any(|t| t.path == theme.path) {
-                    themes.push(theme);
-                }
+        for theme in scan_dir(&root, &root) {
+            if !themes.iter().any(|t| t.path == theme.path) {
+                themes.push(theme);
             }
         }
     }

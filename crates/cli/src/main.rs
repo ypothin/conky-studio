@@ -4,6 +4,7 @@ use anyhow::{Result, bail};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use conky_studio_core::autostart::{self, Method};
 use conky_studio_core::backend::{self, Alignment, Backend, Layer};
+use conky_studio_core::import;
 use conky_studio_core::manager::{self, Applied, Launched};
 use conky_studio_core::process;
 use conky_studio_core::settings::{Settings, WidgetSettings};
@@ -45,6 +46,19 @@ enum Cmd {
     },
     /// Relance tous les widgets actifs avec leurs réglages
     Restore,
+    /// Importe un thème : archive (zip, tar.gz, tar.xz, tar.bz2, 7z), dossier ou config
+    Import {
+        /// Fichier ou dossier à importer
+        path: std::path::PathBuf,
+        /// Installe aussi les polices fournies par le thème
+        #[arg(long)]
+        fonts: bool,
+    },
+    /// Supprime un thème importé (arrête ses widgets, efface ses fichiers)
+    Remove {
+        /// Nom, morceau de nom ou chemin du fichier
+        theme: String,
+    },
     /// Liste les conky en cours d'exécution
     Status,
     /// Gère le démarrage automatique des widgets à l'ouverture de session
@@ -224,6 +238,8 @@ fn main() -> Result<()> {
         Cmd::Set { theme, opts } => set(&theme, &opts),
         Cmd::Stop { theme, all } => stop(theme.as_deref(), all),
         Cmd::Restore => restore(),
+        Cmd::Import { path, fonts } => import_theme(&path, fonts),
+        Cmd::Remove { theme } => remove_theme(&theme),
         Cmd::Status => status(),
         Cmd::Autostart { action } => match action {
             AutostartCmd::Enable { method } => autostart_enable(method.map(Into::into)),
@@ -525,5 +541,49 @@ fn autostart_status() -> Result<()> {
     }
     let n = Settings::load()?.enabled().count();
     println!("  widgets relancés : {n}");
+    Ok(())
+}
+
+fn import_theme(path: &Path, fonts: bool) -> Result<()> {
+    let report = import::import(path)?;
+    println!("✓ Thème « {} » importé dans {}", report.name, pretty(&report.dir));
+    for c in &report.configs {
+        println!("  config : {}", c.name);
+    }
+    if report.skipped > 0 {
+        println!("  {} lien(s) ou fichier(s) spécial(aux) ignoré(s)", report.skipped);
+    }
+    if !report.fonts.is_empty() {
+        if fonts {
+            let n = import::install_fonts(&report)?;
+            println!("  {n} police(s) installée(s)");
+        } else {
+            println!(
+                "  {} police(s) fournie(s) : relance avec --fonts pour les installer",
+                report.fonts.len()
+            );
+        }
+    }
+    if !report.findings.is_empty() {
+        println!();
+        println!("⚠ Ce thème exécutera des commandes une fois lancé. Vérifie-les avant de l'activer :");
+        for f in report.findings.iter().take(15) {
+            if f.line == 0 {
+                println!("  {} : {}", f.file.display(), f.what);
+            } else {
+                println!("  {}:{} : {} — {}", f.file.display(), f.line, f.what, f.excerpt);
+            }
+        }
+        if report.findings.len() > 15 {
+            println!("  … et {} autre(s)", report.findings.len() - 15);
+        }
+    }
+    Ok(())
+}
+
+fn remove_theme(query: &str) -> Result<()> {
+    let t = theme::find(&theme::discover(), query)?;
+    let dir = manager::remove_imported(&t)?;
+    println!("✓ Thème supprimé : {}", pretty(&dir));
     Ok(())
 }

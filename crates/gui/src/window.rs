@@ -5,12 +5,13 @@
 //! l'interface est mise à jour au retour, sur le thread principal.
 
 use std::cell::{Cell, RefCell};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
 use adw::prelude::*;
 use conky_studio_core::autostart;
+use conky_studio_core::import::{self, ImportReport};
 use conky_studio_core::backend::{self, Alignment, Backend, Layer};
 use conky_studio_core::manager::{self, Applied, Launched};
 use conky_studio_core::process;
@@ -100,6 +101,7 @@ pub fn build(app: &adw::Application) {
         .build();
 
     let menu = gio::Menu::new();
+    menu.append(Some("Importer un dossier de thème…"), Some("win.import-folder"));
     menu.append(Some("Relancer les widgets actifs"), Some("win.restore"));
     menu.append(Some("Tout arrêter"), Some("win.stop-all"));
     menu.append(Some("À propos de conky-studio"), Some("win.about"));
@@ -114,6 +116,11 @@ pub fn build(app: &adw::Application) {
         "conky-studio",
         &format!("Affichage : {backend}"),
     )));
+    let import_button = gtk::Button::builder()
+        .icon_name("list-add-symbolic")
+        .tooltip_text("Importer un thème (archive ou config)…")
+        .build();
+    header.pack_start(&import_button);
     header.pack_start(&refresh);
     header.pack_end(&menu_button);
 
@@ -143,6 +150,27 @@ pub fn build(app: &adw::Application) {
     });
 
     ui.page.add(&autostart_group(&ui));
+
+    let weak = Rc::downgrade(&ui);
+    import_button.connect_clicked(move |_| {
+        if let Some(ui) = weak.upgrade() {
+            ui.choose_import_file();
+        }
+    });
+
+    // Glisser-déposer d'archives, de dossiers ou de configs sur la fenêtre.
+    let drop = gtk::DropTarget::new(gtk::gdk::FileList::static_type(), gtk::gdk::DragAction::COPY);
+    let weak = Rc::downgrade(&ui);
+    drop.connect_drop(move |_, value, _, _| {
+        let (Some(ui), Ok(list)) = (weak.upgrade(), value.get::<gtk::gdk::FileList>()) else {
+            return false;
+        };
+        for path in list.files().iter().filter_map(|f| f.path()) {
+            ui.import_path(path);
+        }
+        true
+    });
+    ui.toasts.add_controller(drop);
     ui.reload_themes();
 
     let weak = Rc::downgrade(&ui);
@@ -219,7 +247,25 @@ fn add_actions(ui: &Rc<Ui>) {
         })
         .build();
 
-    ui.window.add_action_entries([about, stop_all, restore]);
+    let weak = Rc::downgrade(ui);
+    let import_folder = gio::ActionEntry::builder("import-folder")
+        .activate(move |window: &adw::ApplicationWindow, _, _| {
+            let weak = weak.clone();
+            gtk::FileDialog::builder()
+                .title("Importer un dossier de thème conky")
+                .modal(true)
+                .build()
+                .select_folder(Some(window), gio::Cancellable::NONE, move |res| {
+                    if let (Ok(folder), Some(ui)) = (res, weak.upgrade()) {
+                        if let Some(path) = folder.path() {
+                            ui.import_path(path);
+                        }
+                    }
+                });
+        })
+        .build();
+
+    ui.window.add_action_entries([about, stop_all, restore, import_folder]);
 }
 
 /// Groupe « Démarrage automatique ».
@@ -625,7 +671,175 @@ impl Ui {
         row.add_suffix(&edit);
         row.add_suffix(&folder);
         row.add_suffix(&log);
+
+        if import::imported_dir(theme).is_some() {
+            let delete = button("user-trash-symbolic", "Supprimer ce thème importé");
+            delete.add_css_class("error");
+            let (weak, t) = (Rc::downgrade(self), theme.clone());
+            delete.connect_clicked(move |_| {
+                if let Some(ui) = weak.upgrade() {
+                    ui.confirm_remove(&t);
+                }
+            });
+            row.add_suffix(&delete);
+        }
         row
+    }
+
+    /// Sélecteur de fichier pour importer une archive ou une config.
+    fn choose_import_file(self: &Rc<Self>) {
+        let filter = gtk::FileFilter::new();
+        filter.set_name(Some("Thèmes conky (archives et configs)"));
+        for suffix in ["zip", "tar", "gz", "tgz", "bz2", "tbz", "tbz2", "xz", "txz", "7z", "conf", "conkyrc"] {
+            filter.add_suffix(suffix);
+        }
+        let all = gtk::FileFilter::new();
+        all.set_name(Some("Tous les fichiers"));
+        all.add_pattern("*");
+        let filters = gio::ListStore::new::<gtk::FileFilter>();
+        filters.append(&filter);
+        filters.append(&all);
+
+        let weak = Rc::downgrade(self);
+        gtk::FileDialog::builder()
+            .title("Importer un thème conky")
+            .modal(true)
+            .filters(&filters)
+            .default_filter(&filter)
+            .build()
+            .open(Some(&self.window), gio::Cancellable::NONE, move |res| {
+                if let (Ok(file), Some(ui)) = (res, weak.upgrade()) {
+                    if let Some(path) = file.path() {
+                        ui.import_path(path);
+                    }
+                }
+            });
+    }
+
+    /// Importe un thème en arrière-plan puis affiche le bilan.
+    fn import_path(self: &Rc<Self>, path: PathBuf) {
+        let weak = Rc::downgrade(self);
+        spawn(
+            move || import::import(&path),
+            move |res| {
+                let Some(ui) = weak.upgrade() else { return };
+                match res {
+                    Ok(report) => {
+                        ui.reload_themes();
+                        if let Some(first) = report.configs.first() {
+                            ui.expand(first);
+                        }
+                        ui.show_import_report(report);
+                    }
+                    Err(e) => ui.toast(&format!("Import impossible : {e}")),
+                }
+            },
+        );
+    }
+
+    /// Bilan d'un import : configs trouvées, commandes exécutées, polices.
+    fn show_import_report(self: &Rc<Self>, report: ImportReport) {
+        let mut body = match report.configs.len() {
+            1 => "1 configuration trouvée.".to_owned(),
+            n => format!("{n} configurations trouvées."),
+        };
+        if report.skipped > 0 {
+            body.push_str(&format!(
+                "\n{} lien(s) ou fichier(s) spécial(aux) ignoré(s) par sécurité.",
+                report.skipped
+            ));
+        }
+        if !report.findings.is_empty() {
+            body.push_str(
+                "\n\n⚠ Ce thème exécutera des commandes une fois lancé. \
+                 Vérifie-les avant de l'activer :",
+            );
+            for f in report.findings.iter().take(8) {
+                if f.line == 0 {
+                    body.push_str(&format!("\n• {} : {}", f.file.display(), f.what));
+                } else {
+                    body.push_str(&format!("\n• {}:{} — {}", f.file.display(), f.line, f.what));
+                }
+            }
+            if report.findings.len() > 8 {
+                body.push_str(&format!("\n… et {} autre(s)", report.findings.len() - 8));
+            }
+        }
+        if !report.fonts.is_empty() {
+            body.push_str(&format!(
+                "\n\nLe thème fournit {} police(s), souvent nécessaires à son affichage.",
+                report.fonts.len()
+            ));
+        }
+
+        let dialog = adw::AlertDialog::new(
+            Some(&format!("Thème « {} » importé", report.name)),
+            Some(&body),
+        );
+        if !report.fonts.is_empty() {
+            dialog.add_response("fonts", "Installer les polices");
+            dialog.set_response_appearance("fonts", adw::ResponseAppearance::Suggested);
+        }
+        dialog.add_response("close", "Fermer");
+        dialog.set_default_response(Some("close"));
+        dialog.set_close_response("close");
+
+        let weak = Rc::downgrade(self);
+        dialog.connect_response(None, move |_, response| {
+            if response != "fonts" {
+                return;
+            }
+            let (weak, report) = (weak.clone(), report.clone());
+            spawn(
+                move || import::install_fonts(&report),
+                move |res| {
+                    let Some(ui) = weak.upgrade() else { return };
+                    match res {
+                        Ok(n) => ui.toast(&format!("{n} police(s) installée(s)")),
+                        Err(e) => ui.toast(&format!("Polices non installées : {e}")),
+                    }
+                },
+            );
+        });
+        dialog.present(Some(&self.window));
+    }
+
+    /// Demande confirmation avant de supprimer un thème importé.
+    fn confirm_remove(self: &Rc<Self>, theme: &Theme) {
+        let dir = import::imported_dir(theme)
+            .map(|d| pretty(&d))
+            .unwrap_or_default();
+        let dialog = adw::AlertDialog::new(
+            Some("Supprimer ce thème ?"),
+            Some(&format!(
+                "Le dossier {dir} et ses polices seront effacés, et ses widgets arrêtés."
+            )),
+        );
+        dialog.add_response("cancel", "Annuler");
+        dialog.add_response("delete", "Supprimer");
+        dialog.set_response_appearance("delete", adw::ResponseAppearance::Destructive);
+        dialog.set_default_response(Some("cancel"));
+        dialog.set_close_response("cancel");
+
+        let (weak, t) = (Rc::downgrade(self), theme.clone());
+        dialog.connect_response(None, move |_, response| {
+            if response != "delete" {
+                return;
+            }
+            let (weak, t) = (weak.clone(), t.clone());
+            spawn(
+                move || manager::remove_imported(&t),
+                move |res| {
+                    let Some(ui) = weak.upgrade() else { return };
+                    match res {
+                        Ok(dir) => ui.toast(&format!("Thème supprimé : {}", pretty(&dir))),
+                        Err(e) => ui.toast(&format!("Suppression impossible : {e}")),
+                    }
+                    ui.reload_themes();
+                },
+            );
+        });
+        dialog.present(Some(&self.window));
     }
 
     fn open_file(self: &Rc<Self>, path: &Path) {

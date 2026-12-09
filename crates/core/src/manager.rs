@@ -11,6 +11,7 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
 use crate::backend::{self, Backend, Layer};
+use crate::import;
 use crate::process;
 use crate::settings::{Settings, WidgetSettings};
 use crate::theme::{self, ConfigFormat, Theme};
@@ -225,4 +226,24 @@ pub fn restore() -> Result<RestoreReport> {
         }
     }
     Ok(report)
+}
+
+/// Supprime un thème importé : arrête ses widgets, oublie leurs réglages,
+/// puis efface son dossier et ses polices. Renvoie le dossier supprimé.
+pub fn remove_imported(theme: &Theme) -> Result<PathBuf> {
+    let _guard = lock();
+    let dir = import::imported_dir(theme).ok_or_else(|| Error::NotImported(theme.name.clone()))?;
+
+    // Toutes les configs du dossier, pas seulement celle choisie.
+    for t in theme::scan_dir(&dir, &dir) {
+        process::stop_and_wait(&t, RESTART_TIMEOUT)?;
+    }
+    let mut settings = Settings::load()?;
+    let before = settings.widgets.len();
+    settings.widgets.retain(|w| !w.path.starts_with(&dir));
+    if settings.widgets.len() != before {
+        settings.save()?;
+    }
+    import::remove_imported_dir(&dir)?;
+    Ok(dir)
 }

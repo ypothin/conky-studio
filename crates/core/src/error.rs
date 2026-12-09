@@ -29,6 +29,24 @@ pub enum Error {
     #[error("échec de systemctl : {0}")]
     Systemctl(String),
 
+    #[error("format non pris en charge : {} (attendu : zip, tar, tar.gz, tar.bz2, tar.xz, 7z, dossier ou config conky)", .0.display())]
+    UnsupportedArchive(PathBuf),
+
+    #[error("archive refusée : chemin dangereux « {0} »")]
+    UnsafeArchive(String),
+
+    #[error("archive trop volumineuse (limite : 256 Mio décompressés, 64 Mio par fichier, 20 000 fichiers)")]
+    ArchiveTooLarge,
+
+    #[error("archive illisible : {0}")]
+    Archive(String),
+
+    #[error("aucune configuration conky trouvée dans ce thème")]
+    NoConfigFound,
+
+    #[error("ce thème n'a pas été importé par conky-studio : {0}")]
+    NotImported(String),
+
     #[error("conky ne s'est pas arrêté à temps (PID {0})")]
     StopTimeout(u32),
 
