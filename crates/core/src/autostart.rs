@@ -67,6 +67,27 @@ pub fn desktop_path() -> Result<PathBuf> {
     Ok(config_dir()?.join("autostart").join(DESKTOP_NAME))
 }
 
+/// Nom du programme en ligne de commande, lancé par le démarrage automatique.
+pub const CLI_NAME: &str = "conky-studio";
+
+/// Cherche le programme `conky-studio` : d'abord à côté de l'exécutable
+/// courant (cas de l'interface graphique installée avec la CLI), puis dans le PATH.
+pub fn find_cli() -> Option<PathBuf> {
+    let sibling = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.canonicalize().ok())
+        .and_then(|exe| exe.parent().map(|d| d.join(CLI_NAME)));
+    let in_path = std::env::var_os("PATH")
+        .into_iter()
+        .flat_map(|p| std::env::split_paths(&p).collect::<Vec<_>>())
+        .map(|d| d.join(CLI_NAME));
+    sibling
+        .into_iter()
+        .chain(in_path)
+        .find(|p| p.is_file())
+        .map(|p| p.canonicalize().unwrap_or(p))
+}
+
 /// Méthode conseillée : systemd si la session graphique est gérée par systemd.
 pub fn recommended_method() -> Method {
     let active = Command::new("systemctl")

@@ -1,16 +1,13 @@
 use std::path::Path;
-use std::time::Duration;
 
 use anyhow::{Result, bail};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use conky_studio_core::autostart::{self, Method};
 use conky_studio_core::backend::{self, Backend, Layer};
+use conky_studio_core::manager::{self, Launched};
 use conky_studio_core::process;
 use conky_studio_core::settings::{Settings, WidgetSettings};
-use conky_studio_core::theme::{self, ConfigFormat, Theme};
-
-/// Délai laissé à conky pour s'arrêter avant de le relancer.
-const RESTART_TIMEOUT: Duration = Duration::from_secs(3);
+use conky_studio_core::theme;
 
 #[derive(Parser)]
 #[command(name = "conky-studio", version, about = "Gestionnaire de thèmes Conky")]
@@ -197,21 +194,11 @@ fn describe(w: &WidgetSettings) -> String {
     }
 }
 
-/// Lance un thème avec ses réglages, en signalant les options sans effet.
-fn launch(t: &Theme, w: &WidgetSettings, backend: Backend) -> Result<u32> {
-    let custom = w.layer != Layer::Desktop || w.screen.is_some();
-    if t.format == ConfigFormat::Legacy && !w.raw {
-        eprintln!(
-            "⚠ « {} » utilise l'ancienne syntaxe 1.9 : lancé tel quel, sans adaptation au backend {backend}.",
-            t.name
-        );
-        if custom {
-            eprintln!("  La couche et l'écran sont ignorés.");
-        }
-    } else if w.layer == Layer::Above && !w.raw && !backend.supports_layer() {
-        eprintln!("⚠ La couche « premier plan » n'est pas encore prise en charge avec le backend {backend}.");
+/// Affiche les avertissements d'un lancement.
+fn print_warnings(launched: &Launched) {
+    for w in &launched.warnings {
+        eprintln!("⚠ {w}");
     }
-    Ok(process::start(t, backend, &w.options(), w.raw)?)
 }
 
 fn detect() -> Result<()> {
@@ -269,37 +256,30 @@ fn list() -> Result<()> {
 
 fn start(query: &str, opts: &WidgetArgs) -> Result<()> {
     let t = theme::find(&theme::discover(), query)?;
-    if process::is_running(&t) {
-        if !opts.is_empty() {
-            bail!(
-                "« {} » est déjà lancé : utilise `conky-studio set {query} ...` pour changer ses réglages",
-                t.name
-            );
-        }
-        bail!("« {} » est déjà lancé", t.name);
+    if process::is_running(&t) && !opts.is_empty() {
+        bail!(
+            "« {} » est déjà lancé : utilise `conky-studio set {query} ...` pour changer ses réglages",
+            t.name
+        );
     }
-
-    let mut settings = Settings::load()?;
-    let mut w = settings.get_or_default(&t.path);
-    opts.apply(&mut w);
-    w.enabled = true;
-
-    let backend = backend::detect().backend;
-    let pid = launch(&t, &w, backend)?;
-    println!("✓ « {} » lancé (PID {pid}, {}, backend {backend})", t.name, describe(&w));
+    let (launched, w) = manager::start(&t, |w| opts.apply(w))?;
+    print_warnings(&launched);
+    println!(
+        "✓ « {} » lancé (PID {}, {}, backend {})",
+        t.name,
+        launched.pid,
+        describe(&w),
+        launched.backend
+    );
     println!("  journal : {}", pretty(&process::log_path(&t)));
-
-    settings.upsert(w);
-    settings.save()?;
     Ok(())
 }
 
 fn set(query: &str, opts: &WidgetArgs) -> Result<()> {
     let t = theme::find(&theme::discover(), query)?;
-    let mut settings = Settings::load()?;
-    let mut w = settings.get_or_default(&t.path);
 
     if opts.is_empty() {
+        let w = Settings::load()?.get_or_default(&t.path);
         println!("« {} »", t.name);
         println!("  réglages : {}", describe(&w));
         println!("  restore  : {}", if w.enabled { "oui" } else { "non" });
@@ -307,89 +287,55 @@ fn set(query: &str, opts: &WidgetArgs) -> Result<()> {
         return Ok(());
     }
 
-    opts.apply(&mut w);
-    settings.upsert(w.clone());
-    settings.save()?;
+    let (w, launched) = manager::update(&t, |w| opts.apply(w))?;
     println!("✓ Réglages de « {} » : {}", t.name, describe(&w));
-
-    if process::is_running(&t) {
-        process::stop_and_wait(&t, RESTART_TIMEOUT)?;
-        let pid = launch(&t, &w, backend::detect().backend)?;
-        println!("  relancé (PID {pid})");
+    if let Some(launched) = launched {
+        print_warnings(&launched);
+        println!("  relancé (PID {})", launched.pid);
     }
     Ok(())
 }
 
 fn stop(query: Option<&str>, all: bool) -> Result<()> {
-    let mut settings = Settings::load()?;
-
     if all {
-        let running = process::running();
-        for r in &running {
-            process::stop_pid(r.pid)?;
-        }
-        for w in &mut settings.widgets {
-            w.enabled = false;
-        }
-        settings.save()?;
-        println!("✓ {} conky arrêté(s)", running.len());
+        let n = manager::stop_all()?;
+        println!("✓ {n} conky arrêté(s)");
         return Ok(());
     }
-
     let Some(query) = query else {
         bail!("indique un thème ou --all");
     };
     let t = theme::find(&theme::discover(), query)?;
-    match process::stop(&t)? {
+    let stopped = manager::stop(&t)?;
+    match stopped.instances {
         0 => println!("« {} » n'était pas lancé", t.name),
         n => println!("✓ « {} » arrêté ({n} instance(s))", t.name),
     }
-    if let Some(mut w) = settings.get(&t.path).cloned() {
-        if w.enabled {
-            w.enabled = false;
-            settings.upsert(w);
-            settings.save()?;
-            println!("  il ne sera plus relancé par `restore`");
-        }
+    if stopped.was_enabled {
+        println!("  il ne sera plus relancé par `restore`");
     }
     Ok(())
 }
 
 fn restore() -> Result<()> {
-    let settings = Settings::load()?;
-    let backend = backend::detect().backend;
-    let (mut started, mut already, mut failed) = (0, 0, 0);
-
-    for w in settings.enabled() {
-        let t = match theme::find(&[], &w.path.to_string_lossy()) {
-            Ok(t) => t,
-            Err(_) => {
-                eprintln!("✗ {} : fichier introuvable ou illisible", pretty(&w.path));
-                failed += 1;
-                continue;
-            }
-        };
-        if process::is_running(&t) {
-            already += 1;
-            continue;
-        }
-        match launch(&t, w, backend) {
-            Ok(pid) => {
-                println!("✓ « {} » lancé (PID {pid}, {})", t.name, describe(w));
-                started += 1;
-            }
-            Err(e) => {
-                eprintln!("✗ « {} » : {e}", t.name);
-                failed += 1;
-            }
-        }
-    }
-
-    if started + already + failed == 0 {
+    let report = manager::restore()?;
+    if report.is_empty() {
         println!("Aucun widget à relancer (lance-en un avec `conky-studio start`).");
         return Ok(());
     }
-    println!("{started} lancé(s), {already} déjà en cours, {failed} en échec");
+    for (t, w, launched) in &report.started {
+        print_warnings(launched);
+        println!("✓ « {} » lancé (PID {}, {})", t.name, launched.pid, describe(w));
+    }
+    for (path, err) in &report.failed {
+        eprintln!("✗ {} : {err}", pretty(path));
+    }
+    let failed = report.failed.len();
+    println!(
+        "{} lancé(s), {} déjà en cours, {failed} en échec",
+        report.started.len(),
+        report.already_running
+    );
     if failed > 0 {
         bail!("{failed} widget(s) n'ont pas pu être relancés");
     }

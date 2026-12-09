@@ -4,11 +4,13 @@
 //! - [`backend`] : détection de l'environnement graphique (X11, Wayland layer-shell, XWayland/GNOME)
 //! - [`process`] : lancement / arrêt / suivi des instances conky
 //! - [`settings`] : réglages persistants de chaque widget
+//! - [`manager`] : opérations de haut niveau (start / update / stop / restore)
 //! - [`autostart`] : relance des widgets à l'ouverture de session
 
 pub mod autostart;
 pub mod backend;
 pub mod error;
+pub mod manager;
 pub mod process;
 pub mod settings;
 pub mod theme;
