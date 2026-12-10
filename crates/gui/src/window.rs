@@ -29,13 +29,17 @@ const SYNC_INTERVAL_SECS: u32 = 2;
 /// avant d'appliquer la valeur (évite de recharger conky à chaque cran).
 const DEBOUNCE: Duration = Duration::from_millis(400);
 
-/// Planifie `f` après [`DEBOUNCE`], en annulant l'appel précédent encore en attente.
-fn debounce(slot: &Rc<RefCell<Option<glib::SourceId>>>, f: impl FnOnce() + 'static) {
+/// Planifie `f` après `delay`, en annulant l'appel précédent encore en attente.
+pub(crate) fn debounce(
+    slot: &Rc<RefCell<Option<glib::SourceId>>>,
+    delay: Duration,
+    f: impl FnOnce() + 'static,
+) {
     if let Some(id) = slot.borrow_mut().take() {
         id.remove();
     }
     let pending = slot.clone();
-    let id = glib::timeout_add_local_once(DEBOUNCE, move || {
+    let id = glib::timeout_add_local_once(delay, move || {
         // Le délai est écoulé : l'identifiant ne doit plus être annulé.
         pending.borrow_mut().take();
         f();
@@ -193,7 +197,7 @@ struct Ui {
 }
 
 /// Exécute `work` dans un thread, puis `done` sur le thread principal.
-fn spawn<T: Send + 'static>(
+pub(crate) fn spawn<T: Send + 'static>(
     work: impl FnOnce() -> T + Send + 'static,
     done: impl FnOnce(T) + 'static,
 ) {
@@ -660,6 +664,7 @@ impl Ui {
             row.add_row(&self.convert_row(&theme));
         }
 
+        row.add_row(&self.editor_row(&theme));
         row.add_row(&self.files_row(&theme));
 
         self.rows.borrow_mut().push(Row {
@@ -767,7 +772,7 @@ impl Ui {
             spin.connect_value_notify(move |spin| {
                 let value = spin.value().round() as i32;
                 let (weak, t) = (weak.clone(), t.clone());
-                debounce(&pending, move || {
+                debounce(&pending, DEBOUNCE, move || {
                     apply(&weak, &t, move |w| {
                         if horizontal {
                             w.gap_x = Some(value);
@@ -823,7 +828,7 @@ impl Ui {
         scale.connect_value_changed(move |scale| {
             let value = scale.value().round().clamp(0.0, 100.0) as u8;
             let (weak, t) = (weak.clone(), t.clone());
-            debounce(&pending, move || apply(&weak, &t, move |w| w.opacity = Some(value)));
+            debounce(&pending, DEBOUNCE, move || apply(&weak, &t, move |w| w.opacity = Some(value)));
         });
         row.add_row(&opacity_row);
 
@@ -923,6 +928,55 @@ impl Ui {
     }
 
     /// Ligne « Fichiers » : modifier la config, ouvrir le dossier, journal.
+    /// Ouverture de l'éditeur de thème.
+    fn editor_row(self: &Rc<Self>, theme: &Theme) -> adw::ActionRow {
+        let lua = theme.format == ConfigFormat::Lua;
+        let row = adw::ActionRow::builder()
+            .title(tr!("Theme editor"))
+            .subtitle(if lua {
+                tr!("Settings form and code, with the widget updated live")
+            } else {
+                tr!("Convert the theme to the Lua syntax to edit it")
+            })
+            .build();
+        let button = gtk::Button::builder()
+            .label(tr!("Edit"))
+            .valign(gtk::Align::Center)
+            .sensitive(lua)
+            .build();
+        let (weak, t) = (Rc::downgrade(self), theme.clone());
+        button.connect_clicked(move |_| {
+            let Some(ui) = weak.upgrade() else { return };
+            ui.open_editor(t.clone());
+        });
+        row.add_suffix(&button);
+        row
+    }
+
+    fn open_editor(self: &Rc<Self>, theme: Theme) {
+        let (w1, w2, w3) = (Rc::downgrade(self), Rc::downgrade(self), Rc::downgrade(self));
+        let t = theme.clone();
+        let callbacks = crate::editor::Callbacks {
+            toast: Box::new(move |m| {
+                if let Some(ui) = w1.upgrade() {
+                    ui.toast(m);
+                }
+            }),
+            closed: Box::new(move || {
+                if let Some(ui) = w2.upgrade() {
+                    ui.reload_themes();
+                    ui.expand(&t);
+                }
+            }),
+            copied: Box::new(move || {
+                if let Some(ui) = w3.upgrade() {
+                    ui.reload_themes();
+                }
+            }),
+        };
+        crate::editor::open(&self.window, theme, None, Rc::new(callbacks));
+    }
+
     fn files_row(self: &Rc<Self>, theme: &Theme) -> adw::ActionRow {
         let row = adw::ActionRow::builder().title(tr!("Files")).build();
 
@@ -935,7 +989,7 @@ impl Ui {
                 .build()
         };
 
-        let edit = button("document-edit-symbolic", &tr!("Edit the config"));
+        let edit = button("text-editor-symbolic", &tr!("Open the config in a text editor"));
         let folder = button("folder-open-symbolic", &tr!("Open the theme folder"));
         let log = button("utilities-terminal-symbolic", &tr!("Show the conky log"));
 

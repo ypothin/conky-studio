@@ -1,0 +1,775 @@
+//! Éditeur de thème : onglets « Réglages » (formulaire) et « Code », avec le
+//! widget qui suit chaque modification (voir `core::editor::Session`).
+//!
+//! Le tampon de code est la seule source de vérité : le formulaire le lit, et
+//! chaque réglage modifié y est réécrit à sa place.
+
+use std::cell::{Cell, RefCell};
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::time::Duration;
+
+use adw::prelude::*;
+use conky_studio_core::editor::{self, ConfigValue, Session};
+use conky_studio_core::theme::Theme;
+use conky_studio_core::theme_config;
+use conky_studio_core::{i18n, n_, tr};
+use gtk::{gdk, glib, pango};
+use sourceview5::prelude::*;
+
+use crate::window::{debounce, spawn};
+
+/// Attente après la dernière frappe avant d'envoyer le texte au widget.
+const LIVE_DELAY: Duration = Duration::from_millis(500);
+/// Délai laissé à conky pour recharger avant de lire son journal.
+const LOG_DELAY: Duration = Duration::from_millis(1500);
+
+/// Définition de coloration et mots pour l'autocomplétion.
+const LANG: &str = include_str!("../../../data/conky.lang");
+const WORDS: &str = include_str!("../../../data/conky-words.txt");
+
+#[derive(Clone, Copy)]
+enum Kind {
+    /// Interrupteur ; valeur par défaut de conky.
+    Bool(bool),
+    /// Nombre : min, max, pas, décimales, défaut.
+    Num(f64, f64, f64, u32, f64),
+    /// Couleur ; défaut.
+    Colour(&'static str),
+    Font,
+}
+
+struct Spec {
+    key: &'static str,
+    title: &'static str,
+    kind: Kind,
+}
+
+const fn spec(key: &'static str, title: &'static str, kind: Kind) -> Spec {
+    Spec { key, title, kind }
+}
+
+/// Réglages proposés dans le formulaire, par groupe.
+const GROUPS: &[(&str, &[Spec])] = &[
+    (
+        n_!("General"),
+        &[
+            spec("update_interval", n_!("Refresh interval (seconds)"), Kind::Num(0.1, 3600.0, 0.5, 1, 3.0)),
+            spec("double_buffer", n_!("Double buffering (no flicker)"), Kind::Bool(false)),
+            spec("uppercase", n_!("Text in uppercase"), Kind::Bool(false)),
+            spec("short_units", n_!("Short units (G instead of GiB)"), Kind::Bool(false)),
+        ],
+    ),
+    (
+        n_!("Size and margins"),
+        &[
+            spec("minimum_width", n_!("Minimum width"), Kind::Num(0.0, 8000.0, 1.0, 0, 0.0)),
+            spec("minimum_height", n_!("Minimum height"), Kind::Num(0.0, 8000.0, 1.0, 0, 0.0)),
+            spec("maximum_width", n_!("Maximum width (0: no limit)"), Kind::Num(0.0, 8000.0, 1.0, 0, 0.0)),
+            spec("border_inner_margin", n_!("Inner margin"), Kind::Num(0.0, 500.0, 1.0, 0, 3.0)),
+            spec("border_outer_margin", n_!("Outer margin"), Kind::Num(0.0, 500.0, 1.0, 0, 1.0)),
+            spec("border_width", n_!("Border width"), Kind::Num(0.0, 100.0, 1.0, 0, 1.0)),
+        ],
+    ),
+    (
+        n_!("Borders and effects"),
+        &[
+            spec("draw_borders", n_!("Draw a border"), Kind::Bool(false)),
+            spec("draw_shades", n_!("Text shadow"), Kind::Bool(true)),
+            spec("draw_outline", n_!("Text outline"), Kind::Bool(false)),
+            spec("draw_graph_borders", n_!("Graph borders"), Kind::Bool(true)),
+        ],
+    ),
+    (
+        n_!("Fonts"),
+        &[
+            spec("font", n_!("Main font"), Kind::Font),
+            spec("font0", n_!("Font 0"), Kind::Font),
+            spec("font1", n_!("Font 1"), Kind::Font),
+            spec("font2", n_!("Font 2"), Kind::Font),
+            spec("font3", n_!("Font 3"), Kind::Font),
+        ],
+    ),
+    (
+        n_!("Colors"),
+        &[
+            spec("default_color", n_!("Text color"), Kind::Colour("#ffffff")),
+            spec("default_shade_color", n_!("Shadow color"), Kind::Colour("#000000")),
+            spec("default_outline_color", n_!("Outline color"), Kind::Colour("#000000")),
+            spec("color0", n_!("Color 0"), Kind::Colour("#ffffff")),
+            spec("color1", n_!("Color 1"), Kind::Colour("#ffffff")),
+            spec("color2", n_!("Color 2"), Kind::Colour("#ffffff")),
+            spec("color3", n_!("Color 3"), Kind::Colour("#ffffff")),
+            spec("color4", n_!("Color 4"), Kind::Colour("#ffffff")),
+            spec("color5", n_!("Color 5"), Kind::Colour("#ffffff")),
+            spec("color6", n_!("Color 6"), Kind::Colour("#ffffff")),
+            spec("color7", n_!("Color 7"), Kind::Colour("#ffffff")),
+            spec("color8", n_!("Color 8"), Kind::Colour("#ffffff")),
+            spec("color9", n_!("Color 9"), Kind::Colour("#ffffff")),
+        ],
+    ),
+];
+
+/// Action du bouton de la bannière.
+#[derive(Clone, Copy, PartialEq)]
+enum BannerAction {
+    None,
+    GoToLine(usize),
+    Restart,
+    Copy,
+}
+
+/// Rappels vers la fenêtre principale.
+pub struct Callbacks {
+    /// Message à afficher (erreur…).
+    pub toast: Box<dyn Fn(&str)>,
+    /// L'éditeur est fermé (le thème a pu changer).
+    pub closed: Box<dyn Fn()>,
+    /// Une copie modifiable a été créée (la liste des thèmes doit être relue).
+    pub copied: Box<dyn Fn()>,
+}
+
+struct Editor {
+    window: adw::Window,
+    toasts: adw::ToastOverlay,
+    banner: adw::Banner,
+    banner_action: Cell<BannerAction>,
+    buffer: sourceview5::Buffer,
+    view: sourceview5::View,
+    settings_page: adw::PreferencesPage,
+    groups: RefCell<Vec<adw::PreferencesGroup>>,
+    stack: adw::ViewStack,
+    save: gtk::Button,
+    session: RefCell<Option<Session>>,
+    read_only: bool,
+    /// Variables et réglages conky proposés à l'autocomplétion.
+    _dictionary: gtk::TextBuffer,
+    live_pending: Rc<RefCell<Option<glib::SourceId>>>,
+    callbacks: Rc<Callbacks>,
+    /// Fermeture confirmée : ne plus demander.
+    closing: Cell<bool>,
+}
+
+/// Prépare GtkSourceView (définition « conky ») une seule fois.
+fn language() -> Option<sourceview5::Language> {
+    thread_local! {
+        static READY: Cell<bool> = const { Cell::new(false) };
+    }
+    let manager = sourceview5::LanguageManager::default();
+    if !READY.get() {
+        READY.set(true);
+        let dir: PathBuf = glib::user_cache_dir().join("conky-studio/sourceview");
+        if std::fs::create_dir_all(&dir).is_ok()
+            && std::fs::write(dir.join("conky.lang"), LANG).is_ok()
+        {
+            manager.append_search_path(&dir.to_string_lossy());
+        }
+    }
+    manager.language("conky").or_else(|| manager.language("lua"))
+}
+
+fn apply_scheme(buffer: &sourceview5::Buffer) {
+    let dark = adw::StyleManager::default().is_dark();
+    let manager = sourceview5::StyleSchemeManager::default();
+    let scheme = manager
+        .scheme(if dark { "Adwaita-dark" } else { "Adwaita" })
+        .or_else(|| manager.scheme(if dark { "classic-dark" } else { "classic" }));
+    buffer.set_style_scheme(scheme.as_ref());
+}
+
+/// Ouvre l'éditeur pour un thème (en arrière-plan : la session arrête et
+/// relance des widgets). `initial` remplace le texte du fichier s'il est donné.
+pub fn open(parent: &adw::ApplicationWindow, theme: Theme, initial: Option<String>, callbacks: Rc<Callbacks>) {
+    let parent = parent.clone();
+    spawn(
+        {
+            let theme = theme.clone();
+            move || Session::open(&theme)
+        },
+        move |res| match res {
+            Ok(session) => build(&parent, session, initial, callbacks),
+            Err(e) => (callbacks.toast)(&tr!("Could not open the editor: {}", e)),
+        },
+    );
+}
+
+fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<String>, callbacks: Rc<Callbacks>) {
+    let theme = session.theme.clone();
+    let read_only = !editor::is_writable(&theme);
+
+    // Code.
+    let buffer = sourceview5::Buffer::new(None);
+    buffer.set_language(language().as_ref());
+    buffer.set_highlight_syntax(true);
+    apply_scheme(&buffer);
+    let b = buffer.clone();
+    adw::StyleManager::default().connect_dark_notify(move |_| apply_scheme(&b));
+    buffer.begin_irreversible_action();
+    buffer.set_text(initial.as_deref().unwrap_or(&session.saved));
+    buffer.end_irreversible_action();
+
+    let view = sourceview5::View::with_buffer(&buffer);
+    view.set_monospace(true);
+    view.set_show_line_numbers(true);
+    view.set_highlight_current_line(true);
+    view.set_auto_indent(true);
+    view.set_tab_width(4);
+    view.set_insert_spaces_instead_of_tabs(true);
+    view.set_top_margin(6);
+    view.set_bottom_margin(6);
+    view.set_left_margin(6);
+    // Autocomplétion : mots du texte et variables / réglages conky.
+    let words = sourceview5::CompletionWords::new(Some(&tr!("conky")));
+    words.set_minimum_word_size(2);
+    let dictionary = gtk::TextBuffer::new(None);
+    dictionary.set_text(&WORDS.split_whitespace().collect::<Vec<_>>().join("\n"));
+    words.register(&dictionary);
+    words.register(&buffer);
+    view.completion().add_provider(&words);
+
+    let scrolled = gtk::ScrolledWindow::builder().child(&view).vexpand(true).build();
+
+    // Réglages.
+    let settings_page = adw::PreferencesPage::new();
+
+    let stack = adw::ViewStack::new();
+    stack.add_titled_with_icon(&settings_page, Some("settings"), &tr!("Settings"), "preferences-system-symbolic");
+    stack.add_titled_with_icon(&scrolled, Some("code"), &tr!("Code"), "text-x-generic-symbolic");
+
+    let switcher = adw::ViewSwitcher::builder()
+        .stack(&stack)
+        .policy(adw::ViewSwitcherPolicy::Wide)
+        .build();
+    let save = gtk::Button::builder()
+        .label(tr!("Save"))
+        .css_classes(["suggested-action"])
+        .sensitive(false)
+        .tooltip_text(tr!("Save the theme (Ctrl+S)"))
+        .build();
+    let header = adw::HeaderBar::builder().title_widget(&switcher).build();
+    header.pack_end(&save);
+
+    let banner = adw::Banner::new("");
+    let toasts = adw::ToastOverlay::new();
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    content.append(&banner);
+    content.append(&stack);
+    toasts.set_child(Some(&content));
+    let toolbar = adw::ToolbarView::new();
+    toolbar.add_top_bar(&header);
+    toolbar.set_content(Some(&toasts));
+
+    let window = adw::Window::builder()
+        .transient_for(parent)
+        .default_width(900)
+        .default_height(720)
+        .content(&toolbar)
+        .build();
+
+    let ed = Rc::new(Editor {
+        window: window.clone(),
+        toasts,
+        banner: banner.clone(),
+        banner_action: Cell::new(BannerAction::None),
+        buffer: buffer.clone(),
+        view,
+        settings_page,
+        groups: RefCell::new(Vec::new()),
+        stack: stack.clone(),
+        save: save.clone(),
+        session: RefCell::new(Some(session)),
+        read_only,
+        _dictionary: dictionary,
+        live_pending: Rc::new(RefCell::new(None)),
+        callbacks,
+        closing: Cell::new(false),
+    });
+    ed.update_title();
+    ed.rebuild_settings();
+    if read_only {
+        ed.show_read_only();
+    }
+    if initial.is_some() {
+        // Texte repris d'une autre session : à appliquer et à enregistrer.
+        ed.schedule_live();
+    }
+
+    // Modifications du code : widget en direct, titre, formulaire.
+    let weak = Rc::downgrade(&ed);
+    buffer.connect_changed(move |_| {
+        let Some(ed) = weak.upgrade() else { return };
+        ed.update_title();
+        ed.schedule_live();
+    });
+    // Le formulaire est relu en revenant sur son onglet.
+    let weak = Rc::downgrade(&ed);
+    stack.connect_visible_child_name_notify(move |stack| {
+        if stack.visible_child_name().as_deref() == Some("settings")
+            && let Some(ed) = weak.upgrade()
+        {
+            ed.rebuild_settings();
+        }
+    });
+
+    let weak = Rc::downgrade(&ed);
+    banner.connect_button_clicked(move |_| {
+        if let Some(ed) = weak.upgrade() {
+            ed.on_banner_button();
+        }
+    });
+
+    let weak = Rc::downgrade(&ed);
+    save.connect_clicked(move |_| {
+        if let Some(ed) = weak.upgrade() {
+            ed.save();
+        }
+    });
+    let shortcuts = gtk::ShortcutController::new();
+    let weak = Rc::downgrade(&ed);
+    shortcuts.add_shortcut(gtk::Shortcut::new(
+        gtk::ShortcutTrigger::parse_string("<Control>s"),
+        Some(gtk::CallbackAction::new(move |_, _| {
+            if let Some(ed) = weak.upgrade() {
+                ed.save();
+            }
+            glib::Propagation::Stop
+        })),
+    ));
+    window.add_controller(shortcuts);
+
+    // Fermeture : confirmation si des modifications ne sont pas enregistrées.
+    let keep_alive = RefCell::new(Some(ed.clone()));
+    let weak = Rc::downgrade(&ed);
+    window.connect_close_request(move |_| {
+        let Some(ed) = weak.upgrade() else {
+            return glib::Propagation::Proceed;
+        };
+        if ed.closing.get() || !ed.is_modified() || ed.read_only {
+            ed.finish();
+            keep_alive.borrow_mut().take();
+            return glib::Propagation::Proceed;
+        }
+        ed.confirm_close();
+        glib::Propagation::Stop
+    });
+
+    window.present();
+}
+
+impl Editor {
+    fn text(&self) -> String {
+        let (start, end) = self.buffer.bounds();
+        self.buffer.text(&start, &end, true).to_string()
+    }
+
+    fn saved_text(&self) -> String {
+        self.session.borrow().as_ref().map(|s| s.saved.clone()).unwrap_or_default()
+    }
+
+    fn is_modified(&self) -> bool {
+        self.text() != self.saved_text()
+    }
+
+    fn theme(&self) -> Option<Theme> {
+        self.session.borrow().as_ref().map(|s| s.theme.clone())
+    }
+
+    fn update_title(&self) {
+        let Some(theme) = self.theme() else { return };
+        let modified = self.is_modified();
+        let mark = if modified { "• " } else { "" };
+        self.window.set_title(Some(&format!("{mark}{}", tr!("Editing “{}”", theme.name))));
+        self.save.set_sensitive(modified && !self.read_only);
+    }
+
+    fn toast(&self, message: &str) {
+        self.toasts.add_toast(adw::Toast::new(message));
+    }
+
+    fn show_banner(&self, title: &str, button: Option<String>, action: BannerAction) {
+        self.banner.set_title(title);
+        self.banner.set_button_label(button.as_deref());
+        self.banner_action.set(action);
+        self.banner.set_revealed(true);
+    }
+
+    fn hide_banner(&self) {
+        if self.read_only {
+            self.show_read_only();
+        } else {
+            self.banner.set_revealed(false);
+            self.banner_action.set(BannerAction::None);
+        }
+    }
+
+    fn show_read_only(&self) {
+        self.show_banner(
+            &tr!("This theme is read-only: changes show live but cannot be saved."),
+            Some(tr!("Create an editable copy")),
+            BannerAction::Copy,
+        );
+    }
+
+    /// Envoie le texte au widget après une pause dans la frappe.
+    fn schedule_live(self: &Rc<Self>) {
+        let weak = Rc::downgrade(self);
+        debounce(&self.live_pending, LIVE_DELAY, move || {
+            if let Some(ed) = weak.upgrade() {
+                ed.push_live();
+            }
+        });
+    }
+
+    fn push_live(self: &Rc<Self>) {
+        let text = self.text();
+        let result = match self.session.borrow().as_ref() {
+            Some(session) => session.update(&text),
+            None => return,
+        };
+        match result {
+            Err(e) if e.line > 0 => self.show_banner(
+                &tr!("Syntax error, line {}: {}", e.line, e.message),
+                Some(tr!("Go to the line")),
+                BannerAction::GoToLine(e.line),
+            ),
+            Err(e) => self.show_banner(&e.message, None, BannerAction::None),
+            Ok(()) => {
+                self.hide_banner();
+                // Ce que conky en dit, une fois rechargé.
+                let weak = Rc::downgrade(self);
+                glib::timeout_add_local_once(LOG_DELAY, move || {
+                    if let Some(ed) = weak.upgrade() {
+                        ed.check_widget();
+                    }
+                });
+            }
+        }
+    }
+
+    fn check_widget(&self) {
+        let (running, problems) = match self.session.borrow().as_ref() {
+            Some(s) => (s.is_running(), s.log_problems()),
+            None => return,
+        };
+        if !running {
+            let reason = problems.last().cloned().unwrap_or_default();
+            self.show_banner(
+                &tr!("The widget stopped: {}", reason),
+                Some(tr!("Restart")),
+                BannerAction::Restart,
+            );
+        } else if let Some(problem) = problems.last() {
+            self.show_banner(&tr!("conky: {}", problem), None, BannerAction::None);
+        }
+    }
+
+    fn on_banner_button(self: &Rc<Self>) {
+        match self.banner_action.get() {
+            BannerAction::None => {}
+            BannerAction::GoToLine(line) => self.go_to_line(line),
+            BannerAction::Restart => {
+                let result = self.session.borrow().as_ref().map(|s| s.restart());
+                match result {
+                    Some(Err(e)) => self.toast(&tr!("Error: {}", e)),
+                    _ => self.hide_banner(),
+                }
+            }
+            BannerAction::Copy => self.make_copy(),
+        }
+    }
+
+    fn go_to_line(&self, line: usize) {
+        if let Some(iter) = self.buffer.iter_at_line(line.saturating_sub(1) as i32) {
+            self.buffer.place_cursor(&iter);
+            let mut iter = iter;
+            self.view.scroll_to_iter(&mut iter, 0.1, true, 0.0, 0.3);
+        }
+        self.stack.set_visible_child_name("code");
+        self.view.grab_focus();
+    }
+
+    fn save(&self) {
+        if self.read_only || !self.is_modified() {
+            return;
+        }
+        let text = self.text();
+        let result = match self.session.borrow_mut().as_mut() {
+            Some(session) => session.save(&text),
+            None => return,
+        };
+        match result {
+            Ok(()) => self.toast(&tr!("Theme saved")),
+            Err(e) => self.toast(&tr!("Not saved: {}", e)),
+        }
+        self.update_title();
+    }
+
+    fn confirm_close(self: &Rc<Self>) {
+        let dialog = adw::AlertDialog::new(
+            Some(&tr!("Save the changes?")),
+            Some(&tr!("Unsaved changes will be lost.")),
+        );
+        dialog.add_response("cancel", &tr!("Cancel"));
+        dialog.add_response("discard", &tr!("Discard"));
+        dialog.add_response("save", &tr!("Save"));
+        dialog.set_response_appearance("discard", adw::ResponseAppearance::Destructive);
+        dialog.set_response_appearance("save", adw::ResponseAppearance::Suggested);
+        dialog.set_default_response(Some("save"));
+        dialog.set_close_response("cancel");
+        let weak = Rc::downgrade(self);
+        dialog.connect_response(None, move |_, response| {
+            let Some(ed) = weak.upgrade() else { return };
+            match response {
+                "save" => {
+                    ed.save();
+                    if ed.is_modified() {
+                        return; // échec : rester ouvert
+                    }
+                }
+                "discard" => {}
+                _ => return,
+            }
+            ed.closing.set(true);
+            ed.window.close();
+        });
+        dialog.present(Some(&self.window));
+    }
+
+    /// Ferme la session (arrêt de la copie de travail, relance du widget).
+    fn finish(&self) {
+        let Some(session) = self.session.borrow_mut().take() else { return };
+        let callbacks = self.callbacks.clone();
+        spawn(
+            move || session.close(),
+            move |res| {
+                if let Err(e) = res {
+                    (callbacks.toast)(&tr!("Error: {}", e));
+                }
+                (callbacks.closed)();
+            },
+        );
+    }
+
+    /// Copie modifiable du thème, puis éditeur rouvert sur la copie avec le
+    /// texte en cours.
+    fn make_copy(self: &Rc<Self>) {
+        let Some(theme) = self.theme() else { return };
+        let text = self.text();
+        let weak = Rc::downgrade(self);
+        spawn(
+            move || editor::editable_copy(&theme),
+            move |res| {
+                let Some(ed) = weak.upgrade() else { return };
+                match res {
+                    Ok(copy) => {
+                        let parent = ed.window.transient_for().and_downcast::<adw::ApplicationWindow>();
+                        let callbacks = ed.callbacks.clone();
+                        (callbacks.copied)();
+                        ed.closing.set(true);
+                        ed.window.close();
+                        if let Some(parent) = parent {
+                            open(&parent, copy, Some(text), callbacks);
+                        }
+                    }
+                    Err(e) => ed.toast(&tr!("Copy failed: {}", e)),
+                }
+            },
+        );
+    }
+
+    /// Réécrit un réglage dans le code (`None` : retour au défaut de conky).
+    fn set_value(self: &Rc<Self>, key: &str, lua: Option<String>) {
+        match editor::set_config(&self.text(), key, lua.as_deref()) {
+            Ok(new) => {
+                // Une seule étape d'annulation (Ctrl+Z) par modification.
+                self.buffer.begin_user_action();
+                self.buffer.set_text(&new);
+                self.buffer.end_user_action();
+            }
+            Err(e) => self.toast(&e.to_string()),
+        }
+    }
+
+    fn rebuild_settings(self: &Rc<Self>) {
+        for group in self.groups.borrow_mut().drain(..) {
+            self.settings_page.remove(&group);
+        }
+        let Some(entries) = editor::config_entries(&self.text()) else {
+            let group = adw::PreferencesGroup::builder()
+                .title(tr!("Settings unavailable"))
+                .description(tr!(
+                    "No conky.config table found, or the code has a syntax error: fix it in the Code tab."
+                ))
+                .build();
+            self.settings_page.add(&group);
+            self.groups.borrow_mut().push(group);
+            return;
+        };
+        let value = |key: &str| entries.iter().rev().find(|(k, _)| k == key).map(|(_, v)| v.clone());
+        for (title, specs) in GROUPS {
+            let group = adw::PreferencesGroup::builder().title(i18n::gettext(title)).build();
+            for spec in specs.iter() {
+                // Polices numérotées : seulement celles que le thème utilise.
+                if matches!(spec.kind, Kind::Font) && spec.key != "font" && value(spec.key).is_none() {
+                    continue;
+                }
+                group.add(&self.setting_row(spec, value(spec.key)));
+            }
+            self.settings_page.add(&group);
+            self.groups.borrow_mut().push(group);
+        }
+    }
+
+    fn setting_row(self: &Rc<Self>, spec: &Spec, value: Option<ConfigValue>) -> gtk::Widget {
+        let title = i18n::gettext(spec.title);
+        let present = value.is_some();
+        let subtitle = if present { tr!("Set by the theme") } else { tr!("conky default") };
+        let key = spec.key;
+
+        // Valeur calculée : affichée, pas modifiable ici.
+        if let Some(ConfigValue::Other(expr)) = &value {
+            return adw::ActionRow::builder()
+                .title(title)
+                .subtitle(tr!("Computed value: {}", expr))
+                .subtitle_selectable(true)
+                .use_markup(false)
+                .build()
+                .upcast();
+        }
+
+        let reset = gtk::Button::builder()
+            .icon_name("edit-undo-symbolic")
+            .valign(gtk::Align::Center)
+            .css_classes(["flat"])
+            .tooltip_text(tr!("Back to the conky default"))
+            .visible(present)
+            .build();
+        let weak = Rc::downgrade(self);
+        reset.connect_clicked(move |_| {
+            if let Some(ed) = weak.upgrade() {
+                ed.set_value(key, None);
+                ed.rebuild_settings();
+            }
+        });
+
+        let row: gtk::Widget = match spec.kind {
+            Kind::Bool(default) => {
+                let row = adw::SwitchRow::builder()
+                    .title(title)
+                    .subtitle(subtitle)
+                    .active(value.as_ref().and_then(ConfigValue::as_bool).unwrap_or(default))
+                    .build();
+                let (weak, reset_btn) = (Rc::downgrade(self), reset.clone());
+                row.connect_active_notify(move |row| {
+                    if let Some(ed) = weak.upgrade() {
+                        ed.set_value(key, Some(row.is_active().to_string()));
+                        reset_btn.set_visible(true);
+                    }
+                });
+                row.add_suffix(&reset);
+                row.upcast()
+            }
+            Kind::Num(min, max, step, digits, default) => {
+                let row = adw::SpinRow::with_range(min, max, step);
+                row.set_title(&title);
+                row.set_subtitle(&subtitle);
+                row.set_digits(digits);
+                row.set_value(value.as_ref().and_then(ConfigValue::as_num).unwrap_or(default));
+                let (weak, reset_btn) = (Rc::downgrade(self), reset.clone());
+                let pending = Rc::new(RefCell::new(None));
+                row.connect_value_notify(move |row| {
+                    let v = row.value();
+                    let text = if digits == 0 {
+                        format!("{}", v.round() as i64)
+                    } else {
+                        let s = format!("{v:.*}", digits as usize);
+                        s.trim_end_matches('0').trim_end_matches('.').to_owned()
+                    };
+                    let (weak, reset_btn) = (weak.clone(), reset_btn.clone());
+                    debounce(&pending, Duration::from_millis(300), move || {
+                        if let Some(ed) = weak.upgrade() {
+                            ed.set_value(key, Some(text));
+                            reset_btn.set_visible(true);
+                        }
+                    });
+                });
+                row.add_suffix(&reset);
+                row.upcast()
+            }
+            Kind::Colour(default) => {
+                let row = adw::ActionRow::builder().title(title).subtitle(subtitle).build();
+                let rgb = value
+                    .as_ref()
+                    .and_then(ConfigValue::as_str)
+                    .and_then(theme_config::parse_colour)
+                    .or_else(|| theme_config::parse_colour(default))
+                    .map(|(_, rgb)| rgb)
+                    .unwrap_or([255, 255, 255]);
+                let button = gtk::ColorDialogButton::new(Some(
+                    gtk::ColorDialog::builder().with_alpha(false).build(),
+                ));
+                button.set_rgba(&gdk::RGBA::new(
+                    f32::from(rgb[0]) / 255.0,
+                    f32::from(rgb[1]) / 255.0,
+                    f32::from(rgb[2]) / 255.0,
+                    1.0,
+                ));
+                button.set_valign(gtk::Align::Center);
+                let (weak, reset_btn) = (Rc::downgrade(self), reset.clone());
+                button.connect_rgba_notify(move |button| {
+                    let c = button.rgba();
+                    let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+                    let hex = format!("#{:02x}{:02x}{:02x}", byte(c.red()), byte(c.green()), byte(c.blue()));
+                    if let Some(ed) = weak.upgrade() {
+                        ed.set_value(key, Some(editor::lua_string(&hex)));
+                        reset_btn.set_visible(true);
+                    }
+                });
+                row.add_suffix(&button);
+                row.add_suffix(&reset);
+                row.upcast()
+            }
+            Kind::Font => {
+                let row = adw::ActionRow::builder().title(title).subtitle(subtitle).build();
+                let current = value
+                    .as_ref()
+                    .and_then(ConfigValue::as_str)
+                    .unwrap_or("DejaVu Sans Mono:size=10")
+                    .to_owned();
+                let (family, size, bold, italic) = editor::parse_font(&current);
+                let mut desc = pango::FontDescription::new();
+                desc.set_family(&family);
+                desc.set_size((size.unwrap_or(10.0) * f64::from(pango::SCALE)) as i32);
+                if bold {
+                    desc.set_weight(pango::Weight::Bold);
+                }
+                if italic {
+                    desc.set_style(pango::Style::Italic);
+                }
+                let button = gtk::FontDialogButton::new(Some(gtk::FontDialog::new()));
+                button.set_font_desc(&desc);
+                button.set_valign(gtk::Align::Center);
+                let (weak, reset_btn) = (Rc::downgrade(self), reset.clone());
+                button.connect_font_desc_notify(move |button| {
+                    let Some(desc) = button.font_desc() else { return };
+                    let family = desc.family().map(|f| f.to_string()).unwrap_or_default();
+                    let size = f64::from(desc.size()) / f64::from(pango::SCALE);
+                    let font = editor::format_font(
+                        &family,
+                        (size > 0.0).then_some(size),
+                        desc.weight() >= pango::Weight::Bold,
+                        matches!(desc.style(), pango::Style::Italic | pango::Style::Oblique),
+                    );
+                    if let Some(ed) = weak.upgrade() {
+                        ed.set_value(key, Some(editor::lua_string(&font)));
+                        reset_btn.set_visible(true);
+                    }
+                });
+                row.add_suffix(&button);
+                row.add_suffix(&reset);
+                row.upcast()
+            }
+        };
+        row
+    }
+}

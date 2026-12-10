@@ -177,6 +177,15 @@ fn write_wrapper(theme: &Theme, backend: Backend, opts: &LaunchOptions) -> Resul
     Ok(path)
 }
 
+/// Réécrit le wrapper d'un thème lancé pour que conky recharge sa config.
+/// conky ne surveille que le fichier passé avec `-c` (le wrapper), pas ceux
+/// qu'il charge avec `dofile` : un thème modifié n'est relu que si le
+/// wrapper change aussi.
+pub fn refresh(theme: &Theme, backend: Backend, opts: &LaunchOptions) -> Result<()> {
+    write_wrapper(theme, backend, opts)?;
+    Ok(())
+}
+
 /// Applique de nouvelles options à un thème lancé **sans le redémarrer** :
 /// conky surveille son fichier de config et se recharge quand il change.
 ///
@@ -210,6 +219,19 @@ fn wrapper_source(config: &Path) -> Option<PathBuf> {
 /// Avec `raw`, ou pour une config 1.9 (le wrapper Lua ne s'y applique pas),
 /// le fichier est passé tel quel à conky et `opts` est ignoré.
 pub fn start(theme: &Theme, backend: Backend, opts: &LaunchOptions, raw: bool) -> Result<u32> {
+    start_in(theme, backend, opts, raw, theme.dir())
+}
+
+/// Comme [`start`], avec conky lancé depuis le dossier `cwd` (celui du thème
+/// d'origine quand on lance une copie de travail : ses chemins relatifs
+/// restent valides).
+pub fn start_in(
+    theme: &Theme,
+    backend: Backend,
+    opts: &LaunchOptions,
+    raw: bool,
+    cwd: &Path,
+) -> Result<u32> {
     if is_running(theme) {
         return Err(Error::AlreadyRunning(theme.name.clone()));
     }
@@ -226,7 +248,7 @@ pub fn start(theme: &Theme, backend: Backend, opts: &LaunchOptions, raw: bool) -
     let mut child = Command::new("conky")
         .arg("-c")
         .arg(&config)
-        .current_dir(theme.dir())
+        .current_dir(cwd)
         .stdin(Stdio::null())
         .stdout(log.try_clone()?)
         .stderr(log)

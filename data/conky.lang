@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Coloration des configs conky (syntaxe Lua 1.10+) pour GtkSourceView 5 :
+     Lua, avec les variables ${…} mises en valeur dans les chaînes et les
+     commandes ${exec…} signalées. -->
+<language id="conky" name="Conky" version="2.0" _section="Script">
+  <metadata>
+    <property name="globs">*.conkyrc;conkyrc;*.conky</property>
+    <property name="line-comment-start">--</property>
+    <property name="block-comment-start">--[[</property>
+    <property name="block-comment-end">]]</property>
+  </metadata>
+
+  <styles>
+    <style id="comment" name="Comment" map-to="def:comment"/>
+    <style id="string" name="String" map-to="def:string"/>
+    <style id="escape" name="Escape" map-to="def:special-char"/>
+    <style id="keyword" name="Keyword" map-to="def:keyword"/>
+    <style id="boolean" name="Boolean" map-to="def:boolean"/>
+    <style id="nil" name="Nil" map-to="def:special-constant"/>
+    <style id="number" name="Number" map-to="def:number"/>
+    <style id="variable" name="Conky variable" map-to="def:preprocessor"/>
+    <style id="command" name="Shell command" map-to="def:error"/>
+    <style id="conky-table" name="conky table" map-to="def:type"/>
+  </styles>
+
+  <definitions>
+    <context id="command" style-ref="command">
+      <match>\$\{(exec|execi|execp|execpi|execbar|execgauge|execgraph|execibar|execigauge|execigraph|texeci|texecpi|pre_exec)\b[^}]*\}</match>
+    </context>
+
+    <context id="variable" style-ref="variable">
+      <match>\$\{[^}\n]*\}|\$[A-Za-z_][A-Za-z0-9_]*</match>
+    </context>
+
+    <context id="escape" style-ref="escape">
+      <match>\\([abfnrtvz\\"'\n]|[0-9]{1,3}|x[0-9A-Fa-f]{2}|u\{[0-9A-Fa-f]+\})</match>
+    </context>
+
+    <context id="block-comment" style-ref="comment" class="comment" class-disabled="no-spell-check">
+      <start>--\[(=*)\[</start>
+      <end>\]\%{1@start}\]</end>
+      <include>
+        <context ref="def:in-comment"/>
+      </include>
+    </context>
+
+    <context id="line-comment" style-ref="comment" end-at-line-end="true" class="comment" class-disabled="no-spell-check">
+      <start>--</start>
+      <include>
+        <context ref="def:in-comment"/>
+      </include>
+    </context>
+
+    <context id="long-string" style-ref="string" class="string" class-disabled="no-spell-check">
+      <start>\[(=*)\[</start>
+      <end>\]\%{1@start}\]</end>
+      <include>
+        <context ref="command"/>
+        <context ref="variable"/>
+      </include>
+    </context>
+
+    <context id="double-quoted-string" style-ref="string" end-at-line-end="true" class="string" class-disabled="no-spell-check">
+      <start>"</start>
+      <end>"</end>
+      <include>
+        <context ref="escape"/>
+        <context ref="command"/>
+        <context ref="variable"/>
+      </include>
+    </context>
+
+    <context id="single-quoted-string" style-ref="string" end-at-line-end="true" class="string" class-disabled="no-spell-check">
+      <start>'</start>
+      <end>'</end>
+      <include>
+        <context ref="escape"/>
+        <context ref="command"/>
+        <context ref="variable"/>
+      </include>
+    </context>
+
+    <context id="keywords" style-ref="keyword">
+      <keyword>and</keyword>
+      <keyword>break</keyword>
+      <keyword>do</keyword>
+      <keyword>else</keyword>
+      <keyword>elseif</keyword>
+      <keyword>end</keyword>
+      <keyword>for</keyword>
+      <keyword>function</keyword>
+      <keyword>goto</keyword>
+      <keyword>if</keyword>
+      <keyword>in</keyword>
+      <keyword>local</keyword>
+      <keyword>not</keyword>
+      <keyword>or</keyword>
+      <keyword>repeat</keyword>
+      <keyword>return</keyword>
+      <keyword>then</keyword>
+      <keyword>until</keyword>
+      <keyword>while</keyword>
+    </context>
+
+    <context id="boolean" style-ref="boolean">
+      <keyword>true</keyword>
+      <keyword>false</keyword>
+    </context>
+
+    <context id="nil" style-ref="nil">
+      <keyword>nil</keyword>
+    </context>
+
+    <context id="conky-table" style-ref="conky-table">
+      <match>\bconky\.(config|text)\b</match>
+    </context>
+
+    <context id="number" style-ref="number">
+      <match extended="true">
+        (?&lt;![\w\.])
+        (0[xX][0-9A-Fa-f]+(\.[0-9A-Fa-f]*)?([pP][+-]?[0-9]+)? |
+         ([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?)
+        (?![\w\.])
+      </match>
+    </context>
+
+    <context id="conky" class="no-spell-check">
+      <include>
+        <context ref="def:shebang"/>
+        <context ref="block-comment"/>
+        <context ref="line-comment"/>
+        <context ref="long-string"/>
+        <context ref="double-quoted-string"/>
+        <context ref="single-quoted-string"/>
+        <context ref="conky-table"/>
+        <context ref="keywords"/>
+        <context ref="boolean"/>
+        <context ref="nil"/>
+        <context ref="number"/>
+      </include>
+    </context>
+  </definitions>
+</language>

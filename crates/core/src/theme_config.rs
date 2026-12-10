@@ -189,7 +189,7 @@ pub fn parse_lua(src: &str) -> ThemeConfig {
 }
 
 /// La variable est-elle `conky.config` ?
-fn is_conky_config(var: &Var) -> bool {
+pub(crate) fn is_conky_config(var: &Var) -> bool {
     let Var::Expression(ve) = var else {
         return false;
     };

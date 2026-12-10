@@ -2,6 +2,7 @@ crates/cli/src/main.rs
 crates/core/src/autostart.rs
 crates/core/src/backend.rs
 crates/core/src/convert.rs
+crates/core/src/editor.rs
 crates/core/src/error.rs
 crates/core/src/geometry.rs
 crates/core/src/import.rs
@@ -11,6 +12,7 @@ crates/core/src/process.rs
 crates/core/src/settings.rs
 crates/core/src/theme_config.rs
 crates/core/src/theme.rs
+crates/gui/src/editor.rs
 crates/gui/src/main.rs
 crates/gui/src/preview.rs
 crates/gui/src/window.rs

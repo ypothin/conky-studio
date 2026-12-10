@@ -110,6 +110,22 @@ suivent le script `convert.lua` de conky (types des réglages, couleurs, tailles
 `xftfont` → `font`, commentaires conservés) ; le résultat est vérifié avant écriture et un
 widget lancé est relancé avec la version convertie, qui profite alors de tous les réglages.
 
+## Éditeur de thème
+
+Bouton « Éditer » sur chaque thème Lua (les thèmes 1.9 se convertissent d'abord) :
+
+- **Réglages** : formulaire (rafraîchissement, taille et marges, bordures et effets,
+  polices, couleurs). Chaque valeur est réécrite à sa place dans le fichier, commentaires
+  et mise en forme conservés ; ↺ revient à la valeur par défaut de conky.
+- **Code** : GtkSourceView, coloration des variables `${…}` (commandes `${exec…}` en
+  rouge), autocomplétion des variables et réglages conky, numéros de ligne.
+- **Aperçu en direct** : le widget tourne sur une copie de travail et suit chaque
+  modification ; le thème n'est écrit qu'à l'enregistrement (Ctrl+S). Erreurs de syntaxe
+  et de conky affichées dans une bannière (« Aller à la ligne », « Relancer »).
+- Thème en lecture seule (`/etc/conky`…) : « Créer une copie modifiable ».
+
+Prérequis de compilation : `sudo dnf install gtksourceview5-devel`.
+
 ## Aperçus
 
 Chaque thème affiche une miniature ; un clic l'ouvre en grand dans la visionneuse d'images.

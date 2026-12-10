@@ -13,6 +13,7 @@
 pub mod autostart;
 pub mod backend;
 pub mod convert;
+pub mod editor;
 pub mod error;
 pub mod geometry;
 pub mod i18n;
