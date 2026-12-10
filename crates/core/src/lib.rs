@@ -12,11 +12,13 @@
 
 pub mod autostart;
 pub mod backend;
+pub mod blocks;
 pub mod convert;
 pub mod editor;
 pub mod error;
 pub mod geometry;
 pub mod i18n;
+pub mod layout;
 pub mod import;
 pub mod manager;
 pub mod preview;

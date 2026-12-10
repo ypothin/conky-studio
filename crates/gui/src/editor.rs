@@ -1,8 +1,10 @@
 //! Éditeur de thème : onglets « Réglages » (formulaire) et « Code », avec le
 //! widget qui suit chaque modification (voir `core::editor::Session`).
 //!
-//! Le tampon de code est la seule source de vérité : le formulaire le lit, et
-//! chaque réglage modifié y est réécrit à sa place.
+//! Le tampon de code est la seule source de vérité pour la config : le
+//! formulaire le lit, et chaque réglage modifié y est réécrit à sa place.
+//! L'onglet « Disposition » (voir `layout_view`) a son propre modèle, enregistré
+//! à côté de la config et branché dans celle-ci.
 
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
@@ -10,6 +12,8 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use adw::prelude::*;
+use conky_studio_core::blocks::{self, Block};
+use conky_studio_core::layout::{self, Layout};
 use conky_studio_core::editor::{self, ConfigValue, Session};
 use conky_studio_core::theme::Theme;
 use conky_studio_core::theme_config;
@@ -17,10 +21,13 @@ use conky_studio_core::{i18n, n_, tr};
 use gtk::{gdk, glib, pango};
 use sourceview5::prelude::*;
 
+use crate::layout_view::LayoutView;
 use crate::window::{debounce, spawn};
 
 /// Attente après la dernière frappe avant d'envoyer le texte au widget.
 const LIVE_DELAY: Duration = Duration::from_millis(500);
+/// Attente après un déplacement de bloc avant de mettre le widget à jour.
+const LAYOUT_DELAY: Duration = Duration::from_millis(250);
 /// Délai laissé à conky pour recharger avant de lire son journal.
 const LOG_DELAY: Duration = Duration::from_millis(1500);
 
@@ -148,6 +155,11 @@ struct Editor {
     callbacks: Rc<Callbacks>,
     /// Fermeture confirmée : ne plus demander.
     closing: Cell<bool>,
+    layout_view: Rc<LayoutView>,
+    catalog: Rc<Vec<Block>>,
+    layout_pending: Rc<RefCell<Option<glib::SourceId>>>,
+    /// Dernier avertissement affiché (remplacé par le suivant).
+    warning: RefCell<Option<adw::Toast>>,
 }
 
 /// Prépare GtkSourceView (définition « conky ») une seule fois.
@@ -232,8 +244,48 @@ fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<Stri
     // Réglages.
     let settings_page = adw::PreferencesPage::new();
 
+    // Disposition : prévient l'éditeur, créé juste après.
+    let catalog = Rc::new(blocks::catalog());
+    let initial_layout = session.saved_layout.clone().unwrap_or_else(|| {
+        let src = initial.as_deref().unwrap_or(&session.saved);
+        let size = |key: &str, default: u32| {
+            editor::config_value(src, key)
+                .and_then(|v| v.as_num())
+                .filter(|v| *v >= 50.0)
+                .map_or(default, |v| v as u32)
+        };
+        let mut layout = Layout::default();
+        layout.width = size("minimum_width", 300);
+        layout.height = size("minimum_height", 400);
+        layout
+    });
+    let editor_cell: Rc<RefCell<std::rc::Weak<Editor>>> = Rc::default();
+    let cell = editor_cell.clone();
+    let screen_cell = editor_cell.clone();
+    let warn_cell = editor_cell.clone();
+    let layout_view = LayoutView::new(
+        initial_layout,
+        catalog.clone(),
+        move || {
+            if let Some(ed) = cell.borrow().upgrade() {
+                ed.layout_changed();
+            }
+        },
+        move || {
+            let ed = screen_cell.borrow().upgrade()?;
+            let (w, h) = ed.session.borrow().as_ref()?.screen_size()?;
+            Some((w, h, layout::window_margin(&ed.text())))
+        },
+        move |message| {
+            if let Some(ed) = warn_cell.borrow().upgrade() {
+                ed.warn(message);
+            }
+        },
+    );
+
     let stack = adw::ViewStack::new();
     stack.add_titled_with_icon(&settings_page, Some("settings"), &tr!("Settings"), "preferences-system-symbolic");
+    stack.add_titled_with_icon(&layout_view.widget, Some("layout"), &tr!("Layout"), "view-grid-symbolic");
     stack.add_titled_with_icon(&scrolled, Some("code"), &tr!("Code"), "text-x-generic-symbolic");
 
     let switcher = adw::ViewSwitcher::builder()
@@ -261,8 +313,8 @@ fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<Stri
 
     let window = adw::Window::builder()
         .transient_for(parent)
-        .default_width(900)
-        .default_height(720)
+        .default_width(1100)
+        .default_height(760)
         .content(&toolbar)
         .build();
 
@@ -283,7 +335,13 @@ fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<Stri
         live_pending: Rc::new(RefCell::new(None)),
         callbacks,
         closing: Cell::new(false),
+        layout_view,
+        catalog,
+        layout_pending: Rc::new(RefCell::new(None)),
+        warning: RefCell::new(None),
     });
+    *editor_cell.borrow_mut() = Rc::downgrade(&ed);
+    ed.layout_view.refresh();
     ed.update_title();
     ed.rebuild_settings();
     if read_only {
@@ -357,6 +415,60 @@ fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<Stri
 }
 
 impl Editor {
+    /// La disposition a changé : widget mis à jour après une courte pause.
+    fn layout_changed(self: &Rc<Self>) {
+        self.update_title();
+        let weak = Rc::downgrade(self);
+        debounce(&self.layout_pending, LAYOUT_DELAY, move || {
+            if let Some(ed) = weak.upgrade() {
+                ed.apply_layout();
+            }
+        });
+    }
+
+    /// Branche la disposition dans la config (si besoin) et l'envoie au widget.
+    fn apply_layout(self: &Rc<Self>) {
+        let Some(script) = self.session.borrow().as_ref().map(|s| s.layout_script().to_owned()) else {
+            return;
+        };
+        let mut config_changed = false;
+        if !self.layout_view.layout.borrow().is_empty() {
+            let text = self.text();
+            let attached = layout::attach(&text, &mut self.layout_view.layout.borrow_mut(), &script);
+            match attached {
+                Ok(new) if new != text => {
+                    self.buffer.begin_user_action();
+                    self.buffer.set_text(&new);
+                    self.buffer.end_user_action();
+                    config_changed = true;
+                }
+                Ok(_) => {}
+                Err(e) => self.toast(&e.to_string()),
+            }
+        }
+        let result = self
+            .session
+            .borrow()
+            .as_ref()
+            .map(|s| s.update_layout(&self.layout_view.layout.borrow(), &self.catalog));
+        if let Some(Err(e)) = result {
+            self.toast(&tr!("Error: {}", e));
+        }
+        if config_changed {
+            self.push_live();
+        }
+        self.update_title();
+    }
+
+    /// La disposition diffère-t-elle de celle enregistrée ?
+    fn layout_modified(&self) -> bool {
+        let layout = self.layout_view.layout.borrow();
+        match self.session.borrow().as_ref().and_then(|s| s.saved_layout.as_ref()) {
+            Some(saved) => *layout != *saved,
+            None => !layout.is_empty(),
+        }
+    }
+
     fn text(&self) -> String {
         let (start, end) = self.buffer.bounds();
         self.buffer.text(&start, &end, true).to_string()
@@ -367,7 +479,7 @@ impl Editor {
     }
 
     fn is_modified(&self) -> bool {
-        self.text() != self.saved_text()
+        self.text() != self.saved_text() || self.layout_modified()
     }
 
     fn theme(&self) -> Option<Theme> {
@@ -384,6 +496,16 @@ impl Editor {
 
     fn toast(&self, message: &str) {
         self.toasts.add_toast(adw::Toast::new(message));
+    }
+
+    /// Avertissement : remplace le précédent au lieu de s'empiler.
+    fn warn(&self, message: &str) {
+        if let Some(old) = self.warning.borrow_mut().take() {
+            old.dismiss();
+        }
+        let toast = adw::Toast::builder().title(message).timeout(6).build();
+        self.toasts.add_toast(toast.clone());
+        *self.warning.borrow_mut() = Some(toast);
     }
 
     fn show_banner(&self, title: &str, button: Option<String>, action: BannerAction) {
@@ -493,8 +615,12 @@ impl Editor {
             return;
         }
         let text = self.text();
+        let layout = self.layout_view.layout.borrow().clone();
         let result = match self.session.borrow_mut().as_mut() {
-            Some(session) => session.save(&text),
+            Some(session) => {
+                let with_layout = !layout.is_empty() || session.saved_layout.is_some();
+                session.save(&text, with_layout.then_some(&layout), &self.catalog)
+            }
             None => return,
         };
         match result {

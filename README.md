@@ -123,6 +123,16 @@ Bouton « Éditer » sur chaque thème Lua (les thèmes 1.9 se convertissent d'a
   modification ; le thème n'est écrit qu'à l'enregistrement (Ctrl+S). Erreurs de syntaxe
   et de conky affichées dans une bannière (« Aller à la ligne », « Relancer »).
 - Thème en lecture seule (`/etc/conky`…) : « Créer une copie modifiable ».
+- **Disposition** : le cadre du widget à l'échelle, où l'on place à la souris des
+  **blocs** (cadres avec fond, bordure, coins arrondis) contenant des **éléments**
+  (horloge, système, processeur, cœurs, mémoire, disque, réseau, batterie, processus,
+  titre, séparateur), détectés pour la machine (interface réseau, disques, batterie,
+  capteur). Tailles en fractions façon Tailwind : cadre en 1/4 … plein de l'écran,
+  bloc en fraction du cadre, élément en fraction de son bloc. Réduire le cadre ramène
+  les blocs et leurs éléments dedans, avec un avertissement.
+  La disposition est enregistrée dans `<config>.layout.toml` et dessinée par un script
+  Lua/cairo généré (`<config>.layout.lua`, branché via `lua_load` et
+  `lua_draw_hook_post` ; un hook existant du thème continue d'être appelé).
 
 Prérequis de compilation : `sudo dnf install gtksourceview5-devel`.
 

@@ -190,6 +190,11 @@ pub fn parse_lua(src: &str) -> ThemeConfig {
 
 /// La variable est-elle `conky.config` ?
 pub(crate) fn is_conky_config(var: &Var) -> bool {
+    is_conky_field(var, "config")
+}
+
+/// La variable est-elle `conky.<field>` ?
+pub(crate) fn is_conky_field(var: &Var, field: &str) -> bool {
     let Var::Expression(ve) = var else {
         return false;
     };
@@ -200,7 +205,7 @@ pub(crate) fn is_conky_config(var: &Var) -> bool {
     prefix.token().to_string() == "conky"
         && matches!(
             suffixes.as_slice(),
-            [Suffix::Index(Index::Dot { name, .. })] if name.token().to_string() == "config"
+            [Suffix::Index(Index::Dot { name, .. })] if name.token().to_string() == field
         )
 }
 

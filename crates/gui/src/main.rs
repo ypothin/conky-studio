@@ -1,6 +1,7 @@
 //! Interface GTK4 / libadwaita de conky-studio.
 
 mod editor;
+mod layout_view;
 mod preview;
 mod window;
 

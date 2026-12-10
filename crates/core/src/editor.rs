@@ -16,6 +16,9 @@ use full_moon::node::Node;
 use full_moon::tokenizer::TokenType;
 
 use crate::backend::{self, Layer};
+use crate::blocks::{self, Block};
+use crate::layout::{self, Layout};
+use crate::geometry;
 use crate::import;
 use crate::manager;
 use crate::process;
@@ -372,6 +375,13 @@ pub struct Session {
     was_running: bool,
     backend: backend::Backend,
     options: backend::LaunchOptions,
+    /// Script de la disposition : nom dans la config, copie de travail.
+    lua_name: String,
+    working_lua: PathBuf,
+    /// Disposition enregistrée avec le thème.
+    pub saved_layout: Option<Layout>,
+    /// Écran choisi pour le thème (numéro xinerama).
+    screen: Option<u32>,
     /// Texte enregistré pour la dernière fois dans le thème.
     pub saved: String,
 }
@@ -389,8 +399,16 @@ impl Session {
         let dir = process::ensure_runtime_dir()?.join("edit");
         fs::create_dir_all(&dir)?;
         let file_name = theme.path.file_name().map_or("theme.conf".into(), |n| n.to_string_lossy().into_owned());
-        let working_path = dir.join(format!("{}--{}", process::sanitize(theme.dir()), file_name));
-        write_atomic_or_create(&working_path, &saved)?;
+        let prefix = process::sanitize(theme.dir());
+        let working_path = dir.join(format!("{prefix}--{file_name}"));
+        let lua_name = layout::lua_file_name(&theme.path);
+        let working_lua = dir.join(format!("{prefix}--{lua_name}"));
+        let saved_layout = layout::load(&theme.path)?;
+        write_atomic_or_create(
+            &working_lua,
+            &layout::render_lua(&saved_layout.clone().unwrap_or_default(), &blocks::catalog()),
+        )?;
+        write_atomic_or_create(&working_path, &working_source(&saved, &lua_name, &working_lua))?;
         let working = Theme {
             name: theme.name.clone(),
             path: working_path,
@@ -410,6 +428,10 @@ impl Session {
             was_running,
             backend: backend::detect().backend,
             options: w.options(),
+            lua_name,
+            working_lua,
+            saved_layout,
+            screen: w.screen,
             saved,
         };
         process::start_in(&session.working, session.backend, &session.options, false, theme.dir())?;
@@ -423,7 +445,7 @@ impl Session {
             line: 0,
             message: e.to_string(),
         };
-        write_atomic(&self.working.path, src).map_err(io)?;
+        write_atomic(&self.working.path, &working_source(src, &self.lua_name, &self.working_lua)).map_err(io)?;
         // conky ne surveille que son wrapper : on le réécrit pour qu'il recharge.
         if process::is_running(&self.working) {
             process::refresh(&self.working, self.backend, &self.options).map_err(io)?;
@@ -431,13 +453,43 @@ impl Session {
         Ok(())
     }
 
-    /// Enregistre le texte dans le thème.
-    pub fn save(&mut self, src: &str) -> Result<()> {
+    /// Taille de l'écran du widget : celui où il s'affiche, sinon celui
+    /// choisi pour le thème, sinon le premier.
+    pub fn screen_size(&self) -> Option<(u32, u32)> {
+        let monitors = geometry::monitors();
+        let shown = geometry::widget_rect(&self.working).and_then(|r| {
+            let (cx, cy) = r.center();
+            monitors.iter().find(|m| m.contains(cx, cy))
+        });
+        let chosen = self.screen.and_then(|i| monitors.get(i as usize));
+        shown.or(chosen).or(monitors.first()).map(|m| (m.w, m.h))
+    }
+
+    /// Nom du script de la disposition, tel qu'écrit dans `lua_load`.
+    pub fn layout_script(&self) -> &str {
+        &self.lua_name
+    }
+
+    /// Applique une disposition au widget (copie de travail du script).
+    pub fn update_layout(&self, layout: &Layout, catalog: &[Block]) -> Result<()> {
+        write_atomic(&self.working_lua, &layout::render_lua(layout, catalog))?;
+        if process::is_running(&self.working) {
+            process::refresh(&self.working, self.backend, &self.options)?;
+        }
+        Ok(())
+    }
+
+    /// Enregistre le texte dans le thème, et la disposition s'il y en a une.
+    pub fn save(&mut self, src: &str, layout: Option<&Layout>, catalog: &[Block]) -> Result<()> {
         if let Err(e) = check_syntax(src) {
             return Err(Error::Convert(e.to_string()));
         }
         write_atomic(&self.theme.path, src)?;
         self.saved = src.to_owned();
+        if let Some(layout) = layout {
+            layout::save(&self.theme.path, layout, catalog)?;
+            self.saved_layout = Some(layout.clone());
+        }
         Ok(())
     }
 
@@ -480,6 +532,7 @@ impl Session {
     pub fn close(self) -> Result<()> {
         let _ = process::stop_and_wait(&self.working, Duration::from_secs(5));
         let _ = fs::remove_file(&self.working.path);
+        let _ = fs::remove_file(&self.working_lua);
         let _ = fs::remove_file(process::log_path(&self.working));
         if self.was_running && !process::is_running(&self.theme) {
             let w = Settings::load()?.get_or_default(&self.theme.path);
@@ -489,6 +542,11 @@ impl Session {
     }
 }
 
+/// Écrit un fichier, atomiquement s'il existe déjà.
+pub(crate) fn write_file(path: &Path, content: &str) -> Result<()> {
+    write_atomic_or_create(path, content)
+}
+
 fn write_atomic_or_create(path: &Path, content: &str) -> Result<()> {
     if path.exists() {
         write_atomic(path, content)
@@ -496,6 +554,24 @@ fn write_atomic_or_create(path: &Path, content: &str) -> Result<()> {
         fs::write(path, content)?;
         Ok(())
     }
+}
+
+/// Config de la copie de travail : le script de la disposition y désigne sa
+/// copie de travail (le nom seul serait cherché dans le dossier du thème).
+fn working_source(src: &str, lua_name: &str, working_lua: &Path) -> String {
+    let path = working_lua.to_string_lossy();
+    let mut out = String::with_capacity(src.len());
+    let mut rest = src;
+    while let Some(i) = rest.find(lua_name) {
+        let before = rest[..i].chars().next_back();
+        let after = rest[i + lua_name.len()..].chars().next();
+        let bounded = |c: Option<char>| c.is_none_or(|c| matches!(c, '\'' | '"' | ' ' | '[' | ']' | '\t'));
+        out.push_str(&rest[..i]);
+        out.push_str(if bounded(before) && bounded(after) { &path } else { lua_name });
+        rest = &rest[i + lua_name.len()..];
+    }
+    out.push_str(rest);
+    out
 }
 
 /// Chemin de la copie de travail (utile pour les tests et le débogage).
@@ -567,6 +643,13 @@ ${time %H:%M}
     fn syntax_errors_have_a_line() {
         let err = check_syntax("conky.config = {\n  a = ,\n}").unwrap_err();
         assert_eq!(err.line, 2);
+    }
+
+    #[test]
+    fn working_source_points_to_the_working_script() {
+        let src = "lua_load = 'a.lua x.layout.lua', other = 'yx.layout.lua'";
+        let out = working_source(src, "x.layout.lua", Path::new("/run/w.lua"));
+        assert_eq!(out, "lua_load = 'a.lua /run/w.lua', other = 'yx.layout.lua'");
     }
 
     #[test]
