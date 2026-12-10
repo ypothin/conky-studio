@@ -132,7 +132,7 @@ impl Settings {
 
     pub fn save(&self) -> Result<()> {
         let path = Self::default_path()
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "dossier de config introuvable"))?;
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "config directory not found"))?;
         self.save_to(&path)
     }
 

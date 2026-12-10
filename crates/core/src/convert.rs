@@ -4,6 +4,8 @@
 //! mises entre guillemets plutôt que de produire du Lua cassé, et vérification
 //! que le résultat est du Lua valide.
 
+use crate::tr;
+
 use crate::{Error, Result};
 
 const BOOL_SETTINGS: &[&str] = &[
@@ -132,13 +134,13 @@ pub fn convert_legacy(src: &str, origin: &str) -> Result<Conversion> {
     // Les configs téléchargées viennent parfois de Windows.
     let src = src.replace("\r\n", "\n");
     let (settings_part, text) = split_at_text(&src)
-        .ok_or_else(|| Error::Convert("ligne TEXT introuvable".into()))?;
+        .ok_or_else(|| Error::Convert(tr!("TEXT line not found")))?;
 
     let mut lua = String::new();
-    lua.push_str("-- Converti depuis l'ancienne syntaxe (conky 1.9) par conky-studio.\n");
+    lua.push_str("-- Converted from the old syntax (conky 1.9) by conky-studio.\n");
     // Lua termine aussi un commentaire sur `\r` : aucun caractère de contrôle.
     let origin: String = origin.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
-    lua.push_str(&format!("-- Original : {origin}\n\n"));
+    lua.push_str(&format!("-- Original: {origin}\n\n"));
     lua.push_str("conky.config = {\n");
 
     let mut count = 0;
@@ -169,7 +171,7 @@ pub fn convert_legacy(src: &str, origin: &str) -> Result<Conversion> {
 
     if let Err(errors) = full_moon::parse(&lua) {
         let first = errors.first().map(|e| e.to_string()).unwrap_or_default();
-        return Err(Error::Convert(format!("le résultat n'est pas du Lua valide ({first})")));
+        return Err(Error::Convert(tr!("the result is not valid Lua ({})", first)));
     }
     Ok(Conversion {
         lua,

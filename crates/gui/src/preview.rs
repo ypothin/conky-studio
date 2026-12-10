@@ -10,6 +10,7 @@ use adw::prelude::*;
 use conky_studio_core::backend::Alignment;
 use conky_studio_core::geometry::{self, Rect};
 use conky_studio_core::theme::Theme;
+use conky_studio_core::tr;
 use gtk::glib;
 
 /// Fréquence de lecture de la position réelle (seulement quand l'aperçu est visible).
@@ -114,7 +115,7 @@ pub fn row(
         .margin_start(12)
         .margin_end(12)
         .build();
-    let title = gtk::Label::builder().label("Placer à la souris").xalign(0.0).build();
+    let title = gtk::Label::builder().label(tr!("Place with the mouse")).xalign(0.0).build();
     content.append(&title);
     content.append(&hint);
     content.append(&area);
@@ -256,13 +257,13 @@ pub fn row(
                     st.widget = widget;
                 }
                 st.monitors = monitors;
-                hint.set_label(match (&st.widget, st.monitors.is_empty()) {
-                    (_, true) => "Aperçu indisponible : pas de serveur X (XWayland) accessible.",
-                    (None, false) => "Lance le widget pour le placer à la souris.",
-                    (Some(_), false) => {
-                        "Fais glisser le rectangle bleu : le widget se déplace à l'écran. \
-                         Les décalages se comptent depuis le bord choisi dans « Position »."
-                    }
+                hint.set_label(&match (&st.widget, st.monitors.is_empty()) {
+                    (_, true) => tr!("Preview unavailable: no X server (XWayland) reachable."),
+                    (None, false) => tr!("Start the widget to place it with the mouse."),
+                    (Some(_), false) => tr!(
+                        "Drag the blue rectangle: the widget moves on screen. \
+                         Offsets are counted from the edge chosen in “Position”."
+                    ),
                 });
             }
             area.queue_draw();

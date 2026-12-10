@@ -1,5 +1,7 @@
 //! Détection de l'environnement graphique et choix de la façon de lancer conky.
 
+use crate::tr;
+
 use std::env;
 use std::fmt;
 
@@ -106,17 +108,17 @@ impl Alignment {
     }
 
     /// Libellé en français.
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> String {
         match self {
-            Alignment::TopLeft => "En haut à gauche",
-            Alignment::TopMiddle => "En haut au centre",
-            Alignment::TopRight => "En haut à droite",
-            Alignment::MiddleLeft => "Au milieu à gauche",
-            Alignment::MiddleMiddle => "Au centre",
-            Alignment::MiddleRight => "Au milieu à droite",
-            Alignment::BottomLeft => "En bas à gauche",
-            Alignment::BottomMiddle => "En bas au centre",
-            Alignment::BottomRight => "En bas à droite",
+            Alignment::TopLeft => tr!("Top left"),
+            Alignment::TopMiddle => tr!("Top center"),
+            Alignment::TopRight => tr!("Top right"),
+            Alignment::MiddleLeft => tr!("Middle left"),
+            Alignment::MiddleMiddle => tr!("Center"),
+            Alignment::MiddleRight => tr!("Middle right"),
+            Alignment::BottomLeft => tr!("Bottom left"),
+            Alignment::BottomMiddle => tr!("Bottom center"),
+            Alignment::BottomRight => tr!("Bottom right"),
         }
     }
 

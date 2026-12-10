@@ -18,6 +18,7 @@ use conky_studio_core::process;
 use conky_studio_core::settings::{Settings, WidgetSettings};
 use conky_studio_core::theme::{self, ConfigFormat, Theme};
 use conky_studio_core::theme_config::{self, ThemeConfig};
+use conky_studio_core::{i18n, n_, tr, trn};
 use gtk::{gio, glib};
 
 /// Intervalle de synchronisation de l'état des widgets avec les processus.
@@ -42,8 +43,8 @@ fn debounce(slot: &Rc<RefCell<Option<glib::SourceId>>>, f: impl FnOnce() + 'stat
 }
 
 const LAYERS: [(Layer, &str); 2] = [
-    (Layer::Desktop, "Sur le bureau"),
-    (Layer::Above, "Au premier plan"),
+    (Layer::Desktop, n_!("On the desktop")),
+    (Layer::Above, n_!("Above windows")),
 ];
 
 /// Une ligne de thème, gardée pour synchroniser son interrupteur.
@@ -74,7 +75,7 @@ fn spawn<T: Send + 'static>(
     glib::MainContext::default().spawn_local(async move {
         match gio::spawn_blocking(work).await {
             Ok(value) => done(value),
-            Err(_) => eprintln!("conky-studio : une opération en arrière-plan a échoué (panique)"),
+            Err(_) => eprintln!("conky-studio: {}", tr!("a background operation failed (panic)")),
         }
     });
 }
@@ -100,28 +101,28 @@ pub fn build(app: &adw::Application) {
 
     let refresh = gtk::Button::builder()
         .icon_name("view-refresh-symbolic")
-        .tooltip_text("Actualiser la liste des thèmes")
+        .tooltip_text(tr!("Refresh the theme list"))
         .build();
 
     let menu = gio::Menu::new();
-    menu.append(Some("Importer un dossier de thème…"), Some("win.import-folder"));
-    menu.append(Some("Relancer les widgets actifs"), Some("win.restore"));
-    menu.append(Some("Tout arrêter"), Some("win.stop-all"));
-    menu.append(Some("À propos de conky-studio"), Some("win.about"));
+    menu.append(Some(&tr!("Import a theme folder…")), Some("win.import-folder"));
+    menu.append(Some(&tr!("Restart enabled widgets")), Some("win.restore"));
+    menu.append(Some(&tr!("Stop all")), Some("win.stop-all"));
+    menu.append(Some(&tr!("About conky-studio")), Some("win.about"));
     let menu_button = gtk::MenuButton::builder()
         .icon_name("open-menu-symbolic")
         .menu_model(&menu)
-        .tooltip_text("Menu principal")
+        .tooltip_text(tr!("Main menu"))
         .build();
 
     let header = adw::HeaderBar::new();
     header.set_title_widget(Some(&adw::WindowTitle::new(
         "conky-studio",
-        &format!("Affichage : {backend}"),
+        &tr!("Display: {}", backend),
     )));
     let import_button = gtk::Button::builder()
         .icon_name("list-add-symbolic")
-        .tooltip_text("Importer un thème (archive ou config)…")
+        .tooltip_text(tr!("Import a theme (archive or config)…"))
         .build();
     header.pack_start(&import_button);
     header.pack_start(&refresh);
@@ -177,7 +178,7 @@ pub fn build(app: &adw::Application) {
         if debug
             && let Some(d) = target.current_drop() {
                 eprintln!(
-                    "[glisser-déposer] entrée : formats « {} », actions proposées {:?}",
+                    "[drag-and-drop] enter: formats \"{}\", offered actions {:?}",
                     d.formats().to_str(),
                     d.actions()
                 );
@@ -187,15 +188,15 @@ pub fn build(app: &adw::Application) {
     let weak = Rc::downgrade(&ui);
     drop.connect_drop(move |_, value, _, _| {
         if debug {
-            eprintln!("[glisser-déposer] dépôt : type {}", value.type_());
+            eprintln!("[drag-and-drop] drop: type {}", value.type_());
         }
         let paths = dropped_paths(value);
         if debug {
-            eprintln!("[glisser-déposer] chemins : {paths:?}");
+            eprintln!("[drag-and-drop] paths: {paths:?}");
         }
         let Some(ui) = weak.upgrade() else { return false };
         if paths.is_empty() {
-            ui.toast("Aucun fichier local reçu : utilise le bouton « + » pour importer");
+            ui.toast(&tr!("No local file received: use the “+” button to import"));
             return false;
         }
         for path in paths {
@@ -241,7 +242,7 @@ fn add_actions(ui: &Rc<Ui>) {
             adw::AboutDialog::builder()
                 .application_name("conky-studio")
                 .version(env!("CARGO_PKG_VERSION"))
-                .comments("Gestionnaire de thèmes Conky pour X11, Wayland et GNOME")
+                .comments(tr!("Conky theme manager for X11, Wayland and GNOME"))
                 .license_type(gtk::License::Gpl30)
                 .build()
                 .present(Some(window));
@@ -255,8 +256,8 @@ fn add_actions(ui: &Rc<Ui>) {
             spawn(manager::stop_all, move |res| {
                 let Some(ui) = weak.upgrade() else { return };
                 match res {
-                    Ok(n) => ui.toast(&format!("{n} conky arrêté(s)")),
-                    Err(e) => ui.toast(&format!("Erreur : {e}")),
+                    Ok(n) => ui.toast(&trn!("{} conky stopped", "{} conky stopped", n, n)),
+                    Err(e) => ui.toast(&tr!("Error: {}", e)),
                 }
                 ui.sync_switches();
             });
@@ -270,18 +271,18 @@ fn add_actions(ui: &Rc<Ui>) {
             spawn(manager::restore, move |res| {
                 let Some(ui) = weak.upgrade() else { return };
                 match res {
-                    Ok(r) if r.is_empty() => ui.toast("Aucun widget actif à relancer"),
+                    Ok(r) if r.is_empty() => ui.toast(&tr!("No enabled widget to restart")),
                     Ok(r) => {
                         for (path, e) in &r.failed {
-                            ui.toast(&format!("{} : {e}", pretty(path)));
+                            ui.toast(&format!("{}: {e}", pretty(path)));
                         }
-                        ui.toast(&format!(
-                            "{} lancé(s), {} déjà en cours",
+                        ui.toast(&tr!(
+                            "{} started, {} already running",
                             r.started.len(),
                             r.already_running
                         ));
                     }
-                    Err(e) => ui.toast(&format!("Erreur : {e}")),
+                    Err(e) => ui.toast(&tr!("Error: {}", e)),
                 }
                 ui.sync_switches();
             });
@@ -293,7 +294,7 @@ fn add_actions(ui: &Rc<Ui>) {
         .activate(move |window: &adw::ApplicationWindow, _, _| {
             let weak = weak.clone();
             gtk::FileDialog::builder()
-                .title("Importer un dossier de thème conky")
+                .title(tr!("Import a conky theme folder"))
                 .modal(true)
                 .build()
                 .select_folder(Some(window), gio::Cancellable::NONE, move |res| {
@@ -313,13 +314,13 @@ fn autostart_group(ui: &Rc<Ui>) -> adw::PreferencesGroup {
     let status = autostart::status().ok();
     let enabled = status.as_ref().is_some_and(|s| s.is_enabled());
     let subtitle = match &status {
-        Some(s) if s.unit_file.is_some() && enabled => "Service utilisateur systemd".to_owned(),
-        Some(s) if s.desktop_file.is_some() => "Fichier XDG autostart".to_owned(),
-        _ => format!("Méthode : {}", autostart::recommended_method()),
+        Some(s) if s.unit_file.is_some() && enabled => tr!("systemd user service"),
+        Some(s) if s.desktop_file.is_some() => tr!("XDG autostart file"),
+        _ => tr!("Method: {}", autostart::recommended_method()),
     };
 
     let row = adw::SwitchRow::builder()
-        .title("Lancer les widgets à l'ouverture de session")
+        .title(tr!("Start the widgets at login"))
         .subtitle(subtitle.as_str())
         .active(enabled)
         .build();
@@ -343,10 +344,10 @@ fn autostart_group(ui: &Rc<Ui>) -> adw::PreferencesGroup {
                     )?;
                     let method = autostart::recommended_method();
                     autostart::enable(method, &cli).map_err(|e| e.to_string())?;
-                    Ok(format!("Méthode : {method}"))
+                    Ok(tr!("Method: {}", method))
                 } else {
                     autostart::disable().map_err(|e| e.to_string())?;
-                    Ok(format!("Méthode : {}", autostart::recommended_method()))
+                    Ok(tr!("Method: {}", autostart::recommended_method()))
                 }
             },
             move |res| {
@@ -355,7 +356,7 @@ fn autostart_group(ui: &Rc<Ui>) -> adw::PreferencesGroup {
                     Ok(subtitle) => row.set_subtitle(&subtitle),
                     Err(e) => {
                         if let Some(ui) = weak.upgrade() {
-                            ui.toast(&format!("Erreur : {e}"));
+                            ui.toast(&tr!("Error: {}", e));
                         }
                         reverting.set(true);
                         row.set_active(!want);
@@ -367,7 +368,7 @@ fn autostart_group(ui: &Rc<Ui>) -> adw::PreferencesGroup {
     });
 
     let group = adw::PreferencesGroup::builder()
-        .title("Démarrage automatique")
+        .title(tr!("Autostart"))
         .build();
     group.add(&row);
     group
@@ -397,7 +398,7 @@ impl Ui {
         }
         self.rows.borrow_mut().clear();
 
-        let group = adw::PreferencesGroup::builder().title("Thèmes").build();
+        let group = adw::PreferencesGroup::builder().title(tr!("Themes")).build();
         if let Backend::XWayland { gnome: true } = self.backend {
             group.set_description(Some(
                 "Sous GNOME, un widget « sur le bureau » est caché par les fenêtres : \
@@ -408,7 +409,7 @@ impl Ui {
         let settings = match Settings::load() {
             Ok(s) => s,
             Err(e) => {
-                self.toast(&format!("Réglages illisibles : {e}"));
+                self.toast(&tr!("Unreadable settings: {}", e));
                 Settings::default()
             }
         };
@@ -417,8 +418,8 @@ impl Ui {
             let dirs: Vec<String> = theme::search_paths().iter().map(|p| pretty(p)).collect();
             group.add(
                 &adw::ActionRow::builder()
-                    .title("Aucun thème trouvé")
-                    .subtitle(format!("Dossiers parcourus : {}", dirs.join(", ")))
+                    .title(tr!("No theme found"))
+                    .subtitle(tr!("Folders searched: {}", dirs.join(", ")))
                     .use_markup(false)
                     .build(),
             );
@@ -450,7 +451,7 @@ impl Ui {
         let legacy = theme.format == ConfigFormat::Legacy && !w.raw;
         let mut subtitle = pretty(&theme.path);
         if theme.format == ConfigFormat::Legacy {
-            subtitle.push_str(" · syntaxe 1.9");
+            subtitle.push_str(&tr!(" · 1.9 syntax"));
         }
         let row = adw::ExpanderRow::builder()
             .title(theme.name.as_str())
@@ -463,7 +464,7 @@ impl Ui {
             .valign(gtk::Align::Center)
             .active(running)
             .state(running)
-            .tooltip_text("Lancer ou arrêter ce widget")
+            .tooltip_text(tr!("Start or stop this widget"))
             .build();
         let weak = Rc::downgrade(self);
         let t = theme.clone();
@@ -474,9 +475,10 @@ impl Ui {
         row.add_suffix(&switch);
 
         // Couche d'affichage.
-        let layer_names: Vec<&str> = LAYERS.iter().map(|(_, n)| *n).collect();
+        let layer_names: Vec<String> = LAYERS.iter().map(|(_, n)| i18n::gettext(n)).collect();
+        let layer_names: Vec<&str> = layer_names.iter().map(String::as_str).collect();
         let layer_row = adw::ComboRow::builder()
-            .title("Affichage")
+            .title(tr!("Layer"))
             .model(&gtk::StringList::new(&layer_names))
             .selected(LAYERS.iter().position(|(l, _)| *l == w.layer).unwrap_or(0) as u32)
             .sensitive(!legacy)
@@ -493,11 +495,11 @@ impl Ui {
 
         // Écran (index Xinerama à partir de 0, affiché à partir de 1).
         let count = monitors.max(w.screen.map_or(0, |s| s + 1));
-        let mut screens = vec!["Automatique".to_owned()];
-        screens.extend((1..=count).map(|n| format!("Écran {n}")));
+        let mut screens = vec![tr!("Automatic")];
+        screens.extend((1..=count).map(|n| tr!("Screen {}", n)));
         let screen_names: Vec<&str> = screens.iter().map(String::as_str).collect();
         let screen_row = adw::ComboRow::builder()
-            .title("Écran")
+            .title(tr!("Screen"))
             .model(&gtk::StringList::new(&screen_names))
             .selected(w.screen.map_or(0, |s| s + 1))
             .sensitive(!legacy)
@@ -540,16 +542,16 @@ impl Ui {
         // Position.
         let theme_alignment = cfg
             .alignment
-            .map_or("par défaut".to_owned(), |a| a.label().to_lowercase());
-        let mut names = vec![format!("Comme le thème ({theme_alignment})")];
-        names.extend(Alignment::ALL.iter().map(|a| a.label().to_owned()));
+            .map_or_else(|| tr!("default"), |a| a.label().to_lowercase());
+        let mut names = vec![tr!("Like the theme ({})", theme_alignment)];
+        names.extend(Alignment::ALL.iter().map(|a| a.label()));
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
         let selected = w
             .alignment
             .and_then(|a| Alignment::ALL.iter().position(|x| *x == a))
             .map_or(0, |i| i as u32 + 1);
         let align_row = adw::ComboRow::builder()
-            .title("Position")
+            .title(tr!("Position"))
             .model(&gtk::StringList::new(&names))
             .selected(selected)
             .sensitive(!ignored)
@@ -568,13 +570,13 @@ impl Ui {
         let gap_row = |title: &str, current: Option<i32>, theme_value: Option<i32>| {
             let spin = adw::SpinRow::with_range(-2000.0, 8000.0, 1.0);
             spin.set_title(title);
-            spin.set_subtitle(&format!("Thème : {} px", theme_value.unwrap_or(0)));
+            spin.set_subtitle(&tr!("Theme: {} px", theme_value.unwrap_or(0)));
             spin.set_value(f64::from(current.or(theme_value).unwrap_or(0)));
             spin.set_sensitive(!ignored);
             spin
         };
-        let gap_x = gap_row("Décalage horizontal", w.gap_x, cfg.gap_x);
-        let gap_y = gap_row("Décalage vertical", w.gap_y, cfg.gap_y);
+        let gap_x = gap_row(&tr!("Horizontal offset"), w.gap_x, cfg.gap_x);
+        let gap_y = gap_row(&tr!("Vertical offset"), w.gap_y, cfg.gap_y);
         for (spin, horizontal) in [(&gap_x, true), (&gap_y, false)] {
             let (weak, t) = (Rc::downgrade(self), theme.clone());
             let pending = Rc::new(RefCell::new(None));
@@ -628,8 +630,8 @@ impl Ui {
         scale.set_valign(gtk::Align::Center);
         scale.set_sensitive(!ignored);
         let opacity_row = adw::ActionRow::builder()
-            .title("Opacité du fond")
-            .subtitle(format!("En %, thème : {} %", cfg.opacity()))
+            .title(tr!("Background opacity"))
+            .subtitle(tr!("In %, theme: {} %", cfg.opacity()))
             .build();
         opacity_row.add_suffix(&scale);
         let (weak, t) = (Rc::downgrade(self), theme.clone());
@@ -643,13 +645,13 @@ impl Ui {
 
         // Retour aux valeurs du thème.
         let reset = gtk::Button::builder()
-            .label("Réinitialiser")
+            .label(tr!("Reset"))
             .valign(gtk::Align::Center)
             .sensitive(!ignored)
             .build();
         let reset_row = adw::ActionRow::builder()
-            .title("Position et transparence du thème")
-            .subtitle("Oublie les réglages ci-dessus")
+            .title(tr!("Theme position and transparency"))
+            .subtitle(tr!("Forget the settings above"))
             .build();
         reset_row.add_suffix(&reset);
         let (weak, t) = (Rc::downgrade(self), theme.clone());
@@ -663,7 +665,7 @@ impl Ui {
                 move |res| {
                     let Some(ui) = weak.upgrade() else { return };
                     if let Err(e) = res {
-                        ui.toast(&format!("Erreur : {e}"));
+                        ui.toast(&tr!("Error: {}", e));
                     }
                     // Recrée la liste pour afficher les valeurs du thème.
                     ui.reload_themes();
@@ -677,15 +679,15 @@ impl Ui {
     /// Ligne proposant de convertir une config 1.9 en syntaxe Lua.
     fn convert_row(self: &Rc<Self>, theme: &Theme) -> adw::ActionRow {
         let row = adw::ActionRow::builder()
-            .title("Ancienne syntaxe (conky 1.9)")
-            .subtitle(
-                "Les réglages ci-dessus sont sans effet tant que le thème n'est pas converti. \
-                 L'original est conservé en sauvegarde.",
-            )
+            .title(tr!("Old syntax (conky 1.9)"))
+            .subtitle(tr!(
+                "The settings above have no effect until the theme is converted. \
+                 The original is kept as a backup."
+            ))
             .use_markup(false)
             .build();
         let button = gtk::Button::builder()
-            .label("Convertir")
+            .label(tr!("Convert"))
             .valign(gtk::Align::Center)
             .css_classes(["suggested-action"])
             .build();
@@ -706,8 +708,10 @@ impl Ui {
                             if let Some(launched) = &converted.restarted {
                                 ui.show_warnings(launched);
                             }
-                            ui.toast(&format!(
-                                "Thème converti ({} réglages) — original : {}",
+                            ui.toast(&trn!(
+                                "Theme converted ({} setting) — original: {}",
+                                "Theme converted ({} settings) — original: {}",
+                                converted.settings,
                                 converted.settings,
                                 converted
                                     .backup
@@ -718,7 +722,7 @@ impl Ui {
                             ui.reload_themes();
                             ui.expand(&t);
                         }
-                        Err(e) => ui.toast(&format!("Conversion impossible : {e}")),
+                        Err(e) => ui.toast(&tr!("Conversion failed: {}", e)),
                     }
                 },
             );
@@ -736,7 +740,7 @@ impl Ui {
 
     /// Ligne « Fichiers » : modifier la config, ouvrir le dossier, journal.
     fn files_row(self: &Rc<Self>, theme: &Theme) -> adw::ActionRow {
-        let row = adw::ActionRow::builder().title("Fichiers").build();
+        let row = adw::ActionRow::builder().title(tr!("Files")).build();
 
         let button = |icon: &str, tooltip: &str| {
             gtk::Button::builder()
@@ -747,9 +751,9 @@ impl Ui {
                 .build()
         };
 
-        let edit = button("document-edit-symbolic", "Modifier la config");
-        let folder = button("folder-open-symbolic", "Ouvrir le dossier du thème");
-        let log = button("utilities-terminal-symbolic", "Voir le journal de conky");
+        let edit = button("document-edit-symbolic", &tr!("Edit the config"));
+        let folder = button("folder-open-symbolic", &tr!("Open the theme folder"));
+        let log = button("utilities-terminal-symbolic", &tr!("Show the conky log"));
 
         let (weak, path) = (Rc::downgrade(self), theme.path.clone());
         edit.connect_clicked(move |_| {
@@ -764,7 +768,7 @@ impl Ui {
             let weak = Rc::downgrade(&ui);
             launcher.open_containing_folder(Some(&ui.window), gio::Cancellable::NONE, move |res| {
                 if let (Err(e), Some(ui)) = (res, weak.upgrade()) {
-                    ui.toast(&format!("Impossible d'ouvrir le dossier : {e}"));
+                    ui.toast(&tr!("Could not open the folder: {}", e));
                 }
             });
         });
@@ -775,7 +779,7 @@ impl Ui {
             if log_path.is_file() {
                 ui.open_file(&log_path);
             } else {
-                ui.toast("Pas encore de journal : lance le widget d'abord");
+                ui.toast(&tr!("No log yet: start the widget first"));
             }
         });
 
@@ -784,7 +788,7 @@ impl Ui {
         row.add_suffix(&log);
 
         if import::imported_dir(theme).is_some() {
-            let delete = button("user-trash-symbolic", "Supprimer ce thème importé");
+            let delete = button("user-trash-symbolic", &tr!("Delete this imported theme"));
             delete.add_css_class("error");
             let (weak, t) = (Rc::downgrade(self), theme.clone());
             delete.connect_clicked(move |_| {
@@ -800,12 +804,12 @@ impl Ui {
     /// Sélecteur de fichier pour importer une archive ou une config.
     fn choose_import_file(self: &Rc<Self>) {
         let filter = gtk::FileFilter::new();
-        filter.set_name(Some("Thèmes conky (archives et configs)"));
+        filter.set_name(Some(&tr!("Conky themes (archives and configs)")));
         for suffix in ["zip", "tar", "gz", "tgz", "bz2", "tbz", "tbz2", "xz", "txz", "7z", "conf", "conkyrc"] {
             filter.add_suffix(suffix);
         }
         let all = gtk::FileFilter::new();
-        all.set_name(Some("Tous les fichiers"));
+        all.set_name(Some(&tr!("All files")));
         all.add_pattern("*");
         let filters = gio::ListStore::new::<gtk::FileFilter>();
         filters.append(&filter);
@@ -813,7 +817,7 @@ impl Ui {
 
         let weak = Rc::downgrade(self);
         gtk::FileDialog::builder()
-            .title("Importer un thème conky")
+            .title(tr!("Import a conky theme"))
             .modal(true)
             .filters(&filters)
             .default_filter(&filter)
@@ -833,7 +837,7 @@ impl Ui {
             move || import::import(&path),
             move |res| {
                 if std::env::var_os("CONKY_STUDIO_DEBUG").is_some() {
-                    eprintln!("[import] résultat : {res:?}");
+                    eprintln!("[import] result: {res:?}");
                 }
                 let Some(ui) = weak.upgrade() else { return };
                 match res {
@@ -844,7 +848,7 @@ impl Ui {
                         }
                         ui.show_import_report(report);
                     }
-                    Err(e) => ui.toast(&format!("Import impossible : {e}")),
+                    Err(e) => ui.toast(&tr!("Import failed: {}", e)),
                 }
             },
         );
@@ -852,48 +856,55 @@ impl Ui {
 
     /// Bilan d'un import : configs trouvées, commandes exécutées, polices.
     fn show_import_report(self: &Rc<Self>, report: ImportReport) {
-        let mut body = match report.configs.len() {
-            1 => "1 configuration trouvée.".to_owned(),
-            n => format!("{n} configurations trouvées."),
-        };
+        let n = report.configs.len();
+        let mut body = trn!("{} configuration found.", "{} configurations found.", n, n);
         if report.skipped > 0 {
-            body.push_str(&format!(
-                "\n{} lien(s) ou fichier(s) spécial(aux) ignoré(s) par sécurité.",
+            body.push('\n');
+            body.push_str(&trn!(
+                "{} link or special file ignored for safety.",
+                "{} links or special files ignored for safety.",
+                report.skipped,
                 report.skipped
             ));
         }
         if !report.findings.is_empty() {
-            body.push_str(
-                "\n\n⚠ Ce thème exécutera des commandes une fois lancé. \
-                 Vérifie-les avant de l'activer :",
-            );
+            body.push_str("\n\n⚠ ");
+            body.push_str(&tr!(
+                "This theme will run commands once started. Check them before enabling it:"
+            ));
             for f in report.findings.iter().take(8) {
                 if f.line == 0 {
-                    body.push_str(&format!("\n• {} : {}", f.file.display(), f.what));
+                    body.push_str(&format!("\n• {}: {}", f.file.display(), i18n::gettext(f.what)));
                 } else {
-                    body.push_str(&format!("\n• {}:{} — {}", f.file.display(), f.line, f.what));
+                    body.push_str(&format!("\n• {}:{} — {}", f.file.display(), f.line, i18n::gettext(f.what)));
                 }
             }
             if report.findings.len() > 8 {
-                body.push_str(&format!("\n… et {} autre(s)", report.findings.len() - 8));
+                let more = report.findings.len() - 8;
+                body.push('\n');
+                body.push_str(&trn!("… and {} more", "… and {} more", more, more));
             }
         }
         if !report.fonts.is_empty() {
-            body.push_str(&format!(
-                "\n\nLe thème fournit {} police(s), souvent nécessaires à son affichage.",
-                report.fonts.len()
+            let n = report.fonts.len();
+            body.push_str("\n\n");
+            body.push_str(&trn!(
+                "The theme provides {} font, often needed to display it properly.",
+                "The theme provides {} fonts, often needed to display it properly.",
+                n,
+                n
             ));
         }
 
         let dialog = adw::AlertDialog::new(
-            Some(&format!("Thème « {} » importé", report.name)),
+            Some(&tr!("Theme “{}” imported", report.name)),
             Some(&body),
         );
         if !report.fonts.is_empty() {
-            dialog.add_response("fonts", "Installer les polices");
+            dialog.add_response("fonts", &tr!("Install the fonts"));
             dialog.set_response_appearance("fonts", adw::ResponseAppearance::Suggested);
         }
-        dialog.add_response("close", "Fermer");
+        dialog.add_response("close", &tr!("Close"));
         dialog.set_default_response(Some("close"));
         dialog.set_close_response("close");
 
@@ -908,8 +919,8 @@ impl Ui {
                 move |res| {
                     let Some(ui) = weak.upgrade() else { return };
                     match res {
-                        Ok(n) => ui.toast(&format!("{n} police(s) installée(s)")),
-                        Err(e) => ui.toast(&format!("Polices non installées : {e}")),
+                        Ok(n) => ui.toast(&trn!("{} font installed", "{} fonts installed", n, n)),
+                        Err(e) => ui.toast(&tr!("Fonts not installed: {}", e)),
                     }
                 },
             );
@@ -923,13 +934,14 @@ impl Ui {
             .map(|d| pretty(&d))
             .unwrap_or_default();
         let dialog = adw::AlertDialog::new(
-            Some("Supprimer ce thème ?"),
-            Some(&format!(
-                "Le dossier {dir} et ses polices seront effacés, et ses widgets arrêtés."
+            Some(&tr!("Delete this theme?")),
+            Some(&tr!(
+                "The folder {} and its fonts will be deleted, and its widgets stopped.",
+                dir
             )),
         );
-        dialog.add_response("cancel", "Annuler");
-        dialog.add_response("delete", "Supprimer");
+        dialog.add_response("cancel", &tr!("Cancel"));
+        dialog.add_response("delete", &tr!("Delete"));
         dialog.set_response_appearance("delete", adw::ResponseAppearance::Destructive);
         dialog.set_default_response(Some("cancel"));
         dialog.set_close_response("cancel");
@@ -945,8 +957,8 @@ impl Ui {
                 move |res| {
                     let Some(ui) = weak.upgrade() else { return };
                     match res {
-                        Ok(dir) => ui.toast(&format!("Thème supprimé : {}", pretty(&dir))),
-                        Err(e) => ui.toast(&format!("Suppression impossible : {e}")),
+                        Ok(dir) => ui.toast(&tr!("Theme deleted: {}", pretty(&dir))),
+                        Err(e) => ui.toast(&tr!("Could not delete: {}", e)),
                     }
                     ui.reload_themes();
                 },
@@ -960,7 +972,7 @@ impl Ui {
         let weak = Rc::downgrade(self);
         launcher.launch(Some(&self.window), gio::Cancellable::NONE, move |res| {
             if let (Err(e), Some(ui)) = (res, weak.upgrade()) {
-                ui.toast(&format!("Impossible d'ouvrir le fichier : {e}"));
+                ui.toast(&tr!("Could not open the file: {}", e));
             }
         });
     }
@@ -1033,7 +1045,7 @@ fn on_switch(weak: &Weak<Ui>, theme: &Theme, sw: &gtk::Switch, want: bool) {
             match res {
                 Ok(Some(launched)) => ui.show_warnings(&launched),
                 Ok(None) => {}
-                Err(e) => ui.toast(&format!("Erreur : {e}")),
+                Err(e) => ui.toast(&tr!("Error: {}", e)),
             }
             ui.sync_switches();
         },
@@ -1050,11 +1062,11 @@ fn apply(weak: &Weak<Ui>, theme: &Theme, edit: impl FnOnce(&mut WidgetSettings) 
             match res {
                 Ok((_, Applied::Restarted(launched))) => {
                     ui.show_warnings(&launched);
-                    ui.toast("Widget relancé avec les nouveaux réglages");
+                    ui.toast(&tr!("Widget restarted with the new settings"));
                 }
                 // Appliqué à chaud ou simplement enregistré : rien à signaler.
                 Ok((_, Applied::Reloaded | Applied::Saved)) => {}
-                Err(e) => ui.toast(&format!("Erreur : {e}")),
+                Err(e) => ui.toast(&tr!("Error: {}", e)),
             }
             ui.sync_switches();
         },

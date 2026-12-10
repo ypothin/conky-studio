@@ -15,6 +15,7 @@ pub mod backend;
 pub mod convert;
 pub mod error;
 pub mod geometry;
+pub mod i18n;
 pub mod import;
 pub mod manager;
 pub mod process;

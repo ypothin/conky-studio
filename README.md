@@ -110,6 +110,19 @@ suivent le script `convert.lua` de conky (types des réglages, couleurs, tailles
 `xftfont` → `font`, commentaires conservés) ; le résultat est vérifié avant écriture et un
 widget lancé est relancé avec la version convertie, qui profite alors de tous les réglages.
 
+## Traductions
+
+Les textes du code sont en anglais ; la langue suit celle de la session (`LANG`,
+`LANGUAGE`). Traduction disponible : français (`po/fr.po`).
+
+```bash
+./po/update.sh                         # réextrait les textes et met à jour po/*.po
+LANGUAGE=en conky-studio-gui           # forcer l'anglais pour essayer
+```
+
+Pour ajouter une langue : ajouter son code à `po/LINGUAS`, lancer `./po/update.sh`,
+traduire `po/<code>.po` (avec Poedit, GNOME Translation Editor…), puis `./install.sh`.
+
 ## Démarrage automatique
 
 ```bash

@@ -1,66 +1,92 @@
+use crate::tr;
 use std::path::PathBuf;
 
 #[derive(Debug, thiserror::Error)]
+#[error("{}", self.message())]
 pub enum Error {
-    #[error("erreur d'entrée/sortie : {0}")]
     Io(#[from] std::io::Error),
 
-    #[error("conky est introuvable dans le PATH (installe-le avec `sudo dnf install conky`)")]
     ConkyNotFound,
 
-    #[error("aucun thème ne correspond à « {0} »")]
     ThemeNotFound(String),
 
-    #[error("plusieurs thèmes correspondent à « {query} » : {}", .candidates.join(", "))]
     AmbiguousTheme {
         query: String,
         candidates: Vec<String>,
     },
 
-    #[error("le thème « {0} » est déjà lancé")]
     AlreadyRunning(String),
 
-    #[error("fichier de réglages invalide ({}) : {message}", .path.display())]
     InvalidSettings { path: PathBuf, message: String },
 
-    #[error("chemin non pris en charge pour le démarrage automatique : {}", .0.display())]
     UnsupportedPath(PathBuf),
 
-    #[error("chemin refusé (caractère de contrôle) : {}", .0.display())]
     ControlCharInPath(PathBuf),
 
-    #[error("dossier temporaire non sûr (pas à toi, partagé ou lien symbolique) : {}", .0.display())]
     UnsafeRuntimeDir(PathBuf),
 
-    #[error("échec de systemctl : {0}")]
     Systemctl(String),
 
-    #[error("format non pris en charge : {} (attendu : zip, tar, tar.gz, tar.bz2, tar.xz, 7z, dossier ou config conky)", .0.display())]
     UnsupportedArchive(PathBuf),
 
-    #[error("archive refusée : chemin dangereux « {0} »")]
     UnsafeArchive(String),
 
-    #[error("archive trop volumineuse (limite : 256 Mio décompressés, 64 Mio par fichier, 20 000 fichiers)")]
     ArchiveTooLarge,
 
-    #[error("archive illisible : {0}")]
     Archive(String),
 
-    #[error("aucune configuration conky trouvée dans ce thème")]
     NoConfigFound,
 
-    #[error("conversion impossible : {0}")]
     Convert(String),
 
-    #[error("ce thème n'a pas été importé par conky-studio : {0}")]
     NotImported(String),
 
-    #[error("conky ne s'est pas arrêté à temps (PID {0})")]
     StopTimeout(u32),
 
-    #[error("conky s'est arrêté juste après son lancement (voir le journal : {})", .log.display())]
     ConkyExited { log: PathBuf },
+}
+
+impl Error {
+    /// Translated description (shown through `Display`).
+    fn message(&self) -> String {
+        match self {
+            Error::Io(e) => tr!("input/output error: {}", e),
+            Error::ConkyNotFound => {
+                tr!("conky was not found in PATH (install it, e.g. `sudo dnf install conky`)")
+            }
+            Error::ThemeNotFound(q) => tr!("no theme matches “{}”", q),
+            Error::AmbiguousTheme { query, candidates } => {
+                tr!("several themes match “{}”: {}", query, candidates.join(", "))
+            }
+            Error::AlreadyRunning(name) => tr!("theme “{}” is already running", name),
+            Error::InvalidSettings { path, message } => {
+                tr!("invalid settings file ({}): {}", path.display(), message)
+            }
+            Error::UnsupportedPath(p) => tr!("path not supported for autostart: {}", p.display()),
+            Error::ControlCharInPath(p) => tr!("path refused (control character): {}", p.display()),
+            Error::UnsafeRuntimeDir(p) => tr!(
+                "unsafe temporary directory (not yours, shared or a symbolic link): {}",
+                p.display()
+            ),
+            Error::Systemctl(m) => tr!("systemctl failed: {}", m),
+            Error::UnsupportedArchive(p) => tr!(
+                "unsupported format: {} (expected zip, tar, tar.gz, tar.bz2, tar.xz, 7z, a folder or a conky config)",
+                p.display()
+            ),
+            Error::UnsafeArchive(p) => tr!("archive refused: dangerous path “{}”", p),
+            Error::ArchiveTooLarge => tr!(
+                "archive too large (limits: 256 MiB uncompressed, 64 MiB per file, 20,000 files)"
+            ),
+            Error::Archive(m) => tr!("unreadable archive: {}", m),
+            Error::NoConfigFound => tr!("no conky configuration found in this theme"),
+            Error::Convert(m) => tr!("conversion failed: {}", m),
+            Error::NotImported(m) => tr!("this theme was not imported by conky-studio: {}", m),
+            Error::StopTimeout(pid) => tr!("conky did not stop in time (PID {})", pid),
+            Error::ConkyExited { log } => {
+                tr!("conky stopped right after starting (see the log: {})", log.display())
+            }
+        }
+    }
 }
 
 pub type Result<T> = std::result::Result<T, Error>;

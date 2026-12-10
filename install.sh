@@ -19,6 +19,11 @@ SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DESKTOP_FILE="$APPS_DIR/$APP_ID.desktop"
 ICON_FILE="$ICONS_DIR/scalable/apps/$APP_ID.svg"
 SYMBOLIC_FILE="$ICONS_DIR/symbolic/apps/$APP_ID-symbolic.svg"
+LOCALE_DIR="$PREFIX/share/locale"
+
+languages() {
+    grep -v '^[[:space:]]*$' "$SRC/po/LINGUAS"
+}
 
 refresh_caches() {
     if command -v update-desktop-database >/dev/null; then
@@ -34,6 +39,9 @@ refresh_caches() {
 do_uninstall() {
     rm -fv "$DESKTOP_FILE" "$ICON_FILE" "$SYMBOLIC_FILE" \
         "$BINDIR/conky-studio" "$BINDIR/conky-studio-gui"
+    for lang in $(languages); do
+        rm -fv "$LOCALE_DIR/$lang/LC_MESSAGES/conky-studio.mo"
+    done
     refresh_caches
     echo "✓ conky-studio désinstallé."
     echo "  Le démarrage automatique et ~/.config/conky-studio ne sont pas touchés :"
@@ -57,6 +65,12 @@ do_install() {
     echo "→ Installation des binaires dans $BINDIR"
     command install -Dm755 "$SRC/target/release/conky-studio" "$BINDIR/conky-studio"
     command install -Dm755 "$SRC/target/release/conky-studio-gui" "$BINDIR/conky-studio-gui"
+
+    echo "→ Traductions"
+    for lang in $(languages); do
+        mkdir -p "$LOCALE_DIR/$lang/LC_MESSAGES"
+        msgfmt --check -o "$LOCALE_DIR/$lang/LC_MESSAGES/conky-studio.mo" "$SRC/po/$lang.po"
+    done
 
     echo "→ Entrée du menu Applications et icônes"
     command install -Dm644 "$SRC/data/icons/hicolor/scalable/apps/$APP_ID.svg" "$ICON_FILE"

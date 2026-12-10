@@ -5,6 +5,8 @@
 //! démarrage de conky, attente de son arrêt) : une interface graphique doit
 //! les appeler hors du thread principal.
 
+use crate::tr;
+
 use std::fmt;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
@@ -44,19 +46,22 @@ impl fmt::Display for Warning {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Warning::LegacyFormat { backend, custom } => {
-                write!(
-                    f,
-                    "ancienne syntaxe 1.9 : lancé tel quel, sans adaptation au backend {backend}"
-                )?;
                 if *custom {
-                    f.write_str(" (la couche et l'écran sont ignorés)")?;
+                    f.write_str(&tr!(
+                        "old 1.9 syntax: started as is, without adapting to the {} backend (layer and screen are ignored)",
+                        backend
+                    ))
+                } else {
+                    f.write_str(&tr!(
+                        "old 1.9 syntax: started as is, without adapting to the {} backend",
+                        backend
+                    ))
                 }
-                Ok(())
             }
-            Warning::LayerUnsupported { backend } => write!(
-                f,
-                "la couche « premier plan » n'est pas encore prise en charge avec le backend {backend}"
-            ),
+            Warning::LayerUnsupported { backend } => f.write_str(&tr!(
+                "the “above windows” layer is not supported yet with the {} backend",
+                backend
+            )),
         }
     }
 }
@@ -284,7 +289,7 @@ fn backup_path(path: &std::path::Path) -> PathBuf {
 pub fn convert(theme: &Theme) -> Result<Converted> {
     let _guard = lock();
     if theme.format != ConfigFormat::Legacy {
-        return Err(Error::Convert(format!("« {} » utilise déjà la syntaxe Lua", theme.name)));
+        return Err(Error::Convert(tr!("“{}” already uses the Lua syntax", theme.name)));
     }
     let src = std::fs::read_to_string(&theme.path)?;
     let origin = theme

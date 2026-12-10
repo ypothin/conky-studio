@@ -9,6 +9,8 @@
 //! - **xdg** (Xfce, MATE, Cinnamon, LXQt… ou i3/Openbox avec `dex`) : un fichier
 //!   `.desktop` dans `~/.config/autostart/`.
 
+use crate::tr;
+
 use std::fmt;
 use std::fs;
 use std::io;
@@ -29,7 +31,7 @@ pub enum Method {
 impl fmt::Display for Method {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Method::Systemd => f.write_str("systemd (service utilisateur)"),
+            Method::Systemd => f.write_str(&tr!("systemd (user service)")),
             Method::Xdg => f.write_str("XDG autostart (.desktop)"),
         }
     }
@@ -56,7 +58,7 @@ impl Status {
 
 fn config_dir() -> Result<PathBuf> {
     dirs::config_dir()
-        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "dossier de config introuvable").into())
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "config directory not found").into())
 }
 
 pub fn unit_path() -> Result<PathBuf> {
@@ -165,7 +167,7 @@ fn systemctl(args: &[&str]) -> Result<String> {
         Ok(String::from_utf8_lossy(&out.stdout).trim().to_owned())
     } else {
         Err(Error::Systemctl(format!(
-            "systemctl --user {} : {}",
+            "systemctl --user {}: {}",
             args.join(" "),
             String::from_utf8_lossy(&out.stderr).trim()
         )))

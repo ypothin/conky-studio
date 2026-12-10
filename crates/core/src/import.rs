@@ -14,6 +14,8 @@
 //! - rien n'est exécuté. Le rapport signale en revanche les commandes que le
 //!   thème lancera quand on l'activera (`${exec}`, `lua_load`, `os.execute`…).
 
+use crate::n_;
+
 use std::ffi::OsStr;
 use std::fs::{self, File};
 use std::io::{self, Read};
@@ -42,14 +44,14 @@ const FONT_EXTENSIONS: &[&str] = &["ttf", "otf", "ttc"];
 
 /// Motifs signalant qu'un thème exécute des commandes, et leur description.
 const COMMAND_PATTERNS: &[(&str, &str)] = &[
-    ("${exec", "commande shell"),
-    ("$exec", "commande shell"),
-    ("${texec", "commande shell"),
-    ("$texec", "commande shell"),
-    ("${pre_exec", "commande shell"),
-    ("lua_load", "script Lua chargé"),
-    ("os.execute", "commande lancée depuis Lua"),
-    ("io.popen", "commande lancée depuis Lua"),
+    ("${exec", n_!("shell command")),
+    ("$exec", n_!("shell command")),
+    ("${texec", n_!("shell command")),
+    ("$texec", n_!("shell command")),
+    ("${pre_exec", n_!("shell command")),
+    ("lua_load", n_!("Lua script loaded")),
+    ("os.execute", n_!("command run from Lua")),
+    ("io.popen", n_!("command run from Lua")),
 ];
 
 /// Commande ou script que le thème exécutera une fois lancé.
@@ -59,6 +61,7 @@ pub struct Finding {
     pub file: PathBuf,
     /// Ligne (à partir de 1), ou 0 pour un fichier entier (script).
     pub line: usize,
+    /// Texte anglais : à traduire à l'affichage avec `i18n::gettext`.
     pub what: &'static str,
     /// Extrait de la ligne, tronqué.
     pub excerpt: String,
@@ -80,7 +83,7 @@ pub struct ImportReport {
 pub fn themes_root() -> Result<PathBuf> {
     dirs::data_dir()
         .map(|d| d.join("conky-studio").join("themes"))
-        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "dossier de données introuvable").into())
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "data directory not found").into())
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -459,7 +462,7 @@ pub fn scan_commands(dir: &Path) -> Vec<Finding> {
             findings.push(Finding {
                 file: rel.clone(),
                 line: 0,
-                what: "script exécutable",
+                what: n_!("executable script"),
                 excerpt: String::new(),
             });
         }
@@ -495,7 +498,7 @@ fn fonts_dir(theme_name: &str) -> Result<PathBuf> {
     dirs::font_dir()
         .or_else(|| dirs::data_dir().map(|d| d.join("fonts")))
         .map(|d| d.join("conky-studio").join(theme_name))
-        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "dossier des polices introuvable").into())
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "fonts directory not found").into())
 }
 
 /// Installe les polices d'un thème importé pour l'utilisateur.
@@ -592,7 +595,7 @@ mod tests {
         assert_eq!(report.configs.len(), 1);
         assert_eq!(report.configs[0].name, "Gotham/Gotham");
         assert_eq!(report.fonts.len(), 1);
-        assert!(report.findings.iter().any(|f| f.what == "commande shell" && f.line == 2));
+        assert!(report.findings.iter().any(|f| f.what == "shell command" && f.line == 2));
         let mode = fs::metadata(root.join("Gotham/Gotham.conf")).unwrap().permissions().mode();
         assert_eq!(mode & 0o7777, 0o755, "setuid retiré");
         // Aucun dossier temporaire ne reste.
