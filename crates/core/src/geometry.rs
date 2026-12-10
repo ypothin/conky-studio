@@ -35,9 +35,17 @@ pub fn window_id_from_log(log: &str) -> Option<u32> {
         })
 }
 
+/// Image RGBA (alpha non prémultiplié), lignes de haut en bas.
+#[derive(Debug, Clone)]
+pub struct Image {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
+
 #[cfg(feature = "x11")]
 mod imp {
-    use super::Rect;
+    use super::{Image, Rect};
     use x11rb::connection::Connection;
     use x11rb::protocol::xinerama::ConnectionExt as _;
     use x11rb::protocol::xproto::ConnectionExt as _;
@@ -73,6 +81,51 @@ mod imp {
         }]
     }
 
+    /// Contenu d'une fenêtre (32 bits par pixel, cas de XWayland et des
+    /// serveurs X actuels). Profondeur 32 : ARGB prémultiplié ; 24 : opaque.
+    pub fn capture(window: u32) -> Option<Image> {
+        use x11rb::protocol::xproto::{ImageFormat, ImageOrder};
+        let (conn, _) = x11rb::connect(None).ok()?;
+        let geo = conn.get_geometry(window).ok()?.reply().ok()?;
+        let (w, h) = (geo.width, geo.height);
+        if w == 0 || h == 0 {
+            return None;
+        }
+        let reply = conn
+            .get_image(ImageFormat::Z_PIXMAP, window, 0, 0, w, h, !0)
+            .ok()?
+            .reply()
+            .ok()?;
+        let pixels = usize::from(w) * usize::from(h);
+        if reply.data.len() < pixels * 4 {
+            return None; // format inattendu (moins de 32 bits par pixel)
+        }
+        let little = conn.setup().image_byte_order == ImageOrder::LSB_FIRST;
+        let mut rgba = Vec::with_capacity(pixels * 4);
+        for px in reply.data.chunks_exact(4).take(pixels) {
+            let v = if little {
+                u32::from_le_bytes([px[0], px[1], px[2], px[3]])
+            } else {
+                u32::from_be_bytes([px[0], px[1], px[2], px[3]])
+            };
+            let (r, g, b) = ((v >> 16) as u8, (v >> 8) as u8, v as u8);
+            let a = if geo.depth == 32 { (v >> 24) as u8 } else { 255 };
+            let un = |c: u8| {
+                if a == 0 || a == 255 {
+                    c
+                } else {
+                    ((u32::from(c) * 255 + u32::from(a) / 2) / u32::from(a)).min(255) as u8
+                }
+            };
+            rgba.extend_from_slice(&[un(r), un(g), un(b), a]);
+        }
+        Some(Image {
+            width: w.into(),
+            height: h.into(),
+            rgba,
+        })
+    }
+
     pub fn window_rect(window: u32) -> Option<Rect> {
         let (conn, screen) = x11rb::connect(None).ok()?;
         let root = conn.setup().roots[screen].root;
@@ -89,7 +142,10 @@ mod imp {
 
 #[cfg(not(feature = "x11"))]
 mod imp {
-    use super::Rect;
+    use super::{Image, Rect};
+    pub fn capture(_: u32) -> Option<Image> {
+        None
+    }
     pub fn monitors() -> Vec<Rect> {
         Vec::new()
     }
@@ -101,6 +157,20 @@ mod imp {
 /// Écrans connus du serveur X (vide sans serveur X).
 pub fn monitors() -> Vec<Rect> {
     imp::monitors()
+}
+
+/// Fenêtre actuelle du widget d'un thème, d'après son journal.
+pub fn widget_window(theme: &Theme) -> Option<u32> {
+    let log = std::fs::read_to_string(process::log_path(theme)).ok()?;
+    window_id_from_log(&log)
+}
+
+/// Capture le contenu du widget d'un thème qui tourne.
+pub fn capture_widget(theme: &Theme) -> Option<Image> {
+    if !process::is_running(theme) {
+        return None;
+    }
+    imp::capture(widget_window(theme)?)
 }
 
 /// Position et taille actuelles du widget d'un thème, s'il tourne.

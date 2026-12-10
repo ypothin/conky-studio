@@ -87,7 +87,7 @@ pub fn log_path(theme: &Theme) -> PathBuf {
     runtime_dir().join(format!("{}.log", sanitize(&theme.path)))
 }
 
-fn sanitize(path: &Path) -> String {
+pub(crate) fn sanitize(path: &Path) -> String {
     path.to_string_lossy()
         .trim_start_matches('/')
         .chars()

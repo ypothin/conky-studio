@@ -110,6 +110,19 @@ suivent le script `convert.lua` de conky (types des réglages, couleurs, tailles
 `xftfont` → `font`, commentaires conservés) ; le résultat est vérifié avant écriture et un
 widget lancé est relancé avec la version convertie, qui profite alors de tous les réglages.
 
+## Aperçus
+
+Chaque thème affiche une miniature ; un clic l'ouvre en grand dans la visionneuse d'images.
+L'image vient du thème s'il en fournit une (`<config>.png`, `preview.*`, `screenshot.*`…),
+sinon d'une capture du widget : automatique quand il tourne, ou à la demande (bouton
+« Générer l'aperçu », qui le lance quelques secondes). Captures rangées dans
+`~/.cache/conky-studio/previews`.
+
+```bash
+conky-studio preview Gotham                # affiche ou génère l'aperçu
+conky-studio preview Gotham --regenerate   # refait la capture
+```
+
 ## Traductions
 
 Les textes du code sont en anglais ; la langue suit celle de la session (`LANG`,

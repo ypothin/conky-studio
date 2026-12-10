@@ -43,6 +43,8 @@ pub enum Error {
 
     StopTimeout(u32),
 
+    Preview(String),
+
     ConkyExited { log: PathBuf },
 }
 
@@ -82,6 +84,7 @@ impl Error {
             Error::Convert(m) => tr!("conversion failed: {}", m),
             Error::NotImported(m) => tr!("this theme was not imported by conky-studio: {}", m),
             Error::StopTimeout(pid) => tr!("conky did not stop in time (PID {})", pid),
+            Error::Preview(m) => tr!("preview not generated: {}", m),
             Error::ConkyExited { log } => {
                 tr!("conky stopped right after starting (see the log: {})", log.display())
             }

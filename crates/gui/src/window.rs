@@ -14,6 +14,7 @@ use conky_studio_core::autostart;
 use conky_studio_core::import::{self, ImportReport};
 use conky_studio_core::backend::{self, Alignment, Backend, Layer};
 use conky_studio_core::manager::{self, Applied, Launched};
+use conky_studio_core::preview;
 use conky_studio_core::process;
 use conky_studio_core::settings::{Settings, WidgetSettings};
 use conky_studio_core::theme::{self, ConfigFormat, Theme};
@@ -47,12 +48,139 @@ const LAYERS: [(Layer, &str); 2] = [
     (Layer::Above, n_!("Above windows")),
 ];
 
-/// Une ligne de thème, gardée pour synchroniser son interrupteur.
+/// Une ligne de thème, gardée pour synchroniser son interrupteur et son aperçu.
 struct Row {
     theme: Theme,
     expander: adw::ExpanderRow,
     switch: gtk::Switch,
     handler: glib::SignalHandlerId,
+    preview: PreviewWidgets,
+    /// Captures automatiques déjà tentées (widget lancé sans aperçu).
+    auto_captures: Cell<u8>,
+}
+
+/// Captures automatiques au plus, par thème et par session.
+const MAX_AUTO_CAPTURES: u8 = 3;
+
+/// Miniature de la ligne et grande image du détail d'un thème.
+#[derive(Clone)]
+struct PreviewWidgets {
+    thumb: gtk::Stack,
+    thumb_picture: gtk::Picture,
+    big: gtk::Stack,
+    big_picture: gtk::Picture,
+    button: gtk::Button,
+    /// Image affichée, ouverte en grand au clic.
+    current: Rc<RefCell<Option<PathBuf>>>,
+}
+
+impl PreviewWidgets {
+    fn new() -> Self {
+        let thumb_picture = gtk::Picture::builder()
+            .content_fit(gtk::ContentFit::Contain)
+            .can_shrink(true)
+            .build();
+        let thumb = gtk::Stack::builder()
+            .width_request(72)
+            .height_request(44)
+            .valign(gtk::Align::Center)
+            .css_classes(["card"])
+            .overflow(gtk::Overflow::Hidden)
+            .build();
+        thumb.add_named(&thumb_picture, Some("image"));
+        thumb.add_named(
+            &gtk::Image::builder()
+                .icon_name("image-x-generic-symbolic")
+                .css_classes(["dim-label"])
+                .build(),
+            Some("none"),
+        );
+
+        let big_picture = gtk::Picture::builder()
+            .content_fit(gtk::ContentFit::Contain)
+            .can_shrink(true)
+            .height_request(160)
+            .build();
+        let big = gtk::Stack::builder().vexpand(false).build();
+        big.add_named(&big_picture, Some("image"));
+        big.add_named(
+            &gtk::Label::builder()
+                .label(tr!("No preview yet"))
+                .css_classes(["dim-label"])
+                .height_request(60)
+                .build(),
+            Some("none"),
+        );
+        let button = gtk::Button::builder()
+            .label(tr!("Generate the preview"))
+            .tooltip_text(tr!(
+                "Captures the widget; if it is not running, starts it for a few seconds"
+            ))
+            .halign(gtk::Align::End)
+            .build();
+        let widgets = PreviewWidgets {
+            thumb,
+            thumb_picture,
+            big,
+            big_picture,
+            button,
+            current: Rc::new(RefCell::new(None)),
+        };
+        widgets.make_clickable(&widgets.thumb_picture);
+        widgets.make_clickable(&widgets.big_picture);
+        widgets
+    }
+
+    /// Clic sur l'image : ouverture dans la visionneuse d'images du système.
+    fn make_clickable(&self, picture: &gtk::Picture) {
+        picture.set_cursor_from_name(Some("pointer"));
+        picture.set_tooltip_text(Some(&tr!("Click to enlarge")));
+        let click = gtk::GestureClick::new();
+        let current = self.current.clone();
+        // Sur la miniature, le clic ne doit pas aussi déplier la ligne : il
+        // est réservé dès l'appui (s'il y a une image à ouvrir).
+        let has_image = self.current.clone();
+        click.connect_pressed(move |gesture, _, _, _| {
+            if has_image.borrow().is_some() {
+                gesture.set_state(gtk::EventSequenceState::Claimed);
+            }
+        });
+        click.connect_released(move |gesture, _, _, _| {
+            let Some(path) = current.borrow().clone() else { return };
+            let widget = gesture.widget();
+            let window = widget.as_ref().and_then(|w| w.root()).and_downcast::<gtk::Window>();
+            gtk::FileLauncher::new(Some(&gio::File::for_path(&path))).launch(
+                window.as_ref(),
+                gio::Cancellable::NONE,
+                |res| {
+                    if let Err(e) = res {
+                        eprintln!("conky-studio: {}", tr!("Could not open the file: {}", e));
+                    }
+                },
+            );
+        });
+        picture.add_controller(click);
+    }
+
+    /// Affiche l'image `path`, ou l'emplacement vide.
+    fn show(&self, path: Option<&Path>, bundled: bool) {
+        // Lecture directe du fichier : une image régénérée au même chemin
+        // n'est pas resservie depuis un cache.
+        let texture = path.and_then(|p| gtk::gdk::Texture::from_filename(p).ok());
+        *self.current.borrow_mut() = texture.as_ref().and(path.map(Path::to_path_buf));
+        let page = if texture.is_some() { "image" } else { "none" };
+        self.thumb_picture.set_paintable(texture.as_ref());
+        self.big_picture.set_paintable(texture.as_ref());
+        self.thumb.set_visible_child_name(page);
+        self.big.set_visible_child_name(page);
+        // Un aperçu fourni par le thème n'est pas remplacé.
+        self.button.set_visible(!bundled);
+        self.button.set_label(&if texture.is_some() {
+            tr!("Regenerate the preview")
+        } else {
+            tr!("Generate the preview")
+        });
+    }
 }
 
 struct Ui {
@@ -459,6 +587,20 @@ impl Ui {
             .use_markup(false)
             .build();
 
+        // Aperçu : miniature dans la ligne, grande image dans le détail.
+        let preview = PreviewWidgets::new();
+        let bundled = preview::bundled(&theme);
+        preview.show(
+            bundled.clone().or_else(|| preview::cached(&theme)).as_deref(),
+            bundled.is_some(),
+        );
+        if !self.backend.supports_layer() {
+            // Sans serveur X, pas de capture possible.
+            preview.button.set_visible(false);
+        }
+        row.add_prefix(&preview.thumb);
+        row.add_row(&self.preview_row(&theme, &preview));
+
         // Interrupteur lancé / arrêté.
         let switch = gtk::Switch::builder()
             .valign(gtk::Align::Center)
@@ -525,8 +667,50 @@ impl Ui {
             expander: row.clone(),
             switch,
             handler,
+            preview,
+            auto_captures: Cell::new(0),
         });
         row
+    }
+
+    /// Grande image d'aperçu et bouton pour la (re)générer.
+    fn preview_row(self: &Rc<Self>, theme: &Theme, preview: &PreviewWidgets) -> adw::PreferencesRow {
+        let content = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(8)
+            .margin_top(10)
+            .margin_bottom(10)
+            .margin_start(12)
+            .margin_end(12)
+            .build();
+        content.append(&preview.big);
+        content.append(&preview.button);
+        let (weak, t, widgets) = (Rc::downgrade(self), theme.clone(), preview.clone());
+        preview.button.connect_clicked(move |button| {
+            button.set_sensitive(false);
+            let (weak, t, widgets, button) =
+                (weak.clone(), t.clone(), widgets.clone(), button.clone());
+            spawn(
+                {
+                    let t = t.clone();
+                    move || manager::generate_preview(&t)
+                },
+                move |res| {
+                    button.set_sensitive(true);
+                    let Some(ui) = weak.upgrade() else { return };
+                    match res {
+                        Ok(path) => widgets.show(Some(&path), false),
+                        Err(e) => ui.toast(&e.to_string()),
+                    }
+                    ui.sync_switches();
+                },
+            );
+        });
+        adw::PreferencesRow::builder()
+            .activatable(false)
+            .focusable(false)
+            .child(&content)
+            .build()
     }
 
     /// Lignes position, décalages et opacité du fond. Une valeur non modifiée
@@ -985,6 +1169,24 @@ impl Ui {
             let on = running
                 .iter()
                 .any(|r| r.config.as_deref() == Some(row.theme.path.as_path()));
+            // Widget lancé sans aperçu : capture discrète (rien n'est lancé).
+            if on
+                && self.backend.supports_layer()
+                && row.auto_captures.get() < MAX_AUTO_CAPTURES
+                && row.switch.is_sensitive()
+                && preview::find(&row.theme).is_none()
+            {
+                row.auto_captures.set(row.auto_captures.get() + 1);
+                let (t, widgets) = (row.theme.clone(), row.preview.clone());
+                spawn(
+                    move || preview::capture_running(&t),
+                    move |res| {
+                        if let Ok(path) = res {
+                            widgets.show(Some(&path), false);
+                        }
+                    },
+                );
+            }
             // Une opération est en cours sur cette ligne : on n'y touche pas.
             if !row.switch.is_sensitive() || (row.switch.state() == on && row.switch.is_active() == on)
             {

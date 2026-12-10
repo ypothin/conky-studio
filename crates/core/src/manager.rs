@@ -331,3 +331,30 @@ pub fn convert(theme: &Theme) -> Result<Converted> {
         restarted,
     })
 }
+
+/// Génère l'aperçu d'un thème : capture du widget s'il tourne, sinon
+/// lancement temporaire (au premier plan pour qu'il soit dessiné), capture
+/// après quelques secondes, puis arrêt.
+pub fn generate_preview(theme: &Theme) -> Result<PathBuf> {
+    use std::time::{Duration, Instant};
+    let _guard = lock();
+    if process::is_running(theme) {
+        return crate::preview::capture_running(theme);
+    }
+    let mut w = Settings::load()?.get_or_default(&theme.path);
+    if !w.raw {
+        w.layer = Layer::Above;
+    }
+    launch(theme, &w, backend::detect().backend)?;
+    let result = (|| {
+        // Attente de la fenêtre, puis d'un premier dessin complet.
+        let deadline = Instant::now() + Duration::from_secs(6);
+        while crate::geometry::widget_window(theme).is_none() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        std::thread::sleep(Duration::from_millis(2500));
+        crate::preview::capture_running(theme)
+    })();
+    process::stop_and_wait(theme, RESTART_TIMEOUT)?;
+    result
+}

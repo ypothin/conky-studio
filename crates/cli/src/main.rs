@@ -7,6 +7,7 @@ use conky_studio_core::backend::{self, Alignment, Backend, Layer};
 use conky_studio_core::convert;
 use conky_studio_core::i18n;
 use conky_studio_core::import;
+use conky_studio_core::preview;
 use conky_studio_core::manager::{self, Applied, Launched};
 use conky_studio_core::process;
 use conky_studio_core::settings::{Settings, WidgetSettings};
@@ -16,6 +17,9 @@ use conky_studio_core::{theme, theme_config};
 // Help texts are English source strings marked with `n_!`; `localized_command`
 // translates them when the program starts.
 const THEME_HELP: &str = n_!("Name, part of a name or path of the file");
+const HELP_PREVIEW: &str =
+    n_!("Show a theme's preview image, or generate it (the widget is started for a few seconds if needed)");
+const HELP_PREVIEW_REGENERATE: &str = n_!("Generate a new preview even if one exists");
 const HELP_CONKY_THEME_MANAGER: &str = n_!("Conky theme manager");
 const HELP_SHOW_THE_DETECTED_GRAPHICAL: &str = n_!("Show the detected graphical environment and the chosen backend");
 const HELP_LIST_INSTALLED_THEMES: &str = n_!("List installed themes");
@@ -101,6 +105,13 @@ enum Cmd {
     Remove {
         #[arg(help = THEME_HELP)]
         theme: String,
+    },
+    #[command(about = HELP_PREVIEW)]
+    Preview {
+        #[arg(help = THEME_HELP)]
+        theme: String,
+        #[arg(long, help = HELP_PREVIEW_REGENERATE)]
+        regenerate: bool,
     },
     #[command(about = HELP_LIST_RUNNING_CONKY_INSTANCES)]
     Status,
@@ -347,6 +358,7 @@ fn run(cmd: Cmd) -> Result<()> {
         Cmd::Restore => restore(),
         Cmd::Import { path, fonts } => import_theme(&path, fonts),
         Cmd::Remove { theme } => remove_theme(&theme),
+        Cmd::Preview { theme, regenerate } => preview_theme(&theme, regenerate),
         Cmd::Convert { theme, output } => convert_theme(&theme, output.as_deref()),
         Cmd::Status => status(),
         Cmd::Autostart { action } => match action {
@@ -790,5 +802,22 @@ fn convert_theme(query: &str, output: Option<&Path>) -> Result<()> {
         print_warnings(launched);
         println!("  {}", tr!("widget restarted with the new config (PID {})", launched.pid));
     }
+    Ok(())
+}
+
+fn preview_theme(query: &str, regenerate: bool) -> Result<()> {
+    let t = theme::find(&theme::discover(), query)?;
+    if !regenerate {
+        if let Some(path) = preview::bundled(&t) {
+            println!("{}", tr!("Preview shipped with the theme: {}", pretty(&path)));
+            return Ok(());
+        }
+        if let Some(path) = preview::cached(&t) {
+            println!("{}", tr!("Generated preview: {}", pretty(&path)));
+            return Ok(());
+        }
+    }
+    let path = manager::generate_preview(&t)?;
+    println!("✓ {}", tr!("Preview generated: {}", pretty(&path)));
     Ok(())
 }

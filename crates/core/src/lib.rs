@@ -18,6 +18,7 @@ pub mod geometry;
 pub mod i18n;
 pub mod import;
 pub mod manager;
+pub mod preview;
 pub mod process;
 pub mod settings;
 pub mod theme;
