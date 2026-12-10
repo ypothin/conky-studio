@@ -513,6 +513,15 @@ fn draw_image(cr: &Context, path: &str, x: f64, y: f64, w: f64, h: f64) {
                     Some(rest) => glib::home_dir().join(rest),
                     None => std::path::PathBuf::from(path),
                 };
+                // Le widget ne dessine que du PNG : l'aperçu non plus (signature vérifiée).
+                let mut magic = [0u8; 8];
+                let png = std::fs::File::open(&full)
+                    .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut magic))
+                    .is_ok()
+                    && magic == *b"\x89PNG\r\n\x1a\n";
+                if !png {
+                    return None;
+                }
                 gtk::gdk_pixbuf::Pixbuf::from_file(full).ok()
             })
             .clone()

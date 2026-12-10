@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: conky-studio\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 19:13+0100\n"
+"POT-Creation-Date: 2026-12-10 21:03+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1187,7 +1187,7 @@ msgstr ""
 
 #: crates/core/src/error.rs:93
 #, rust-format
-msgid "this theme was not imported by conky-studio: {}"
+msgid "this theme was not imported by conky studio: {}"
 msgstr ""
 
 #: crates/core/src/error.rs:94
@@ -2119,7 +2119,7 @@ msgid "Stop all"
 msgstr ""
 
 #: crates/gui/src/window.rs:246
-msgid "About conky-studio"
+msgid "About conky studio"
 msgstr ""
 
 #: crates/gui/src/window.rs:250

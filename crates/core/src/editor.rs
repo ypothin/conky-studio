@@ -213,7 +213,7 @@ pub fn config_value(src: &str, key: &str) -> Option<ConfigValue> {
 
 /// Chaîne Lua pour `s` : entre apostrophes si possible, sinon chaîne longue.
 pub fn lua_string(s: &str) -> String {
-    if !s.contains(['\n', '\'', '\\']) {
+    if !s.contains(['\n', '\r', '\'', '\\']) {
         return format!("'{s}'");
     }
     let mut level = String::new();

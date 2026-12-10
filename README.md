@@ -1,4 +1,4 @@
-# conky-studio
+# conky studio
 
 Gestionnaire de thèmes [Conky](https://github.com/brndnmtthws/conky) moderne, écrit en Rust,
 qui vise à fonctionner sur un maximum d'environnements : X11, Wayland (layer-shell) et GNOME.

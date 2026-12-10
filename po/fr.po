@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: conky-studio\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 19:13+0100\n"
+"POT-Creation-Date: 2026-12-10 21:03+0100\n"
 "PO-Revision-Date: 2026-12-10 09:09+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: French\n"
@@ -576,8 +576,12 @@ msgid "Widget restarted"
 msgstr "Widget relancé"
 
 #: crates/cli/src/main.rs:819
-msgid "No saved version yet: versions are kept each time the theme is saved in the editor."
-msgstr "Aucune version enregistrée : une version est gardée à chaque enregistrement du thème dans l'éditeur."
+msgid ""
+"No saved version yet: versions are kept each time the theme is saved in the "
+"editor."
+msgstr ""
+"Aucune version enregistrée : une version est gardée à chaque enregistrement "
+"du thème dans l'éditeur."
 
 #: crates/cli/src/main.rs:823
 msgid "with layout"
@@ -1227,8 +1231,8 @@ msgstr "conversion impossible : {}"
 
 #: crates/core/src/error.rs:93
 #, rust-format
-msgid "this theme was not imported by conky-studio: {}"
-msgstr "ce thème n'a pas été importé par conky-studio : {}"
+msgid "this theme was not imported by conky studio: {}"
+msgstr "ce thème n'a pas été importé par conky studio : {}"
 
 #: crates/core/src/error.rs:94
 #, rust-format
@@ -2182,8 +2186,8 @@ msgid "Stop all"
 msgstr "Tout arrêter"
 
 #: crates/gui/src/window.rs:246
-msgid "About conky-studio"
-msgstr "À propos de conky-studio"
+msgid "About conky studio"
+msgstr "À propos de conky studio"
 
 #: crates/gui/src/window.rs:250
 msgid "Main menu"
@@ -2255,8 +2259,12 @@ msgid "Themes"
 msgstr "Thèmes"
 
 #: crates/gui/src/window.rs:552
-msgid "On GNOME, a widget “on the desktop” is hidden by windows: choose “above windows” to keep it visible."
-msgstr "Sous GNOME, un widget « sur le bureau » est caché par les fenêtres : choisis « au premier plan » pour le garder visible."
+msgid ""
+"On GNOME, a widget “on the desktop” is hidden by windows: choose “above "
+"windows” to keep it visible."
+msgstr ""
+"Sous GNOME, un widget « sur le bureau » est caché par les fenêtres : choisis "
+"« au premier plan » pour le garder visible."
 
 #: crates/gui/src/window.rs:559
 #, rust-format
@@ -2492,8 +2500,12 @@ msgid "Versions of {}"
 msgstr "Versions de {}"
 
 #: crates/gui/src/window.rs:1228
-msgid "Going back to a version keeps the current state in the history: you can undo it."
-msgstr "Revenir à une version garde l'état actuel dans l'historique : tu peux annuler."
+msgid ""
+"Going back to a version keeps the current state in the history: you can undo "
+"it."
+msgstr ""
+"Revenir à une version garde l'état actuel dans l'historique : tu peux "
+"annuler."
 
 #: crates/gui/src/window.rs:1230 crates/gui/src/window.rs:1484
 msgid "Close"

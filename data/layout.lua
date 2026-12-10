@@ -32,12 +32,14 @@ local function current_iface()
     f:close()
   end
   iface = found or first or iface or 'lo'
+  -- Le nom part dans des commandes shell : seuls les caractères usuels passent.
+  if not iface:match('^[%w%.%-_@]+$') then iface = 'lo' end
   return iface
 end
 
 local function parse(s)
   if s:find('${iface}', 1, true) then
-    s = s:gsub('%${iface}', current_iface())
+    s = s:gsub('%${iface}', (current_iface():gsub('%%', '%%%%')))
   end
   return conky_parse(s)
 end

@@ -14,7 +14,7 @@ fn main() -> glib::ExitCode {
     conky_studio_core::i18n::init();
     // L'icône est installée sous ce nom (voir install.sh) ; GNOME associe
     // aussi la fenêtre à l'entrée du menu grâce à l'identifiant d'application.
-    glib::set_application_name("conky-studio");
+    glib::set_application_name("conky studio");
 
     let app = adw::Application::builder().application_id(APP_ID).build();
     // Après l'initialisation de GTK (signal startup).

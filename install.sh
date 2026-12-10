@@ -43,7 +43,7 @@ do_uninstall() {
         rm -fv "$LOCALE_DIR/$lang/LC_MESSAGES/conky-studio.mo"
     done
     refresh_caches
-    echo "✓ conky-studio désinstallé."
+    echo "✓ conky studio désinstallé."
     echo "  Le démarrage automatique et ~/.config/conky-studio ne sont pas touchés :"
     echo "  lance d'abord \`conky-studio autostart disable\` si besoin."
 }
@@ -83,7 +83,7 @@ do_install() {
     fi
     refresh_caches
 
-    echo "✓ conky-studio installé. Cherche « conky-studio » dans le menu Applications."
+    echo "✓ conky studio installé. Cherche « conky studio » dans le menu Applications."
     case ":$PATH:" in
         *":$BINDIR:"*) ;;
         *) echo "ℹ $BINDIR n'est pas dans ton PATH : ajoute-le pour utiliser la commande conky-studio." ;;

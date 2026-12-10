@@ -243,7 +243,7 @@ pub fn build(app: &adw::Application) {
     menu.append(Some(&tr!("Import a theme folder…")), Some("win.import-folder"));
     menu.append(Some(&tr!("Restart enabled widgets")), Some("win.restore"));
     menu.append(Some(&tr!("Stop all")), Some("win.stop-all"));
-    menu.append(Some(&tr!("About conky-studio")), Some("win.about"));
+    menu.append(Some(&tr!("About conky studio")), Some("win.about"));
     let menu_button = gtk::MenuButton::builder()
         .icon_name("open-menu-symbolic")
         .menu_model(&menu)
@@ -252,7 +252,7 @@ pub fn build(app: &adw::Application) {
 
     let header = adw::HeaderBar::new();
     header.set_title_widget(Some(&adw::WindowTitle::new(
-        "conky-studio",
+        "conky studio",
         &tr!("Display: {}", backend),
     )));
     let import_button = gtk::Button::builder()
@@ -278,7 +278,7 @@ pub fn build(app: &adw::Application) {
 
     let window = adw::ApplicationWindow::builder()
         .application(app)
-        .title("conky-studio")
+        .title("conky studio")
         .default_width(640)
         .default_height(720)
         .content(&toolbar)
@@ -386,7 +386,7 @@ fn add_actions(ui: &Rc<Ui>) {
     let about = gio::ActionEntry::builder("about")
         .activate(|window: &adw::ApplicationWindow, _, _| {
             adw::AboutDialog::builder()
-                .application_name("conky-studio")
+                .application_name("conky studio")
                 .version(env!("CARGO_PKG_VERSION"))
                 .comments(tr!("Conky theme manager for X11, Wayland and GNOME"))
                 .license_type(gtk::License::Gpl30)

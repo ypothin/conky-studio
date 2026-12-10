@@ -535,7 +535,12 @@ const MAX_FONT_SIZE: u64 = 32 * 1024 * 1024;
 /// fournies ainsi, avec leur licence). Seuls les fichiers de police sont
 /// écrits, sous leur seul nom de fichier, sans écraser l'existant.
 pub fn unpack_font_zips(dir: &Path) -> usize {
+    // Plafonds globaux : un zip interne peut être une bombe de décompression
+    // (des centaines d'entrées de 32 Mio très compressées).
+    const MAX_TOTAL: u64 = 128 * 1024 * 1024;
+    const MAX_FILES: usize = 200;
     let mut count = 0;
+    let mut total: u64 = 0;
     let zips: Vec<PathBuf> = files(dir)
         .map(|e| e.into_path())
         .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("zip")))
@@ -545,6 +550,9 @@ pub fn unpack_font_zips(dir: &Path) -> usize {
         let Ok(file) = File::open(&zip_path) else { continue };
         let Ok(mut archive) = zip::ZipArchive::new(file) else { continue };
         for i in 0..archive.len() {
+            if count >= MAX_FILES || total >= MAX_TOTAL {
+                return count;
+            }
             let Ok(mut entry) = archive.by_index(i) else { continue };
             let Some(name) = entry.enclosed_name().and_then(|n| n.file_name().map(|f| f.to_owned())) else {
                 continue;
@@ -560,7 +568,9 @@ pub fn unpack_font_zips(dir: &Path) -> usize {
             let Ok(mut out) = fs::OpenOptions::new().write(true).create_new(true).open(&dest) else {
                 continue;
             };
-            if io::copy(&mut (&mut entry).take(MAX_FONT_SIZE), &mut out).is_ok() {
+            let limit = MAX_FONT_SIZE.min(MAX_TOTAL - total);
+            if let Ok(n) = io::copy(&mut (&mut entry).take(limit), &mut out) {
+                total += n;
                 count += 1;
             } else {
                 let _ = fs::remove_file(&dest);
