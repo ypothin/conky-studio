@@ -5,6 +5,7 @@ use clap::{Args, CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
 use conky_studio_core::autostart::{self, Method};
 use conky_studio_core::backend::{self, Alignment, Backend, Layer};
 use conky_studio_core::convert;
+use conky_studio_core::history;
 use conky_studio_core::i18n;
 use conky_studio_core::import;
 use conky_studio_core::preview;
@@ -23,6 +24,10 @@ const HELP_PREVIEW_REGENERATE: &str = n_!("Generate a new preview even if one ex
 const HELP_NEW: &str = n_!("Create a new theme from a template (empty, sidebar, cards, gauges)");
 const HELP_NEW_NAME: &str = n_!("Name of the new theme");
 const HELP_NEW_TEMPLATE: &str = n_!("Template: empty, sidebar, cards or gauges");
+const HELP_HISTORY: &str = n_!("List the saved versions of a theme, or go back to one");
+const HELP_HISTORY_RESTORE: &str = n_!("Version to go back to (the current state is kept in the history)");
+const HELP_EXPORT: &str = n_!("Export a theme folder to a zip archive, ready to share");
+const HELP_EXPORT_FILE: &str = n_!("Archive to create (.zip)");
 const HELP_CONKY_THEME_MANAGER: &str = n_!("Conky theme manager");
 const HELP_SHOW_THE_DETECTED_GRAPHICAL: &str = n_!("Show the detected graphical environment and the chosen backend");
 const HELP_LIST_INSTALLED_THEMES: &str = n_!("List installed themes");
@@ -122,6 +127,20 @@ enum Cmd {
         name: String,
         #[arg(long, short, default_value = "empty", value_parser = ["empty", "sidebar", "cards", "gauges"], help = HELP_NEW_TEMPLATE)]
         template: String,
+    },
+    #[command(about = HELP_HISTORY)]
+    History {
+        #[arg(help = THEME_HELP)]
+        theme: String,
+        #[arg(long, help = HELP_HISTORY_RESTORE)]
+        restore: Option<String>,
+    },
+    #[command(about = HELP_EXPORT)]
+    Export {
+        #[arg(help = THEME_HELP)]
+        theme: String,
+        #[arg(help = HELP_EXPORT_FILE)]
+        file: std::path::PathBuf,
     },
     #[command(about = HELP_LIST_RUNNING_CONKY_INSTANCES)]
     Status,
@@ -368,6 +387,8 @@ fn run(cmd: Cmd) -> Result<()> {
         Cmd::Restore => restore(),
         Cmd::Import { path, fonts } => import_theme(&path, fonts),
         Cmd::Remove { theme } => remove_theme(&theme),
+        Cmd::History { theme, restore } => theme_history(&theme, restore.as_deref()),
+        Cmd::Export { theme, file } => export_theme(&theme, &file),
         Cmd::Preview { theme, regenerate } => preview_theme(&theme, regenerate),
         Cmd::Convert { theme, output } => convert_theme(&theme, output.as_deref()),
         Cmd::New { name, template } => {
@@ -780,6 +801,42 @@ fn import_theme(path: &Path, fonts: bool) -> Result<()> {
             println!("  {}", trn!("… and {} more", "… and {} more", more, more));
         }
     }
+    Ok(())
+}
+
+fn theme_history(query: &str, restore: Option<&str>) -> Result<()> {
+    let t = theme::find(&theme::discover(), query)?;
+    if let Some(id) = restore {
+        let restarted = manager::restore_version(&t, id)?;
+        println!("✓ {}", tr!("{} is back to the version of {}", t.name, version_time(id)));
+        if restarted.is_some() {
+            println!("  {}", tr!("Widget restarted"));
+        }
+        return Ok(());
+    }
+    let versions = history::list(&t.path)?;
+    if versions.is_empty() {
+        println!("{}", tr!("No saved version yet: versions are kept each time the theme is saved in the editor."));
+        return Ok(());
+    }
+    for v in versions {
+        let layout = if v.has_layout { format!("  ({})", tr!("with layout")) } else { String::new() };
+        println!("{}  {}{layout}", v.id, history::local_time(v.time));
+    }
+    Ok(())
+}
+
+fn version_time(id: &str) -> String {
+    id.parse::<u64>().map_or_else(|_| id.to_owned(), |ms| history::local_time(ms / 1000))
+}
+
+fn export_theme(query: &str, file: &Path) -> Result<()> {
+    let t = theme::find(&theme::discover(), query)?;
+    if file.exists() {
+        bail!(tr!("{} already exists: choose another file", pretty(file)));
+    }
+    let n = history::export(&t, file)?;
+    println!("✓ {}", trn!("{} file exported to {}", "{} files exported to {}", n, n, pretty(file)));
     Ok(())
 }
 

@@ -40,6 +40,17 @@ sudo dnf install conky rust cargo gtk4-devel libadwaita-devel
 
 `PREFIX=/autre/chemin ./install.sh` change le dossier d'installation (par défaut `~/.local`).
 
+### Paquet RPM (Fedora)
+
+```bash
+sudo dnf install rpm-build gtk4-devel libadwaita-devel gtksourceview5-devel wayland-devel gettext desktop-file-utils
+./packaging/build-rpm.sh     # paquets dans target/rpm/RPMS et target/rpm/SRPMS
+sudo dnf install target/rpm/RPMS/x86_64/conky-studio-*.rpm
+```
+
+La compilation se fait hors ligne : les crates sont fournies dans une archive « vendor »
+à côté des sources. Le paquet source (`.src.rpm`) peut être envoyé tel quel sur COPR.
+
 ## Interface graphique
 
 ```bash
@@ -104,6 +115,19 @@ Les archives sont traitées comme non fiables : chemins `..`/absolus refusés, l
 ignorés, tailles plafonnées (bombes de décompression), droits réduits, extraction dans un dossier
 temporaire. Rien n'est exécuté à l'import, et le bilan signale les commandes que le thème lancera
 (`${exec}`, `lua_load`, `os.execute`, scripts…).
+
+## Versions et export
+
+```bash
+conky-studio history Gotham                    # versions enregistrées
+conky-studio history Gotham --restore 1765...  # revient à une version
+conky-studio export Gotham ~/gotham.zip        # archive à partager (sans les .bak)
+```
+
+Chaque enregistrement dans l'éditeur garde la version précédente (config et
+disposition) dans `~/.local/share/conky-studio/history/` ; les 30 dernières sont
+conservées. Revenir à une version garde d'abord l'état actuel, et relance le widget
+s'il tourne. Dans l'interface : lignes « Versions » et bouton d'export de la fiche du thème.
 
 ## Conversion des thèmes 1.9
 
@@ -182,7 +206,7 @@ conky-studio preview Gotham --regenerate   # refait la capture
 ## Traductions
 
 Les textes du code sont en anglais ; la langue suit celle de la session (`LANG`,
-`LANGUAGE`). Traduction disponible : français (`po/fr.po`).
+`LANGUAGE`). Langues : anglais (textes d'origine) et français (`po/fr.po`).
 
 ```bash
 ./po/update.sh                         # réextrait les textes et met à jour po/*.po
@@ -222,3 +246,5 @@ Les journaux de conky sont dans `$XDG_RUNTIME_DIR/conky-studio/*.log`.
 4. ~~Démarrage automatique (service `systemd --user` ou XDG autostart)~~
 5. ~~Extension GNOME Shell~~ : inutile, la transparence aux clics passe par le type `utility`
 6. ~~Convertisseur 1.9 → 1.10~~, ~~placement à la souris~~ ; glisser d'un écran à l'autre
+7. ~~Éditeur de thème~~ : réglages, code, disposition, styles, conversion des thèmes existants
+8. ~~Historique des versions et export~~, ~~paquet RPM~~ — reste : publication sur COPR

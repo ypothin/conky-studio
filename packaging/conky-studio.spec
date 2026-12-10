@@ -1,0 +1,85 @@
+# Paquet RPM de conky-studio. Construit hors ligne : les crates Rust sont
+# fournies dans une archive « vendor » (voir packaging/build-rpm.sh).
+
+%global app_id io.github.conky_studio.ConkyStudio
+
+Name:           conky-studio
+Version:        0.1.0
+Release:        1%{?dist}
+Summary:        Conky widget manager and theme editor
+
+License:        GPL-3.0-or-later
+Source0:        %{name}-%{version}.tar.gz
+Source1:        %{name}-%{version}-vendor.tar.xz
+
+ExclusiveArch:  %{rust_arches}
+
+BuildRequires:  cargo
+BuildRequires:  rust
+BuildRequires:  gcc
+BuildRequires:  gettext
+BuildRequires:  desktop-file-utils
+BuildRequires:  pkgconfig(gtk4)
+BuildRequires:  pkgconfig(libadwaita-1)
+BuildRequires:  pkgconfig(gtksourceview-5)
+BuildRequires:  pkgconfig(wayland-client)
+
+Requires:       conky
+Requires:       fontconfig
+Recommends:     iw
+
+%description
+conky-studio launches and places Conky widgets and starts them at login,
+on X11, Wayland and GNOME. It imports and repairs themes, converts old
+ones, and edits them with a live preview: settings form, code view and a
+layout editor with styled bars, graphs, gauges and looks.
+
+%prep
+%autosetup -n %{name}-%{version}
+tar -xJf %{SOURCE1}
+mkdir -p .cargo
+cat > .cargo/config.toml <<'CFG'
+[source.crates-io]
+replace-with = "vendored-sources"
+
+[source.vendored-sources]
+directory = "vendor"
+CFG
+
+%build
+export CARGO_HOME="$PWD/.cargo-home"
+cargo build --release --locked --offline -p conky-studio -p conky-studio-gui
+for lang in $(grep -v '^[[:space:]]*$' po/LINGUAS); do
+    mkdir -p locale/$lang/LC_MESSAGES
+    msgfmt --check -o locale/$lang/LC_MESSAGES/%{name}.mo po/$lang.po
+done
+
+%install
+install -Dm755 target/release/conky-studio %{buildroot}%{_bindir}/conky-studio
+install -Dm755 target/release/conky-studio-gui %{buildroot}%{_bindir}/conky-studio-gui
+install -Dm644 data/icons/hicolor/scalable/apps/%{app_id}.svg \
+    %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/%{app_id}.svg
+install -Dm644 data/icons/hicolor/symbolic/apps/%{app_id}-symbolic.svg \
+    %{buildroot}%{_datadir}/icons/hicolor/symbolic/apps/%{app_id}-symbolic.svg
+mkdir -p %{buildroot}%{_datadir}/applications
+sed "s|@BINDIR@|%{_bindir}|g" data/%{app_id}.desktop.in \
+    > %{buildroot}%{_datadir}/applications/%{app_id}.desktop
+mkdir -p %{buildroot}%{_datadir}/locale
+cp -a locale/* %{buildroot}%{_datadir}/locale/
+%find_lang %{name}
+
+%check
+desktop-file-validate %{buildroot}%{_datadir}/applications/%{app_id}.desktop
+
+%files -f %{name}.lang
+%license LICENSE
+%doc README.md
+%{_bindir}/conky-studio
+%{_bindir}/conky-studio-gui
+%{_datadir}/applications/%{app_id}.desktop
+%{_datadir}/icons/hicolor/scalable/apps/%{app_id}.svg
+%{_datadir}/icons/hicolor/symbolic/apps/%{app_id}-symbolic.svg
+
+%changelog
+* Thu Dec 10 2026 potpot - 0.1.0-1
+- First package

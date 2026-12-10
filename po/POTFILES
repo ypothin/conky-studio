@@ -7,6 +7,7 @@ crates/core/src/editor.rs
 crates/core/src/error.rs
 crates/core/src/font_metrics.rs
 crates/core/src/geometry.rs
+crates/core/src/history.rs
 crates/core/src/import.rs
 crates/core/src/layout.rs
 crates/core/src/manager.rs

@@ -56,7 +56,7 @@ conky.config = {
     draw_shades = false,
 }
 
--- Le contenu est dessiné par la disposition (onglet « Disposition » de l'éditeur).
+-- The content is drawn by the layout (Layout tab of the conky-studio editor).
 conky.text = [[]]
 ";
 
@@ -231,7 +231,7 @@ pub fn create(name: &str, template: &str) -> Result<Theme> {
     let catalog = blocks::catalog();
     let mut layout = layout_for(template, &catalog);
     let lua_name = layout::lua_file_name(&path);
-    let header = format!("-- {name} : créé avec conky-studio\n");
+    let header = format!("-- {name}: created with conky-studio\n");
     let config = layout::attach(&format!("{header}{BASE}"), &mut layout, &lua_name)?;
     fs::write(&path, config)?;
     layout::save(&path, &layout, &catalog)?;

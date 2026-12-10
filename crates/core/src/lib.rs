@@ -18,6 +18,7 @@ pub mod editor;
 pub mod error;
 pub mod font_metrics;
 pub mod geometry;
+pub mod history;
 pub mod i18n;
 pub mod layout;
 pub mod import;

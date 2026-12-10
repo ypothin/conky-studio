@@ -112,6 +112,19 @@ pub fn start(
     Ok((launched, w))
 }
 
+/// Revient à une version de l'historique et redémarre le widget s'il tourne
+/// (un script de disposition modifié n'est relu qu'au démarrage).
+pub fn restore_version(theme: &Theme, id: &str) -> Result<Option<Launched>> {
+    let _guard = lock();
+    crate::history::restore(&theme.path, id, &crate::blocks::catalog())?;
+    if !process::is_running(theme) {
+        return Ok(None);
+    }
+    let w = Settings::load()?.get_or_default(&theme.path);
+    process::stop_and_wait(theme, RESTART_TIMEOUT)?;
+    Ok(Some(launch(theme, &w, backend::detect().backend)?))
+}
+
 /// Comment de nouveaux réglages ont été appliqués.
 #[derive(Debug, Clone)]
 pub enum Applied {

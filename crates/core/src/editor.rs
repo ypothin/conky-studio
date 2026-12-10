@@ -514,6 +514,10 @@ impl Session {
         if let Err(e) = check_syntax(src) {
             return Err(Error::Convert(e.to_string()));
         }
+        // L'état précédent part dans l'historique (sans bloquer l'enregistrement).
+        if let Err(e) = crate::history::snapshot(&self.theme.path) {
+            eprintln!("history: {e}");
+        }
         write_atomic(&self.theme.path, src)?;
         self.saved = src.to_owned();
         if let Some(layout) = layout {

@@ -11,6 +11,7 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use conky_studio_core::autostart;
+use conky_studio_core::history;
 use conky_studio_core::import::{self, ImportReport};
 use conky_studio_core::backend::{self, Alignment, Backend, Layer};
 use conky_studio_core::manager::{self, Applied, Launched};
@@ -483,10 +484,12 @@ fn autostart_group(ui: &Rc<Ui>) -> adw::PreferencesGroup {
         spawn(
             move || -> Result<String, String> {
                 if want {
-                    let cli = autostart::find_cli().ok_or(
-                        "programme conky-studio introuvable : installe-le avec \
-                         `cargo install --path crates/cli --root ~/.local`",
-                    )?;
+                    let cli = autostart::find_cli().ok_or_else(|| {
+                        tr!(
+                            "conky-studio command not found: install it with {}",
+                            "./install.sh"
+                        )
+                    })?;
                     let method = autostart::recommended_method();
                     autostart::enable(method, &cli).map_err(|e| e.to_string())?;
                     Ok(tr!("Method: {}", method))
@@ -545,10 +548,9 @@ impl Ui {
 
         let group = adw::PreferencesGroup::builder().title(tr!("Themes")).build();
         if let Backend::XWayland { gnome: true } = self.backend {
-            group.set_description(Some(
-                "Sous GNOME, un widget « sur le bureau » est caché par les fenêtres : \
-                 choisis « au premier plan » pour le garder visible.",
-            ));
+            group.set_description(Some(&tr!(
+                "On GNOME, a widget “on the desktop” is hidden by windows: choose “above windows” to keep it visible."
+            )));
         }
 
         let settings = match Settings::load() {
@@ -684,6 +686,7 @@ impl Ui {
         if let Some(r) = self.fonts_row(&theme) {
             row.add_row(&r);
         }
+        row.add_row(&self.versions_row(&theme));
         row.add_row(&self.files_row(&theme));
 
         self.rows.borrow_mut().push(Row {
@@ -1186,6 +1189,116 @@ impl Ui {
         crate::editor::open(&self.window, theme, None, Rc::new(callbacks));
     }
 
+    /// Versions gardées à chaque enregistrement dans l'éditeur.
+    fn versions_row(self: &Rc<Self>, theme: &Theme) -> adw::ActionRow {
+        let versions = history::list(&theme.path).unwrap_or_default();
+        let row = adw::ActionRow::builder()
+            .title(tr!("Versions"))
+            .subtitle(if versions.is_empty() {
+                tr!("A version is kept each time the theme is saved in the editor")
+            } else {
+                trn!(
+                    "{} saved version, the latest from {}",
+                    "{} saved versions, the latest from {}",
+                    versions.len(),
+                    versions.len(),
+                    history::local_time(versions[0].time)
+                )
+            })
+            .build();
+        let button = gtk::Button::builder()
+            .label(tr!("Show"))
+            .valign(gtk::Align::Center)
+            .sensitive(!versions.is_empty())
+            .build();
+        let (weak, t) = (Rc::downgrade(self), theme.clone());
+        button.connect_clicked(move |_| {
+            if let Some(ui) = weak.upgrade() {
+                ui.versions_dialog(&t);
+            }
+        });
+        row.add_suffix(&button);
+        row
+    }
+
+    fn versions_dialog(self: &Rc<Self>, theme: &Theme) {
+        let versions = history::list(&theme.path).unwrap_or_default();
+        let dialog = adw::AlertDialog::new(
+            Some(&tr!("Versions of {}", theme.name)),
+            Some(&tr!("Going back to a version keeps the current state in the history: you can undo it.")),
+        );
+        dialog.add_response("close", &tr!("Close"));
+        let list = gtk::ListBox::builder().css_classes(["boxed-list"]).selection_mode(gtk::SelectionMode::None).build();
+        for v in versions {
+            let row = adw::ActionRow::builder()
+                .title(history::local_time(v.time))
+                .subtitle(if v.has_layout { tr!("Config and layout") } else { tr!("Config") })
+                .build();
+            let button = gtk::Button::builder().label(tr!("Restore")).valign(gtk::Align::Center).build();
+            let (weak, t, d, id) = (Rc::downgrade(self), theme.clone(), dialog.clone(), v.id.clone());
+            button.connect_clicked(move |_| {
+                d.close();
+                let Some(ui) = weak.upgrade() else { return };
+                let (weak, t, id) = (Rc::downgrade(&ui), t.clone(), id.clone());
+                let theme = t.clone();
+                spawn(
+                    move || manager::restore_version(&theme, &id),
+                    move |res| {
+                        let Some(ui) = weak.upgrade() else { return };
+                        match res {
+                            Ok(launched) => {
+                                if let Some(l) = &launched {
+                                    ui.show_warnings(l);
+                                }
+                                ui.toast(&tr!("Version restored"));
+                                ui.reload_themes();
+                                ui.expand(&t);
+                            }
+                            Err(e) => ui.toast(&tr!("Error: {}", e)),
+                        }
+                    },
+                );
+            });
+            row.add_suffix(&button);
+            list.append(&row);
+        }
+        let scrolled = gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            .propagate_natural_height(true)
+            .max_content_height(360)
+            .child(&list)
+            .build();
+        dialog.set_extra_child(Some(&scrolled));
+        dialog.present(Some(&self.window));
+    }
+
+    fn export_dialog(self: &Rc<Self>, theme: &Theme) {
+        let name = theme.dir().file_name().map_or_else(|| "theme".into(), |n| n.to_string_lossy().into_owned());
+        let weak = Rc::downgrade(self);
+        let t = theme.clone();
+        gtk::FileDialog::builder()
+            .title(tr!("Export the theme"))
+            .modal(true)
+            .initial_name(format!("{name}.zip"))
+            .build()
+            .save(Some(&self.window), gio::Cancellable::NONE, move |res| {
+                let (Ok(file), Some(ui)) = (res, weak.upgrade()) else { return };
+                let Some(dest) = file.path() else { return };
+                let weak = Rc::downgrade(&ui);
+                let shown = dest.clone();
+                spawn(
+                    move || history::export(&t, &dest),
+                    move |res| {
+                        let Some(ui) = weak.upgrade() else { return };
+                        match res {
+                            Ok(n) => ui.toast(&trn!("{} file exported to {}", "{} files exported to {}", n, n, pretty(&shown))),
+                            Err(e) => ui.toast(&tr!("Error: {}", e)),
+                        }
+                    },
+                );
+            });
+    }
+
     fn files_row(self: &Rc<Self>, theme: &Theme) -> adw::ActionRow {
         let row = adw::ActionRow::builder().title(tr!("Files")).build();
 
@@ -1201,6 +1314,13 @@ impl Ui {
         let edit = button("text-editor-symbolic", &tr!("Open the config in a text editor"));
         let folder = button("folder-open-symbolic", &tr!("Open the theme folder"));
         let log = button("utilities-terminal-symbolic", &tr!("Show the conky log"));
+        let export = button("document-send-symbolic", &tr!("Export the theme to a zip archive"));
+        let (weak, t) = (Rc::downgrade(self), theme.clone());
+        export.connect_clicked(move |_| {
+            if let Some(ui) = weak.upgrade() {
+                ui.export_dialog(&t);
+            }
+        });
 
         let (weak, path) = (Rc::downgrade(self), theme.path.clone());
         edit.connect_clicked(move |_| {
@@ -1233,6 +1353,7 @@ impl Ui {
         row.add_suffix(&edit);
         row.add_suffix(&folder);
         row.add_suffix(&log);
+        row.add_suffix(&export);
 
         if import::imported_dir(theme).is_some() {
             let delete = button("user-trash-symbolic", &tr!("Delete this imported theme"));
