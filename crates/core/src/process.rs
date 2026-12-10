@@ -23,7 +23,8 @@ use std::time::Duration;
 use nix::sys::signal::{Signal, kill};
 use nix::unistd::Pid;
 
-use crate::backend::{Backend, LaunchOptions};
+use crate::backend::{Backend, ConkyEnv, LaunchOptions};
+use crate::theme_config;
 use crate::theme::{ConfigFormat, Theme};
 use crate::{Error, Result};
 
@@ -81,6 +82,35 @@ fn lua_long_string(s: &str) -> String {
     }
 }
 
+/// Version de conky installée (majeure, mineure), lue une fois.
+pub fn conky_version() -> Option<(u32, u32)> {
+    static VERSION: std::sync::OnceLock<Option<(u32, u32)>> = std::sync::OnceLock::new();
+    *VERSION.get_or_init(|| {
+        let out = Command::new("conky").arg("--version").output().ok()?;
+        let text = String::from_utf8_lossy(&out.stdout);
+        // « conky 1.24.2-pre- compiled for … »
+        let version = text.split_whitespace().nth(1)?;
+        let mut parts = version.split(|c: char| !c.is_ascii_digit());
+        Some((parts.next()?.parse().ok()?, parts.next()?.parse().ok()?))
+    })
+}
+
+/// Contexte d'adaptation pour un thème avec le conky installé.
+fn conky_env(theme: &Theme) -> ConkyEnv {
+    let cfg = theme_config::read(theme);
+    ConkyEnv {
+        // Vérifié avec conky 1.24 : `own_window_argb_*` y sont obsolètes.
+        alpha_colour: conky_version().is_some_and(|v| v >= (1, 24)),
+        window_rgb: cfg
+            .window_colour
+            .as_deref()
+            .and_then(theme_config::parse_colour)
+            .map(|(_, rgb)| rgb),
+        theme_transparent: cfg.transparent == Some(true),
+        theme_argb_value: cfg.argb_value.is_some(),
+    }
+}
+
 /// Génère le contenu du wrapper Lua pour un thème, un backend et des options.
 pub fn wrapper_content(theme: &Theme, backend: Backend, opts: &LaunchOptions) -> String {
     let source = theme.path.to_string_lossy();
@@ -88,7 +118,7 @@ pub fn wrapper_content(theme: &Theme, backend: Backend, opts: &LaunchOptions) ->
         "{SOURCE_MARKER}{source}\n-- Fichier généré par conky-studio : ne pas modifier.\ndofile({})\n",
         lua_long_string(&source)
     );
-    for (key, value) in backend.lua_overrides(opts) {
+    for (key, value) in backend.lua_overrides(opts, &conky_env(theme)) {
         lua.push_str(&format!("conky.config.{key} = {value}\n"));
     }
     lua

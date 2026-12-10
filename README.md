@@ -98,6 +98,18 @@ ignorés, tailles plafonnées (bombes de décompression), droits réduits, extra
 temporaire. Rien n'est exécuté à l'import, et le bilan signale les commandes que le thème lancera
 (`${exec}`, `lua_load`, `os.execute`, scripts…).
 
+## Conversion des thèmes 1.9
+
+```bash
+conky-studio convert Gotham                 # convertit sur place (sauvegarde *.conky19.bak)
+conky-studio convert Gotham -o gotham.conf  # écrit le résultat ailleurs
+```
+
+Dans l'interface : bouton « Convertir » sur les thèmes à l'ancienne syntaxe. Les règles
+suivent le script `convert.lua` de conky (types des réglages, couleurs, tailles éclatées,
+`xftfont` → `font`, commentaires conservés) ; le résultat est vérifié avant écriture et un
+widget lancé est relancé avec la version convertie, qui profite alors de tous les réglages.
+
 ## Démarrage automatique
 
 ```bash
@@ -127,4 +139,4 @@ Les journaux de conky sont dans `$XDG_RUNTIME_DIR/conky-studio/*.log`.
 3. ~~Interface GTK4 / libadwaita~~ (première version)
 4. ~~Démarrage automatique (service `systemd --user` ou XDG autostart)~~
 5. Extension GNOME Shell
-6. Convertisseur 1.9 → 1.10, multi-écran, éditeur visuel de position
+6. ~~Convertisseur 1.9 → 1.10~~ ; multi-écran, éditeur visuel de position

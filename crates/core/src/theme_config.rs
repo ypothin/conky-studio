@@ -22,6 +22,8 @@ pub struct ThemeConfig {
     pub argb_visual: Option<bool>,
     pub argb_value: Option<u8>,
     pub transparent: Option<bool>,
+    /// `own_window_colour` tel qu'écrit dans le thème.
+    pub window_colour: Option<String>,
 }
 
 impl ThemeConfig {
@@ -29,6 +31,10 @@ impl ThemeConfig {
     pub fn opacity(&self) -> u8 {
         if self.transparent == Some(true) {
             return 0;
+        }
+        // Conky récent : opacité dans le canal alpha de la couleur (#AARRGGBB).
+        if let Some((Some(alpha), _)) = self.window_colour.as_deref().and_then(parse_colour) {
+            return ((u32::from(alpha) * 100 + 127) / 255) as u8;
         }
         match (self.argb_visual, self.argb_value) {
             (Some(true), Some(v)) => ((u32::from(v) * 100 + 127) / 255) as u8,
@@ -81,8 +87,61 @@ impl ThemeConfig {
                 self.argb_value = value.as_i32().map(|v| v.clamp(0, 255) as u8);
             }
             "own_window_transparent" => self.transparent = value.as_bool(),
+            "own_window_colour" | "own_window_color" => {
+                if let Value::Str(s) = value {
+                    self.window_colour = Some(s.clone());
+                }
+            }
             _ => {}
         }
+    }
+}
+
+/// Couleurs nommées courantes (X11) acceptées par conky.
+const NAMED_COLOURS: &[(&str, [u8; 3])] = &[
+    ("black", [0, 0, 0]),
+    ("white", [255, 255, 255]),
+    ("gray", [190, 190, 190]),
+    ("grey", [190, 190, 190]),
+    ("darkgray", [169, 169, 169]),
+    ("darkgrey", [169, 169, 169]),
+    ("lightgray", [211, 211, 211]),
+    ("lightgrey", [211, 211, 211]),
+    ("dimgray", [105, 105, 105]),
+    ("dimgrey", [105, 105, 105]),
+    ("silver", [192, 192, 192]),
+    ("red", [255, 0, 0]),
+    ("green", [0, 255, 0]),
+    ("blue", [0, 0, 255]),
+    ("yellow", [255, 255, 0]),
+    ("cyan", [0, 255, 255]),
+    ("magenta", [255, 0, 255]),
+    ("orange", [255, 165, 0]),
+    ("purple", [160, 32, 240]),
+    ("brown", [165, 42, 42]),
+    ("navy", [0, 0, 128]),
+];
+
+/// Lit une couleur conky : `#RRGGBB`, `#AARRGGBB`, `#RGB`, `#ARGB` (avec ou
+/// sans `#`) ou un nom courant. Renvoie l'alpha éventuel et la couleur.
+pub fn parse_colour(s: &str) -> Option<(Option<u8>, [u8; 3])> {
+    let s = s.trim();
+    let lower = s.to_lowercase();
+    if let Some((_, rgb)) = NAMED_COLOURS.iter().find(|(n, _)| *n == lower) {
+        return Some((None, *rgb));
+    }
+    let hex = s.strip_prefix('#').unwrap_or(s);
+    if !hex.chars().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    let byte = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).ok();
+    let nibble = |i: usize| u8::from_str_radix(&hex[i..i + 1], 16).ok().map(|v| v * 17);
+    match hex.len() {
+        6 => Some((None, [byte(0)?, byte(2)?, byte(4)?])),
+        8 => Some((Some(byte(0)?), [byte(2)?, byte(4)?, byte(6)?])),
+        3 => Some((None, [nibble(0)?, nibble(1)?, nibble(2)?])),
+        4 => Some((Some(nibble(0)?), [nibble(1)?, nibble(2)?, nibble(3)?])),
+        _ => None,
     }
 }
 
@@ -231,6 +290,17 @@ mod tests {
         let cfg = parse_lua("conky.config = { own_window_transparent = true }");
         assert_eq!(cfg.opacity(), 0);
         assert_eq!(ThemeConfig::default().opacity(), 100);
+    }
+
+    #[test]
+    fn colours_and_alpha() {
+        assert_eq!(parse_colour("#1e1e2e"), Some((None, [0x1e, 0x1e, 0x2e])));
+        assert_eq!(parse_colour("80000000"), Some((Some(0x80), [0, 0, 0])));
+        assert_eq!(parse_colour("#8000"), Some((Some(0x88), [0, 0, 0])));
+        assert_eq!(parse_colour("Grey"), Some((None, [190, 190, 190])));
+        assert_eq!(parse_colour("chartreuse"), None);
+        let cfg = parse_lua("conky.config = { own_window_colour = '#40102030' }");
+        assert_eq!(cfg.opacity(), 25);
     }
 
     #[test]

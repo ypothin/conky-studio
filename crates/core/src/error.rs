@@ -44,6 +44,9 @@ pub enum Error {
     #[error("aucune configuration conky trouvée dans ce thème")]
     NoConfigFound,
 
+    #[error("conversion impossible : {0}")]
+    Convert(String),
+
     #[error("ce thème n'a pas été importé par conky-studio : {0}")]
     NotImported(String),
 

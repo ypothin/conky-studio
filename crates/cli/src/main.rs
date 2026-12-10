@@ -4,6 +4,7 @@ use anyhow::{Result, bail};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use conky_studio_core::autostart::{self, Method};
 use conky_studio_core::backend::{self, Alignment, Backend, Layer};
+use conky_studio_core::convert;
 use conky_studio_core::import;
 use conky_studio_core::manager::{self, Applied, Launched};
 use conky_studio_core::process;
@@ -53,6 +54,14 @@ enum Cmd {
         /// Installe aussi les polices fournies par le thème
         #[arg(long)]
         fonts: bool,
+    },
+    /// Convertit une config à l'ancienne syntaxe (1.9) en syntaxe Lua (1.10+)
+    Convert {
+        /// Nom, morceau de nom ou chemin du fichier
+        theme: String,
+        /// Écrit le résultat dans ce fichier au lieu de convertir sur place
+        #[arg(long, short)]
+        output: Option<std::path::PathBuf>,
     },
     /// Supprime un thème importé (arrête ses widgets, efface ses fichiers)
     Remove {
@@ -240,6 +249,7 @@ fn main() -> Result<()> {
         Cmd::Restore => restore(),
         Cmd::Import { path, fonts } => import_theme(&path, fonts),
         Cmd::Remove { theme } => remove_theme(&theme),
+        Cmd::Convert { theme, output } => convert_theme(&theme, output.as_deref()),
         Cmd::Status => status(),
         Cmd::Autostart { action } => match action {
             AutostartCmd::Enable { method } => autostart_enable(method.map(Into::into)),
@@ -585,5 +595,32 @@ fn remove_theme(query: &str) -> Result<()> {
     let t = theme::find(&theme::discover(), query)?;
     let dir = manager::remove_imported(&t)?;
     println!("✓ Thème supprimé : {}", pretty(&dir));
+    Ok(())
+}
+
+fn convert_theme(query: &str, output: Option<&Path>) -> Result<()> {
+    let t = theme::find(&theme::discover(), query)?;
+    if let Some(output) = output {
+        if output.exists() {
+            bail!("{} existe déjà : choisis un autre fichier", pretty(output));
+        }
+        let src = std::fs::read_to_string(&t.path)?;
+        let conversion = convert::convert_legacy(&src, &t.path.display().to_string())?;
+        std::fs::write(output, &conversion.lua)?;
+        println!(
+            "✓ « {} » converti ({} réglages) dans {}",
+            t.name,
+            conversion.settings,
+            pretty(output)
+        );
+        return Ok(());
+    }
+    let converted = manager::convert(&t)?;
+    println!("✓ « {} » converti en syntaxe Lua ({} réglages)", t.name, converted.settings);
+    println!("  original sauvegardé : {}", pretty(&converted.backup));
+    if let Some(launched) = &converted.restarted {
+        print_warnings(launched);
+        println!("  widget relancé avec la nouvelle config (PID {})", launched.pid);
+    }
     Ok(())
 }

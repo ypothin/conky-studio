@@ -129,6 +129,20 @@ pub struct LaunchOptions {
     pub opacity: Option<u8>,
 }
 
+/// Ce que conky-studio sait de conky et du thème, pour adapter les réglages.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ConkyEnv {
+    /// Conky récent : l'opacité du fond passe par l'alpha de `own_window_colour`
+    /// (`own_window_argb_*` et `own_window_transparent` sont obsolètes).
+    pub alpha_colour: bool,
+    /// Couleur de fond du thème (noir par défaut).
+    pub window_rgb: Option<[u8; 3]>,
+    /// Le thème demande un fond totalement transparent.
+    pub theme_transparent: bool,
+    /// Le thème règle encore l'opacité par `own_window_argb_value` (obsolète).
+    pub theme_argb_value: bool,
+}
+
 /// Hints X11 d'une fenêtre widget pour une couche donnée.
 fn window_hints(layer: Layer) -> String {
     let stacking = match layer {
@@ -148,7 +162,7 @@ impl Backend {
 
     /// Réglages `conky.config` forcés par conky-studio pour ce backend et ces
     /// options. Les valeurs sont des expressions Lua.
-    pub fn lua_overrides(self, opts: &LaunchOptions) -> Vec<(&'static str, String)> {
+    pub fn lua_overrides(self, opts: &LaunchOptions, env: &ConkyEnv) -> Vec<(&'static str, String)> {
         let mut o: Vec<(&'static str, String)> = Vec::new();
         let own_window = |o: &mut Vec<(&'static str, String)>| {
             o.push(("own_window", "true".into()));
@@ -190,10 +204,24 @@ impl Backend {
         }
         if let Some(opacity) = opts.opacity {
             let opacity = u32::from(opacity.min(100));
-            // Le fond ARGB n'affecte que l'arrière-plan : le texte reste opaque.
-            o.push(("own_window_argb_visual", "true".into()));
-            o.push(("own_window_transparent", (opacity == 0).to_string()));
-            o.push(("own_window_argb_value", ((opacity * 255 + 50) / 100).to_string()));
+            let alpha = (opacity * 255 + 50) / 100;
+            // L'opacité ne concerne que le fond : le texte reste opaque.
+            if env.alpha_colour {
+                let [r, g, b] = env.window_rgb.unwrap_or([0, 0, 0]);
+                o.push(("own_window_colour", format!("'#{alpha:02x}{r:02x}{g:02x}{b:02x}'")));
+                // Réglages obsolètes encore présents dans le thème : alignés sur la
+                // même opacité, quel que soit celui que conky applique.
+                if env.theme_transparent {
+                    o.push(("own_window_transparent", (opacity == 0).to_string()));
+                }
+                if env.theme_argb_value {
+                    o.push(("own_window_argb_value", alpha.to_string()));
+                }
+            } else {
+                o.push(("own_window_argb_visual", "true".into()));
+                o.push(("own_window_transparent", (opacity == 0).to_string()));
+                o.push(("own_window_argb_value", alpha.to_string()));
+            }
         }
         o
     }
@@ -210,45 +238,77 @@ mod tests {
     #[test]
     fn xwayland_layer_sets_hints() {
         let b = Backend::XWayland { gnome: true };
-        let desktop = b.lua_overrides(&LaunchOptions::default());
+        let desktop = b.lua_overrides(&LaunchOptions::default(), &ConkyEnv::default());
         assert!(get(&desktop, "own_window_hints").unwrap().contains("below"));
-        let above = b.lua_overrides(&LaunchOptions {
-            layer: Layer::Above,
-            ..Default::default()
-        });
+        let above = b.lua_overrides(
+            &LaunchOptions {
+                layer: Layer::Above,
+                ..Default::default()
+            },
+            &ConkyEnv::default(),
+        );
         assert!(get(&above, "own_window_hints").unwrap().contains("above"));
     }
 
     #[test]
     fn x11_keeps_theme_window_unless_above() {
-        let o = Backend::X11.lua_overrides(&LaunchOptions::default());
+        let o = Backend::X11.lua_overrides(&LaunchOptions::default(), &ConkyEnv::default());
         assert_eq!(get(&o, "own_window_type"), None);
-        let o = Backend::X11.lua_overrides(&LaunchOptions {
-            layer: Layer::Above,
-            ..Default::default()
-        });
+        let o = Backend::X11.lua_overrides(
+            &LaunchOptions {
+                layer: Layer::Above,
+                ..Default::default()
+            },
+            &ConkyEnv::default(),
+        );
         assert_eq!(get(&o, "own_window_type").as_deref(), Some("'normal'"));
     }
 
     #[test]
     fn placement_and_opacity_overrides() {
-        let o = Backend::XWayland { gnome: true }.lua_overrides(&LaunchOptions {
-            alignment: Some(Alignment::BottomRight),
-            gap_x: Some(-5),
-            opacity: Some(50),
-            ..Default::default()
-        });
+        let o = Backend::XWayland { gnome: true }.lua_overrides(
+            &LaunchOptions {
+                alignment: Some(Alignment::BottomRight),
+                gap_x: Some(-5),
+                opacity: Some(50),
+                ..Default::default()
+            },
+            &ConkyEnv::default(),
+        );
         assert_eq!(get(&o, "alignment").as_deref(), Some("'bottom_right'"));
         assert_eq!(get(&o, "gap_x").as_deref(), Some("-5"));
         assert_eq!(get(&o, "gap_y"), None);
         assert_eq!(get(&o, "own_window_argb_value").as_deref(), Some("128"));
         assert_eq!(get(&o, "own_window_transparent").as_deref(), Some("false"));
 
-        let o = Backend::X11.lua_overrides(&LaunchOptions {
-            opacity: Some(0),
-            ..Default::default()
-        });
+        let o = Backend::X11.lua_overrides(
+            &LaunchOptions {
+                opacity: Some(0),
+                ..Default::default()
+            },
+            &ConkyEnv::default(),
+        );
         assert_eq!(get(&o, "own_window_transparent").as_deref(), Some("true"));
+    }
+
+    #[test]
+    fn modern_conky_uses_colour_alpha() {
+        let env = ConkyEnv {
+            alpha_colour: true,
+            window_rgb: Some([0x1e, 0x1e, 0x2e]),
+            theme_transparent: true,
+            theme_argb_value: false,
+        };
+        let o = Backend::X11.lua_overrides(
+            &LaunchOptions {
+                opacity: Some(50),
+                ..Default::default()
+            },
+            &env,
+        );
+        assert_eq!(get(&o, "own_window_colour").as_deref(), Some("'#801e1e2e'"));
+        assert_eq!(get(&o, "own_window_transparent").as_deref(), Some("false"));
+        assert_eq!(get(&o, "own_window_argb_value"), None);
     }
 
     #[test]
@@ -262,10 +322,13 @@ mod tests {
 
     #[test]
     fn screen_sets_xinerama_head() {
-        let o = Backend::LayerShell.lua_overrides(&LaunchOptions {
-            screen: Some(2),
-            ..Default::default()
-        });
+        let o = Backend::LayerShell.lua_overrides(
+            &LaunchOptions {
+                screen: Some(2),
+                ..Default::default()
+            },
+            &ConkyEnv::default(),
+        );
         assert_eq!(get(&o, "xinerama_head").as_deref(), Some("2"));
     }
 }

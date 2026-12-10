@@ -11,6 +11,7 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
 use crate::backend::{self, Backend, Layer};
+use crate::convert;
 use crate::import;
 use crate::process;
 use crate::settings::{Settings, WidgetSettings};
@@ -246,4 +247,73 @@ pub fn remove_imported(theme: &Theme) -> Result<PathBuf> {
     }
     import::remove_imported_dir(&dir)?;
     Ok(dir)
+}
+
+/// Résultat de [`convert`].
+#[derive(Debug, Clone)]
+pub struct Converted {
+    /// Copie de la config d'origine.
+    pub backup: PathBuf,
+    /// Nombre de réglages convertis.
+    pub settings: usize,
+    /// Le widget tournait et a été relancé avec la config convertie.
+    pub restarted: Option<Launched>,
+}
+
+/// Chemin de sauvegarde libre : `<fichier>.conky19.bak`, puis `.conky19-2.bak`…
+fn backup_path(path: &std::path::Path) -> PathBuf {
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let mut candidate = path.with_file_name(format!("{name}.conky19.bak"));
+    let mut n = 2;
+    while candidate.exists() {
+        candidate = path.with_file_name(format!("{name}.conky19-{n}.bak"));
+        n += 1;
+    }
+    candidate
+}
+
+/// Convertit sur place une config 1.9 en syntaxe Lua, après en avoir fait une
+/// copie de sauvegarde. Le chemin ne change pas : les réglages mémorisés sont
+/// conservés. Un widget lancé est relancé avec la nouvelle config.
+pub fn convert(theme: &Theme) -> Result<Converted> {
+    let _guard = lock();
+    if theme.format != ConfigFormat::Legacy {
+        return Err(Error::Convert(format!("« {} » utilise déjà la syntaxe Lua", theme.name)));
+    }
+    let src = std::fs::read_to_string(&theme.path)?;
+    let origin = theme
+        .path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let conversion = convert::convert_legacy(&src, &origin)?;
+
+    let backup = backup_path(&theme.path);
+    std::fs::copy(&theme.path, &backup)?;
+    // Écriture atomique dans le même dossier, en gardant les droits d'origine.
+    let tmp = theme.path.with_extension("conky-studio.tmp");
+    std::fs::write(&tmp, &conversion.lua)?;
+    if let Ok(meta) = std::fs::metadata(&theme.path) {
+        let _ = std::fs::set_permissions(&tmp, meta.permissions());
+    }
+    if let Err(e) = std::fs::rename(&tmp, &theme.path) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e.into());
+    }
+
+    let mut restarted = None;
+    if process::is_running(theme) {
+        let converted = Theme {
+            format: ConfigFormat::Lua,
+            ..theme.clone()
+        };
+        process::stop_and_wait(&converted, RESTART_TIMEOUT)?;
+        let w = Settings::load()?.get_or_default(&converted.path);
+        restarted = Some(launch(&converted, &w, backend::detect().backend)?);
+    }
+    Ok(Converted {
+        backup,
+        settings: conversion.settings,
+        restarted,
+    })
 }

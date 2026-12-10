@@ -515,14 +515,8 @@ impl Ui {
 
         self.add_placement_rows(&row, &theme, w, cfg, legacy);
 
-        if legacy {
-            row.add_row(
-                &adw::ActionRow::builder()
-                    .title("Réglages sans effet")
-                    .subtitle("Une config à l'ancienne syntaxe 1.9 est lancée telle quelle.")
-                    .use_markup(false)
-                    .build(),
-            );
+        if theme.format == ConfigFormat::Legacy {
+            row.add_row(&self.convert_row(&theme));
         }
 
         row.add_row(&self.files_row(&theme));
@@ -657,6 +651,59 @@ impl Ui {
             );
         });
         row.add_row(&reset_row);
+    }
+
+    /// Ligne proposant de convertir une config 1.9 en syntaxe Lua.
+    fn convert_row(self: &Rc<Self>, theme: &Theme) -> adw::ActionRow {
+        let row = adw::ActionRow::builder()
+            .title("Ancienne syntaxe (conky 1.9)")
+            .subtitle(
+                "Les réglages ci-dessus sont sans effet tant que le thème n'est pas converti. \
+                 L'original est conservé en sauvegarde.",
+            )
+            .use_markup(false)
+            .build();
+        let button = gtk::Button::builder()
+            .label("Convertir")
+            .valign(gtk::Align::Center)
+            .css_classes(["suggested-action"])
+            .build();
+        let (weak, t) = (Rc::downgrade(self), theme.clone());
+        button.connect_clicked(move |button| {
+            button.set_sensitive(false);
+            let (weak, t, button) = (weak.clone(), t.clone(), button.clone());
+            spawn(
+                {
+                    let t = t.clone();
+                    move || manager::convert(&t)
+                },
+                move |res| {
+                    button.set_sensitive(true);
+                    let Some(ui) = weak.upgrade() else { return };
+                    match res {
+                        Ok(converted) => {
+                            if let Some(launched) = &converted.restarted {
+                                ui.show_warnings(launched);
+                            }
+                            ui.toast(&format!(
+                                "Thème converti ({} réglages) — original : {}",
+                                converted.settings,
+                                converted
+                                    .backup
+                                    .file_name()
+                                    .map(|n| n.to_string_lossy().into_owned())
+                                    .unwrap_or_default()
+                            ));
+                            ui.reload_themes();
+                            ui.expand(&t);
+                        }
+                        Err(e) => ui.toast(&format!("Conversion impossible : {e}")),
+                    }
+                },
+            );
+        });
+        row.add_suffix(&button);
+        row
     }
 
     /// Déplie la ligne d'un thème.

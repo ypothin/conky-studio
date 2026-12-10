@@ -125,9 +125,16 @@ pub fn scan_dir(dir: &Path, name_root: &Path) -> Vec<Theme> {
                 .is_some_and(|n| n.starts_with(IMPORT_TMP_PREFIX))
         })
         .filter_map(|e| e.ok())
-        .filter(|e| e.file_type().is_file())
+        .filter(|e| e.file_type().is_file() && !is_backup(e.path()))
         .filter_map(|e| load(e.path(), name_for(e.path(), name_root)))
         .collect()
+}
+
+/// Sauvegardes (`*.bak`, `*~`) : jamais listées comme thèmes.
+pub fn is_backup(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n.ends_with(".bak") || n.ends_with('~'))
 }
 
 /// Parcourt [`search_paths`] et renvoie tous les thèmes trouvés, triés par nom.

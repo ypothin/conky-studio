@@ -5,12 +5,14 @@
 //! - [`backend`] : détection de l'environnement graphique (X11, Wayland layer-shell, XWayland/GNOME)
 //! - [`process`] : lancement / arrêt / suivi des instances conky
 //! - [`settings`] : réglages persistants de chaque widget
+//! - [`convert`] : conversion des configs 1.9 vers la syntaxe Lua
 //! - [`import`] : import sécurisé de thèmes (archives, dossiers, fichiers)
 //! - [`manager`] : opérations de haut niveau (start / update / stop / restore)
 //! - [`autostart`] : relance des widgets à l'ouverture de session
 
 pub mod autostart;
 pub mod backend;
+pub mod convert;
 pub mod error;
 pub mod import;
 pub mod manager;
