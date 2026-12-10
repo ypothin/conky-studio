@@ -266,7 +266,7 @@ pub fn remove_imported(theme: &Theme) -> Result<PathBuf> {
     Ok(dir)
 }
 
-/// Résultat de [`convert`].
+/// Résultat de [`convert()`].
 #[derive(Debug, Clone)]
 pub struct Converted {
     /// Copie de la config d'origine.
@@ -370,4 +370,68 @@ pub fn generate_preview(theme: &Theme) -> Result<PathBuf> {
     };
     process::stop_and_wait(theme, RESTART_TIMEOUT)?;
     result
+}
+
+// --- Façade des opérations sur les fichiers des thèmes ---------------------
+//
+// Les interfaces (ligne de commande, fenêtre) passent par ici pour tout ce qui
+// modifie des fichiers : les modules qui font le travail restent internes.
+
+/// Importe un thème (archive, dossier ou config), sans rien exécuter.
+pub fn import_theme(source: &std::path::Path) -> Result<import::ImportReport> {
+    import::import(source)
+}
+
+/// Installe les polices fournies avec un thème qui vient d'être importé.
+pub fn install_imported_fonts(report: &import::ImportReport) -> Result<usize> {
+    import::install_fonts(report)
+}
+
+/// Installe les polices d'un thème déjà importé.
+pub fn install_theme_fonts(theme: &Theme) -> Result<usize> {
+    import::install_theme_fonts(theme)
+}
+
+/// Crée un thème à partir d'un modèle (`empty`, `sidebar`, `cards`, `gauges`).
+pub fn create_theme(name: &str, template: &str) -> Result<Theme> {
+    crate::templates::create(name, template)
+}
+
+/// Redirige vers le dossier du thème les chemins écrits pour l'installation
+/// de son auteur (copie `.bak` gardée). Renvoie le nombre de chemins réparés.
+pub fn repair_paths(theme: &Theme) -> Result<usize> {
+    let _guard = lock();
+    crate::paths::fix_theme(theme, true)
+}
+
+/// Exporte le dossier du thème dans une archive zip.
+pub fn export_theme(theme: &Theme, dest: &std::path::Path) -> Result<usize> {
+    crate::history::export(theme, dest)
+}
+
+/// Ce que la fiche d'un thème signale : chemins cassés, polices manquantes,
+/// versions enregistrées.
+#[derive(Debug, Clone, Default)]
+pub struct Details {
+    pub broken_paths: Vec<crate::paths::Broken>,
+    pub missing_fonts: Vec<PathBuf>,
+    pub versions: Vec<crate::history::Version>,
+}
+
+/// Rassemble les [`Details`] d'un thème (lectures de fichiers et `fc-list` :
+/// à appeler hors du fil de l'interface). Les polices zippées d'un thème
+/// importé sont extraites au passage, une seule fois.
+pub fn details(theme: &Theme) -> Details {
+    let missing_fonts = match import::imported_dir(theme) {
+        Some(dir) => {
+            import::unpack_font_zips(&dir);
+            import::missing_fonts(theme)
+        }
+        None => Vec::new(),
+    };
+    Details {
+        broken_paths: crate::paths::broken_in(theme),
+        missing_fonts,
+        versions: crate::history::list(&theme.path).unwrap_or_default(),
+    }
 }

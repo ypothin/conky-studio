@@ -58,7 +58,7 @@ impl Ui {
                 .map_or("empty", |(_, id)| *id);
             let weak = Rc::downgrade(&ui);
             spawn(
-                move || templates::create(&theme_name, template),
+                move || manager::create_theme(&theme_name, template),
                 move |res| {
                     let Some(ui) = weak.upgrade() else { return };
                     match res {
@@ -132,7 +132,7 @@ impl Ui {
     pub(super) fn import_path(self: &Rc<Self>, path: PathBuf) {
         let weak = Rc::downgrade(self);
         spawn(
-            move || import::import(&path),
+            move || manager::import_theme(&path),
             move |res| {
                 if std::env::var_os("CONKY_STUDIO_DEBUG").is_some() {
                     eprintln!("[import] result: {res:?}");
@@ -222,7 +222,7 @@ impl Ui {
             }
             let (weak, report) = (weak.clone(), report.clone());
             spawn(
-                move || import::install_fonts(&report),
+                move || manager::install_imported_fonts(&report),
                 move |res| {
                     let Some(ui) = weak.upgrade() else { return };
                     match res {

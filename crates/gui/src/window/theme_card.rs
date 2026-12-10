@@ -424,28 +424,16 @@ impl Ui {
         let (weak, row, t) = (Rc::downgrade(self), row.clone(), theme.clone());
         let theme = theme.clone();
         spawn(
-            move || {
-                let broken = paths::broken_in(&theme);
-                let missing = match import::imported_dir(&theme) {
-                    Some(dir) => {
-                        // Polices zippées (une seule fois : rien n'est écrasé).
-                        import::unpack_font_zips(&dir);
-                        import::missing_fonts(&theme)
-                    }
-                    None => Vec::new(),
-                };
-                let versions = history::list(&theme.path).unwrap_or_default();
-                (broken, missing, versions)
-            },
-            move |(broken, missing, versions)| {
+            move || manager::details(&theme),
+            move |d| {
                 let Some(ui) = weak.upgrade() else { return };
-                if let Some(r) = ui.paths_row(&t, &broken) {
+                if let Some(r) = ui.paths_row(&t, &d.broken_paths) {
                     row.add_row(&r);
                 }
-                if let Some(r) = ui.fonts_row(&t, &missing) {
+                if let Some(r) = ui.fonts_row(&t, &d.missing_fonts) {
                     row.add_row(&r);
                 }
-                row.add_row(&ui.versions_row(&t, &versions));
+                row.add_row(&ui.versions_row(&t, &d.versions));
                 row.add_row(&ui.files_row(&t));
             },
         );
@@ -483,7 +471,7 @@ impl Ui {
             let (weak, t) = (weak.clone(), t.clone());
             let theme = t.clone();
             spawn(
-                move || import::install_theme_fonts(&theme),
+                move || manager::install_theme_fonts(&theme),
                 move |res| {
                     let Some(ui) = weak.upgrade() else { return };
                     match res {
@@ -522,7 +510,7 @@ impl Ui {
         let (weak, t) = (Rc::downgrade(self), theme.clone());
         button.connect_clicked(move |_| {
             let Some(ui) = weak.upgrade() else { return };
-            match paths::fix_theme(&t, true) {
+            match manager::repair_paths(&t) {
                 Ok(n) => {
                     ui.toast(&trn!("{} path repaired", "{} paths repaired", n, n));
                     // Relance le widget s'il tourne, pour qu'il retrouve ses fichiers.
@@ -634,7 +622,7 @@ impl Ui {
                 let weak = Rc::downgrade(&ui);
                 let shown = dest.clone();
                 spawn(
-                    move || history::export(&t, &dest),
+                    move || manager::export_theme(&t, &dest),
                     move |res| {
                         let Some(ui) = weak.upgrade() else { return };
                         match res {

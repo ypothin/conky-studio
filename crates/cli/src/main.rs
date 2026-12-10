@@ -7,7 +7,6 @@ use conky_studio_core::backend::{self, Alignment, Backend, Layer};
 use conky_studio_core::convert;
 use conky_studio_core::history;
 use conky_studio_core::i18n;
-use conky_studio_core::import;
 use conky_studio_core::preview;
 use conky_studio_core::manager::{self, Applied, Launched};
 use conky_studio_core::process;
@@ -392,7 +391,7 @@ fn run(cmd: Cmd) -> Result<()> {
         Cmd::Preview { theme, regenerate } => preview_theme(&theme, regenerate),
         Cmd::Convert { theme, output } => convert_theme(&theme, output.as_deref()),
         Cmd::New { name, template } => {
-            let theme = conky_studio_core::templates::create(&name, &template)?;
+            let theme = manager::create_theme(&name, &template)?;
             println!("✓ {}", tr!("Theme “{}” created: {}", theme.name, pretty(&theme.path)));
             Ok(())
         }
@@ -738,7 +737,7 @@ fn autostart_status() -> Result<()> {
 }
 
 fn import_theme(path: &Path, fonts: bool) -> Result<()> {
-    let report = import::import(path)?;
+    let report = manager::import_theme(path)?;
     println!("✓ {}", tr!("Theme “{}” imported into {}", report.name, pretty(&report.dir)));
     for c in &report.configs {
         println!("  {}", tr!("config: {}", c.name));
@@ -767,7 +766,7 @@ fn import_theme(path: &Path, fonts: bool) -> Result<()> {
     }
     if !report.fonts.is_empty() {
         if fonts {
-            let n = import::install_fonts(&report)?;
+            let n = manager::install_imported_fonts(&report)?;
             println!("  {}", trn!("{} font installed", "{} fonts installed", n, n));
         } else {
             let n = report.fonts.len();
@@ -835,7 +834,7 @@ fn export_theme(query: &str, file: &Path) -> Result<()> {
     if file.exists() {
         bail!(tr!("{} already exists: choose another file", pretty(file)));
     }
-    let n = history::export(&t, file)?;
+    let n = manager::export_theme(&t, file)?;
     println!("✓ {}", trn!("{} file exported to {}", "{} files exported to {}", n, n, pretty(file)));
     Ok(())
 }

@@ -73,7 +73,7 @@ fn file_name(p: &Path) -> String {
 
 /// Copie l'état actuel (sur disque) de la config dans l'historique. Renvoie
 /// l'identifiant créé, ou `None` si rien n'a changé depuis la dernière version.
-pub fn snapshot(config: &Path) -> Result<Option<String>> {
+pub(crate) fn snapshot(config: &Path) -> Result<Option<String>> {
     snapshot_in(&history_root()?, config)
 }
 
@@ -149,7 +149,7 @@ fn list_in(root: &Path, config: &Path) -> Result<Vec<Version>> {
 
 /// Revient à une version. L'état actuel est d'abord gardé dans l'historique,
 /// pour pouvoir annuler la restauration.
-pub fn restore(config: &Path, id: &str, catalog: &[crate::blocks::Block]) -> Result<()> {
+pub(crate) fn restore(config: &Path, id: &str, catalog: &[crate::blocks::Block]) -> Result<()> {
     restore_in(&history_root()?, config, id, catalog)
 }
 
@@ -208,7 +208,7 @@ fn skipped(name: &str) -> bool {
 
 /// Exporte le dossier du thème dans une archive zip, prête à être importée
 /// ailleurs (par conky-studio ou à la main). Renvoie le nombre de fichiers.
-pub fn export(theme: &Theme, dest: &Path) -> Result<usize> {
+pub(crate) fn export(theme: &Theme, dest: &Path) -> Result<usize> {
     let dir = theme.dir();
     let base = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "theme".into());
     if dest.starts_with(dir) {

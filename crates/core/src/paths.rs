@@ -45,7 +45,7 @@ pub struct Broken {
 
 /// Chemins cassés de `src`. `bases` : dossiers où chercher les fichiers, du
 /// dossier de la config vers le haut du thème.
-pub fn find_broken(src: &str, bases: &[PathBuf], home: &Path) -> Vec<Broken> {
+pub(crate) fn find_broken(src: &str, bases: &[PathBuf], home: &Path) -> Vec<Broken> {
     let mut found = Vec::new();
     for marker in MARKERS {
         let mut from = 0;
@@ -80,7 +80,7 @@ pub fn find_broken(src: &str, bases: &[PathBuf], home: &Path) -> Vec<Broken> {
 }
 
 /// Texte avec les chemins cassés réécrits.
-pub fn fix_text(src: &str, broken: &[Broken]) -> String {
+pub(crate) fn fix_text(src: &str, broken: &[Broken]) -> String {
     let mut out = String::with_capacity(src.len());
     let mut last = 0;
     for b in broken {
@@ -112,7 +112,7 @@ fn bases(theme: &Theme) -> Vec<PathBuf> {
 }
 
 /// Chemins cassés de la config d'un thème.
-pub fn broken_in(theme: &Theme) -> Vec<Broken> {
+pub(crate) fn broken_in(theme: &Theme) -> Vec<Broken> {
     let (Ok(src), Some(home)) = (fs::read_to_string(&theme.path), dirs::home_dir()) else {
         return Vec::new();
     };
@@ -121,7 +121,7 @@ pub fn broken_in(theme: &Theme) -> Vec<Broken> {
 
 /// Répare les chemins d'un thème (avec `backup`, copie de la config en
 /// `.bak`). Renvoie le nombre de chemins réécrits.
-pub fn fix_theme(theme: &Theme, backup: bool) -> Result<usize> {
+pub(crate) fn fix_theme(theme: &Theme, backup: bool) -> Result<usize> {
     let broken = broken_in(theme);
     if broken.is_empty() {
         return Ok(0);

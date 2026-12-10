@@ -218,7 +218,7 @@ fn file_name(name: &str) -> String {
 
 /// Crée un thème dans le dossier des thèmes à partir d'un modèle. Le fond
 /// du widget est rendu transparent (on ne voit que les blocs).
-pub fn create(name: &str, template: &str) -> Result<Theme> {
+pub(crate) fn create(name: &str, template: &str) -> Result<Theme> {
     let name = name.trim();
     if name.is_empty() || name.contains('/') || name.starts_with('.') {
         return Err(Error::InvalidName(name.to_owned()));

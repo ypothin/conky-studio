@@ -351,13 +351,13 @@ pub(crate) fn unique_dest(root: &Path, name: &str) -> (PathBuf, String) {
 }
 
 /// Importe un thème. Rien n'est exécuté.
-pub fn import(source: &Path) -> Result<ImportReport> {
+pub(crate) fn import(source: &Path) -> Result<ImportReport> {
     let root = themes_root()?;
     import_into(source, &root)
 }
 
 /// Comme [`import`], vers un dossier de thèmes donné (tests).
-pub fn import_into(source: &Path, root: &Path) -> Result<ImportReport> {
+pub(crate) fn import_into(source: &Path, root: &Path) -> Result<ImportReport> {
     let (kind, stem) = detect_kind(source)?;
     fs::create_dir_all(root)?;
 
@@ -534,7 +534,7 @@ const MAX_FONT_SIZE: u64 = 32 * 1024 * 1024;
 /// Extrait, à côté de l'archive, les polices des `.zip` d'un thème (souvent
 /// fournies ainsi, avec leur licence). Seuls les fichiers de police sont
 /// écrits, sous leur seul nom de fichier, sans écraser l'existant.
-pub fn unpack_font_zips(dir: &Path) -> usize {
+pub(crate) fn unpack_font_zips(dir: &Path) -> usize {
     // Plafonds globaux : un zip interne peut être une bombe de décompression
     // (des centaines d'entrées de 32 Mio très compressées).
     const MAX_TOTAL: u64 = 128 * 1024 * 1024;
@@ -582,7 +582,7 @@ pub fn unpack_font_zips(dir: &Path) -> usize {
 
 /// Polices fournies par un thème importé qui ne sont pas installées (aucune
 /// police connue de fontconfig ne porte leur nom de fichier).
-pub fn missing_fonts(theme: &Theme) -> Vec<PathBuf> {
+pub(crate) fn missing_fonts(theme: &Theme) -> Vec<PathBuf> {
     let Some(dir) = imported_dir(theme) else { return Vec::new() };
     let fonts = find_fonts(&dir);
     if fonts.is_empty() {
@@ -603,7 +603,7 @@ pub fn missing_fonts(theme: &Theme) -> Vec<PathBuf> {
 
 /// Extrait les polices zippées d'un thème importé et installe celles qui
 /// manquent. Renvoie le nombre de polices installées.
-pub fn install_theme_fonts(theme: &Theme) -> Result<usize> {
+pub(crate) fn install_theme_fonts(theme: &Theme) -> Result<usize> {
     let dir = imported_dir(theme).ok_or_else(|| Error::NotImported(theme.path.display().to_string()))?;
     unpack_font_zips(&dir);
     let fonts = missing_fonts(theme);
@@ -613,7 +613,7 @@ pub fn install_theme_fonts(theme: &Theme) -> Result<usize> {
 
 /// Installe les polices d'un thème importé pour l'utilisateur.
 /// Renvoie le nombre de polices copiées.
-pub fn install_fonts(report: &ImportReport) -> Result<usize> {
+pub(crate) fn install_fonts(report: &ImportReport) -> Result<usize> {
     install_font_files(&report.name, &report.fonts)
 }
 
