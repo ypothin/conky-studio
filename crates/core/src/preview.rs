@@ -12,7 +12,15 @@ use crate::{Error, Result, tr};
 
 const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "webp"];
 /// Mots qui désignent une image d'aperçu dans un nom de fichier.
-const HINTS: &[&str] = &["preview", "screenshot", "screen", "capture", "apercu", "aperçu", "thumb"];
+const HINTS: &[&str] = &[
+    "preview",
+    "screenshot",
+    "screen",
+    "capture",
+    "apercu",
+    "aperçu",
+    "thumb",
+];
 
 fn is_image(path: &Path) -> bool {
     path.extension()
@@ -26,8 +34,7 @@ fn is_image(path: &Path) -> bool {
 pub fn bundled(theme: &Theme) -> Option<PathBuf> {
     let dir = theme.path.parent()?;
     let stem = theme.path.file_stem()?.to_string_lossy().to_lowercase();
-    let shared = dirs::home_dir().as_deref() == Some(dir)
-        || theme::search_paths().iter().any(|p| p == dir);
+    let shared = dirs::home_dir().as_deref() == Some(dir) || theme::search_paths().iter().any(|p| p == dir);
     let mut candidates: Vec<(u8, PathBuf)> = fs::read_dir(dir)
         .ok()?
         .flatten()
@@ -129,7 +136,11 @@ mod tests {
         fs::write(tmp.path().join("Screenshot-1.jpg"), b"x").unwrap();
         assert_eq!(bundled(&t), Some(tmp.path().join("Screenshot-1.jpg")));
         fs::write(tmp.path().join("gotham.png"), b"x").unwrap();
-        assert_eq!(bundled(&t), Some(tmp.path().join("gotham.png")), "le nom de la config prime");
+        assert_eq!(
+            bundled(&t),
+            Some(tmp.path().join("gotham.png")),
+            "le nom de la config prime"
+        );
     }
 
     #[test]

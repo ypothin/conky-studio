@@ -15,8 +15,8 @@ use std::rc::Rc;
 use adw::prelude::*;
 use conky_studio_core::blocks::{self, Block, OptKind, OptValue};
 use conky_studio_core::layout::{self, Drawn, Layout, Panel, Placed};
-use conky_studio_core::{tr, trn};
 use conky_studio_core::style::{self, BarStyle, Effect, GraphStyle, RingStyle};
+use conky_studio_core::{tr, trn};
 use gtk::cairo::{self, Context, FontSlant, FontWeight, LineCap};
 use gtk::{gdk, glib, pango};
 
@@ -91,7 +91,6 @@ struct History {
 /// Modifications regroupées en une étape d'historique (un glisser, une saisie).
 const HISTORY_DELAY: std::time::Duration = std::time::Duration::from_millis(400);
 const HISTORY_MAX: usize = 100;
-
 
 fn snap(v: f64) -> f64 {
     (v / SNAP).round() * SNAP
@@ -346,7 +345,13 @@ impl LayoutView {
     }
 
     fn edit_element(&self, pi: usize, ei: usize, f: impl FnOnce(&mut Placed)) {
-        if let Some(e) = self.layout.borrow_mut().panels.get_mut(pi).and_then(|p| p.elements.get_mut(ei)) {
+        if let Some(e) = self
+            .layout
+            .borrow_mut()
+            .panels
+            .get_mut(pi)
+            .and_then(|p| p.elements.get_mut(ei))
+        {
             f(e);
         }
         self.changed();
@@ -392,11 +397,15 @@ impl LayoutView {
             self.rebuild();
         } else {
             let weak = Rc::downgrade(self);
-            crate::window::debounce(&self.rebuild_pending, std::time::Duration::from_millis(800), move || {
-                if let Some(v) = weak.upgrade() {
-                    v.rebuild();
-                }
-            });
+            crate::window::debounce(
+                &self.rebuild_pending,
+                std::time::Duration::from_millis(800),
+                move || {
+                    if let Some(v) = weak.upgrade() {
+                        v.rebuild();
+                    }
+                },
+            );
         }
     }
 
@@ -480,7 +489,12 @@ impl LayoutView {
                 && spi == pi
                 && let Some(e) = panel.elements.get(ei)
             {
-                let (ex, ey, ew, eh) = (x + f64::from(e.x), y + f64::from(e.y), f64::from(e.width), self.height(e));
+                let (ex, ey, ew, eh) = (
+                    x + f64::from(e.x),
+                    y + f64::from(e.y),
+                    f64::from(e.width),
+                    self.height(e),
+                );
                 blue(cr);
                 cr.set_line_width(2.0 / z);
                 cr.rectangle(ex - 2.0, ey - 2.0, ew + 4.0, eh + 4.0);
@@ -530,7 +544,8 @@ impl LayoutView {
             }
             None => {}
         }
-        let inside = |x: f64, y: f64, w: f64, h: f64| fx >= x - 2.0 && fx <= x + w + 2.0 && fy >= y - 2.0 && fy <= y + h + 2.0;
+        let inside =
+            |x: f64, y: f64, w: f64, h: f64| fx >= x - 2.0 && fx <= x + w + 2.0 && fy >= y - 2.0 && fy <= y + h + 2.0;
         // Éléments d'abord (au-dessus), puis les blocs ; le dernier dessiné gagne.
         for (pi, p) in layout.panels.iter().enumerate().rev() {
             for (ei, e) in p.elements.iter().enumerate().rev() {
@@ -559,7 +574,9 @@ impl LayoutView {
     }
 
     fn drag_update(&self, dx: f64, dy: f64) {
-        let (Some(sel), Some(drag)) = (self.selected.get(), self.drag.get()) else { return };
+        let (Some(sel), Some(drag)) = (self.selected.get(), self.drag.get()) else {
+            return;
+        };
         let z = self.view.get().2;
         let (fw, fh) = {
             let l = self.layout.borrow();
@@ -654,7 +671,9 @@ impl LayoutView {
             let mut l = self.layout.borrow_mut();
             match sel {
                 Sel::Panel(pi) => {
-                    let Some(mut copy) = l.panels.get(pi).cloned() else { return };
+                    let Some(mut copy) = l.panels.get(pi).cloned() else {
+                        return;
+                    };
                     copy.x += 20;
                     copy.y += 20;
                     l.panels.push(copy);
@@ -662,7 +681,9 @@ impl LayoutView {
                 }
                 Sel::Element(pi, ei) => {
                     let Some(p) = l.panels.get_mut(pi) else { return };
-                    let Some(mut copy) = p.elements.get(ei).cloned() else { return };
+                    let Some(mut copy) = p.elements.get(ei).cloned() else {
+                        return;
+                    };
                     copy.y += 20;
                     p.elements.push(copy);
                     Sel::Element(pi, p.elements.len() - 1)
@@ -718,7 +739,11 @@ impl LayoutView {
                 .fold(0.0, f64::max);
             let mut e = Placed::new(block, 10, 0);
             e.width = e.width.min(panel.width.saturating_sub(20).max(40));
-            e.y = if panel.elements.is_empty() { 10 } else { snap(bottom + 8.0) as i32 };
+            e.y = if panel.elements.is_empty() {
+                10
+            } else {
+                snap(bottom + 8.0) as i32
+            };
             // Le bloc grandit pour accueillir l'élément.
             let need = (f64::from(e.y) + self.height(&e) + 10.0).ceil() as u32;
             panel.height = panel.height.max(need);

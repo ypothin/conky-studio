@@ -57,8 +57,7 @@ impl Status {
 }
 
 fn config_dir() -> Result<PathBuf> {
-    dirs::config_dir()
-        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "config directory not found").into())
+    dirs::config_dir().ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "config directory not found").into())
 }
 
 pub fn unit_path() -> Result<PathBuf> {
@@ -105,14 +104,16 @@ pub fn recommended_method() -> Method {
 /// le format (systemd, spécification Desktop Entry) plutôt que de risquer
 /// une commande mal interprétée. Les espaces sont gérés par des guillemets.
 fn quoted_exe(exe: &Path) -> Result<String> {
-    let s = exe
-        .to_str()
-        .ok_or_else(|| Error::UnsupportedPath(exe.to_owned()))?;
+    let s = exe.to_str().ok_or_else(|| Error::UnsupportedPath(exe.to_owned()))?;
     let forbidden = |c: char| c.is_control() || matches!(c, '"' | '\'' | '\\' | '$' | '`' | '%' | ';');
     if !exe.is_absolute() || s.chars().any(forbidden) {
         return Err(Error::UnsupportedPath(exe.to_owned()));
     }
-    Ok(if s.contains(' ') { format!("\"{s}\"") } else { s.to_owned() })
+    Ok(if s.contains(' ') {
+        format!("\"{s}\"")
+    } else {
+        s.to_owned()
+    })
 }
 
 pub fn unit_content(exe: &Path) -> Result<String> {
@@ -279,7 +280,14 @@ mod tests {
 
     #[test]
     fn dangerous_paths_are_refused() {
-        for p in ["/a/$HOME/x", "/a/b;rm", "/a/\"b", "/a/%f", "relatif/conky-studio", "/a/b\nc"] {
+        for p in [
+            "/a/$HOME/x",
+            "/a/b;rm",
+            "/a/\"b",
+            "/a/%f",
+            "relatif/conky-studio",
+            "/a/b\nc",
+        ] {
             assert!(
                 matches!(quoted_exe(Path::new(p)), Err(Error::UnsupportedPath(_))),
                 "{p:?} devrait être refusé"

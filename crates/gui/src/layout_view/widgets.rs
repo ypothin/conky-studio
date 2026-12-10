@@ -30,7 +30,11 @@ pub(super) fn fractions_row(title: String, subtitle: Option<String>, pick: impl 
         .build();
     let pick = Rc::new(pick);
     for (label, fraction) in layout::FRACTIONS {
-        let label = if *label == "full" { tr!("full") } else { (*label).to_owned() };
+        let label = if *label == "full" {
+            tr!("full")
+        } else {
+            (*label).to_owned()
+        };
         let button = gtk::Button::builder().label(label).css_classes(["caption"]).build();
         let pick = pick.clone();
         let f = *fraction;

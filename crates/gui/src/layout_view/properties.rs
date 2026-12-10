@@ -87,7 +87,10 @@ impl LayoutView {
             .build();
         group.set_header_suffix(Some(&self.header_buttons(Sel::Panel(pi), None)));
 
-        let name = adw::EntryRow::builder().title(tr!("Name")).text(p.name.as_str()).build();
+        let name = adw::EntryRow::builder()
+            .title(tr!("Name"))
+            .text(p.name.as_str())
+            .build();
         let weak = Rc::downgrade(self);
         name.connect_changed(move |e| {
             let text = e.text().to_string();
@@ -111,11 +114,19 @@ impl LayoutView {
         };
         num(tr!("Position X"), 0.0, 8000.0, f64::from(p.x), |p, v| p.x = v as i32);
         num(tr!("Position Y"), 0.0, 8000.0, f64::from(p.y), |p, v| p.y = v as i32);
-        num(tr!("Width"), 40.0, 8000.0, f64::from(p.width), |p, v| p.width = v as u32);
-        num(tr!("Height"), 30.0, 8000.0, f64::from(p.height), |p, v| p.height = v as u32);
+        num(tr!("Width"), 40.0, 8000.0, f64::from(p.width), |p, v| {
+            p.width = v as u32
+        });
+        num(tr!("Height"), 30.0, 8000.0, f64::from(p.height), |p, v| {
+            p.height = v as u32
+        });
         for is_width in [true, false] {
             let weak = Rc::downgrade(self);
-            let title = if is_width { tr!("Width in the frame") } else { tr!("Height in the frame") };
+            let title = if is_width {
+                tr!("Width in the frame")
+            } else {
+                tr!("Height in the frame")
+            };
             group.add(&fractions_row(title, None, move |f| {
                 let Some(v) = weak.upgrade() else { return };
                 let (fw, fh) = {
@@ -136,47 +147,52 @@ impl LayoutView {
                 v.rebuild();
             }));
         }
-        num(tr!("Border thickness"), 0.0, 20.0, p.border_width, |p, v| p.border_width = v);
+        num(tr!("Border thickness"), 0.0, 20.0, p.border_width, |p, v| {
+            p.border_width = v
+        });
         num(tr!("Corner radius"), 0.0, 100.0, p.radius, |p, v| p.radius = v);
 
         // Couleur et opacité séparées : la couleur choisie garde l'opacité réglée.
-        let colour_and_opacity = |title: String, opacity_title: String, current: &str, field: fn(&mut Panel) -> &mut String| {
-            let weak = Rc::downgrade(self);
-            let row = adw::ActionRow::builder().title(title).build();
-            let button = gtk::ColorDialogButton::new(Some(gtk::ColorDialog::builder().with_alpha(false).build()));
-            let mut opaque = hex_rgba(current);
-            opaque.set_alpha(1.0);
-            button.set_rgba(&opaque);
-            button.set_valign(gtk::Align::Center);
-            button.connect_rgba_notify(move |b| {
-                let rgb = b.rgba();
-                if let Some(v) = weak.upgrade() {
-                    v.edit_panel(pi, |p| {
-                        let colour = field(p);
-                        let alpha = layout::parse_rgba(colour)[3] as f32;
-                        let mut c = rgb;
-                        c.set_alpha(alpha);
-                        *colour = rgba_hex(&c);
-                    });
-                }
-            });
-            row.add_suffix(&button);
-            group.add(&row);
+        let colour_and_opacity =
+            |title: String, opacity_title: String, current: &str, field: fn(&mut Panel) -> &mut String| {
+                let weak = Rc::downgrade(self);
+                let row = adw::ActionRow::builder().title(title).build();
+                let button = gtk::ColorDialogButton::new(Some(gtk::ColorDialog::builder().with_alpha(false).build()));
+                let mut opaque = hex_rgba(current);
+                opaque.set_alpha(1.0);
+                button.set_rgba(&opaque);
+                button.set_valign(gtk::Align::Center);
+                button.connect_rgba_notify(move |b| {
+                    let rgb = b.rgba();
+                    if let Some(v) = weak.upgrade() {
+                        v.edit_panel(pi, |p| {
+                            let colour = field(p);
+                            let alpha = layout::parse_rgba(colour)[3] as f32;
+                            let mut c = rgb;
+                            c.set_alpha(alpha);
+                            *colour = rgba_hex(&c);
+                        });
+                    }
+                });
+                row.add_suffix(&button);
+                group.add(&row);
 
-            let weak = Rc::downgrade(self);
-            let alpha = layout::parse_rgba(current)[3];
-            group.add(&opacity_row(opacity_title, alpha, move |a| {
-                if let Some(v) = weak.upgrade() {
-                    v.edit_panel(pi, |p| {
-                        let colour = field(p);
-                        let mut c = hex_rgba(colour);
-                        c.set_alpha(a as f32);
-                        *colour = rgba_hex(&c);
-                    });
-                }
-            }));
-        };
-        colour_and_opacity(tr!("Background"), tr!("Background opacity"), &p.background, |p| &mut p.background);
+                let weak = Rc::downgrade(self);
+                let alpha = layout::parse_rgba(current)[3];
+                group.add(&opacity_row(opacity_title, alpha, move |a| {
+                    if let Some(v) = weak.upgrade() {
+                        v.edit_panel(pi, |p| {
+                            let colour = field(p);
+                            let mut c = hex_rgba(colour);
+                            c.set_alpha(a as f32);
+                            *colour = rgba_hex(&c);
+                        });
+                    }
+                }));
+            };
+        colour_and_opacity(tr!("Background"), tr!("Background opacity"), &p.background, |p| {
+            &mut p.background
+        });
         colour_and_opacity(tr!("Border"), tr!("Border opacity"), &p.border, |p| &mut p.border);
 
         // Effet de matière (dessiné par-dessus le fond : quelques dégradés).
@@ -222,8 +238,13 @@ impl LayoutView {
                 v.rebuild_soon();
             },
         ));
-        let fit = gtk::Button::builder().label(tr!("Fit")).valign(gtk::Align::Center).build();
-        let row = adw::ActionRow::builder().title(tr!("Fit the block to its elements")).build();
+        let fit = gtk::Button::builder()
+            .label(tr!("Fit"))
+            .valign(gtk::Align::Center)
+            .build();
+        let row = adw::ActionRow::builder()
+            .title(tr!("Fit the block to its elements"))
+            .build();
         row.add_suffix(&fit);
         let weak = Rc::downgrade(self);
         fit.connect_clicked(move |_| {
@@ -277,14 +298,22 @@ impl LayoutView {
         };
         num(tr!("Position X"), 0.0, 8000.0, f64::from(p.x), |p, v| p.x = v as i32);
         num(tr!("Position Y"), 0.0, 8000.0, f64::from(p.y), |p, v| p.y = v as i32);
-        num(tr!("Width"), 40.0, 8000.0, f64::from(p.width), |p, v| p.width = v as u32);
+        num(tr!("Width"), 40.0, 8000.0, f64::from(p.width), |p, v| {
+            p.width = v as u32
+        });
         let weak = Rc::downgrade(self);
         group.add(&fractions_row(
             tr!("Width in the block"),
             Some(tr!("Inside its 10 px margins")),
             move |f| {
                 let Some(v) = weak.upgrade() else { return };
-                let Some(pw) = v.layout.borrow().panels.get(pi).map(|p| i32::try_from(p.width).unwrap_or(0)) else {
+                let Some(pw) = v
+                    .layout
+                    .borrow()
+                    .panels
+                    .get(pi)
+                    .map(|p| i32::try_from(p.width).unwrap_or(0))
+                else {
                     return;
                 };
                 let inner = f64::from((pw - 20).max(40));
@@ -305,7 +334,9 @@ impl LayoutView {
         dialog.set_font_desc(&pango::FontDescription::from_string(&p.font));
         let weak = Rc::downgrade(self);
         dialog.connect_font_desc_notify(move |b| {
-            let Some(family) = b.font_desc().and_then(|d| d.family()) else { return };
+            let Some(family) = b.font_desc().and_then(|d| d.family()) else {
+                return;
+            };
             if let Some(v) = weak.upgrade() {
                 v.edit_element(pi, ei, |p| p.font = family.to_string());
             }
@@ -405,7 +436,12 @@ impl LayoutView {
     }
 
     /// Liste déroulante des ambiances avec un bouton d'application.
-    pub(super) fn look_row(title: String, subtitle: String, button: String, apply: impl Fn(&style::Look) + 'static) -> adw::ActionRow {
+    pub(super) fn look_row(
+        title: String,
+        subtitle: String,
+        button: String,
+        apply: impl Fn(&style::Look) + 'static,
+    ) -> adw::ActionRow {
         let looks = style::looks();
         let names: Vec<&str> = looks.iter().map(|l| l.name.as_str()).collect();
         let dropdown = gtk::DropDown::from_strings(&names);
@@ -423,7 +459,13 @@ impl LayoutView {
     }
 
     /// Styles de l'élément : seulement ceux qui le concernent.
-    pub(super) fn style_group(self: &Rc<Self>, pi: usize, ei: usize, p: &Placed, block: &Block) -> Option<adw::PreferencesGroup> {
+    pub(super) fn style_group(
+        self: &Rc<Self>,
+        pi: usize,
+        ei: usize,
+        p: &Placed,
+        block: &Block,
+    ) -> Option<adw::PreferencesGroup> {
         let items = block.items(&p.values(block));
         let has_bar = items.iter().any(|i| matches!(i, blocks::Item::Bar { .. }));
         let has_graph = items.iter().any(|i| matches!(i, blocks::Item::Graph { .. }));
@@ -448,11 +490,15 @@ impl LayoutView {
 
         let st = p.style.clone();
         let weak = Rc::downgrade(self);
-        group.add(&Self::colour_row(tr!("Second color (gradients)"), &st.accent2, move |c| {
-            if let Some(v) = weak.upgrade() {
-                v.edit_element(pi, ei, |e| e.style.accent2 = c);
-            }
-        }));
+        group.add(&Self::colour_row(
+            tr!("Second color (gradients)"),
+            &st.accent2,
+            move |c| {
+                if let Some(v) = weak.upgrade() {
+                    v.edit_element(pi, ei, |e| e.style.accent2 = c);
+                }
+            },
+        ));
 
         // Liste de styles : (libellés, sélection, application).
         let combo = |title: String, labels: Vec<String>, selected: usize, set: SetIndex| {
@@ -491,7 +537,9 @@ impl LayoutView {
                 BarStyle::ALL.iter().position(|b| *b == st.bar).unwrap_or(0),
                 Box::new(|e, i| e.style.bar = BarStyle::ALL[i.min(BarStyle::ALL.len() - 1)]),
             );
-            spin(tr!("Bar height (0: automatic)"), 0.0, 60.0, st.bar_height, |e, v| e.style.bar_height = v);
+            spin(tr!("Bar height (0: automatic)"), 0.0, 60.0, st.bar_height, |e, v| {
+                e.style.bar_height = v
+            });
         }
         if has_graph {
             combo(
@@ -500,7 +548,13 @@ impl LayoutView {
                 GraphStyle::ALL.iter().position(|g| *g == st.graph).unwrap_or(0),
                 Box::new(|e, i| e.style.graph = GraphStyle::ALL[i.min(GraphStyle::ALL.len() - 1)]),
             );
-            spin(tr!("Graph height (0: automatic)"), 0.0, 400.0, st.graph_height, |e, v| e.style.graph_height = v);
+            spin(
+                tr!("Graph height (0: automatic)"),
+                0.0,
+                400.0,
+                st.graph_height,
+                |e, v| e.style.graph_height = v,
+            );
         }
         if has_ring {
             combo(
@@ -511,11 +565,17 @@ impl LayoutView {
             );
         }
         if (has_bar && st.bar == BarStyle::Segments) || (has_ring && st.ring == RingStyle::Segments) {
-            spin(tr!("Number of segments"), 2.0, 100.0, f64::from(st.segments), |e, v| e.style.segments = v as u32);
+            spin(tr!("Number of segments"), 2.0, 100.0, f64::from(st.segments), |e, v| {
+                e.style.segments = v as u32
+            });
         }
 
         let switch = |title: String, subtitle: String, active: bool, set: fn(&mut Placed, bool), rebuild: bool| {
-            let row = adw::SwitchRow::builder().title(title).subtitle(subtitle).active(active).build();
+            let row = adw::SwitchRow::builder()
+                .title(title)
+                .subtitle(subtitle)
+                .active(active)
+                .build();
             let weak = Rc::downgrade(self);
             row.connect_active_notify(move |r| {
                 let on = r.is_active();
@@ -528,7 +588,13 @@ impl LayoutView {
             });
             group.add(&row);
         };
-        switch(tr!("Glow"), tr!("A soft halo around bars, graphs and gauges"), st.glow, |e, on| e.style.glow = on, false);
+        switch(
+            tr!("Glow"),
+            tr!("A soft halo around bars, graphs and gauges"),
+            st.glow,
+            |e, on| e.style.glow = on,
+            false,
+        );
         if has_bar || has_ring {
             switch(
                 tr!("Glossy highlight"),
@@ -546,14 +612,18 @@ impl LayoutView {
             true,
         );
         if st.levels {
-            spin(tr!("Warning above (%)"), 0.0, 100.0, st.warn_at, |e, v| e.style.warn_at = v);
+            spin(tr!("Warning above (%)"), 0.0, 100.0, st.warn_at, |e, v| {
+                e.style.warn_at = v
+            });
             let weak = Rc::downgrade(self);
             group.add(&Self::colour_row(tr!("Warning color"), &st.warn, move |c| {
                 if let Some(v) = weak.upgrade() {
                     v.edit_element(pi, ei, |e| e.style.warn = c);
                 }
             }));
-            spin(tr!("Alert above (%)"), 0.0, 100.0, st.crit_at, |e, v| e.style.crit_at = v);
+            spin(tr!("Alert above (%)"), 0.0, 100.0, st.crit_at, |e, v| {
+                e.style.crit_at = v
+            });
             let weak = Rc::downgrade(self);
             group.add(&Self::colour_row(tr!("Alert color"), &st.crit, move |c| {
                 if let Some(v) = weak.upgrade() {
@@ -576,7 +646,10 @@ impl LayoutView {
         let group = adw::PreferencesGroup::builder()
             .title(tr!("Add"))
             .description(match &target {
-                Some(name) => tr!("Elements are added to the block “{}”: select another block to fill it.", name),
+                Some(name) => tr!(
+                    "Elements are added to the block “{}”: select another block to fill it.",
+                    name
+                ),
                 None => tr!("A first block is created with the first element."),
             })
             .build();
@@ -721,8 +794,13 @@ impl LayoutView {
                 v.rebuild_soon();
             },
         ));
-        let fit = gtk::Button::builder().label(tr!("Fit")).valign(gtk::Align::Center).build();
-        let row = adw::ActionRow::builder().title(tr!("Fit the frame to the blocks")).build();
+        let fit = gtk::Button::builder()
+            .label(tr!("Fit"))
+            .valign(gtk::Align::Center)
+            .build();
+        let row = adw::ActionRow::builder()
+            .title(tr!("Fit the frame to the blocks"))
+            .build();
         row.add_suffix(&fit);
         let weak = Rc::downgrade(self);
         fit.connect_clicked(move |_| {

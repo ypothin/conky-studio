@@ -205,8 +205,7 @@ impl Extractor {
     }
 
     fn dest(&self, rel: &Path) -> Result<PathBuf> {
-        let rel = safe_relative(rel)
-            .ok_or_else(|| Error::UnsafeArchive(rel.display().to_string()))?;
+        let rel = safe_relative(rel).ok_or_else(|| Error::UnsafeArchive(rel.display().to_string()))?;
         Ok(self.root.join(rel))
     }
 
@@ -285,8 +284,8 @@ fn extract_tar(reader: impl Read, ex: &mut Extractor) -> Result<()> {
 }
 
 fn extract_7z(path: &Path, ex: &mut Extractor) -> Result<()> {
-    let mut reader = sevenz_rust2::ArchiveReader::new(File::open(path)?, sevenz_rust2::Password::empty())
-        .map_err(archive_error)?;
+    let mut reader =
+        sevenz_rust2::ArchiveReader::new(File::open(path)?, sevenz_rust2::Password::empty()).map_err(archive_error)?;
     let mut failure: Option<Error> = None;
     reader
         .for_each_entries_with_decision(|entry, data| {
@@ -387,10 +386,7 @@ pub(crate) fn import_into(source: &Path, root: &Path) -> Result<ImportReport> {
     }
 
     // Une archive contient souvent un unique dossier racine : on le prend tel quel.
-    let entries: Vec<PathBuf> = fs::read_dir(&tmp)?
-        .filter_map(|e| e.ok())
-        .map(|e| e.path())
-        .collect();
+    let entries: Vec<PathBuf> = fs::read_dir(&tmp)?.filter_map(|e| e.ok()).map(|e| e.path()).collect();
     let (content, raw_name) = match entries.as_slice() {
         [single] if single.is_dir() => (
             single.clone(),
@@ -548,7 +544,9 @@ pub(crate) fn unpack_font_zips(dir: &Path) -> usize {
     for zip_path in zips {
         let Some(folder) = zip_path.parent() else { continue };
         let Ok(file) = File::open(&zip_path) else { continue };
-        let Ok(mut archive) = zip::ZipArchive::new(file) else { continue };
+        let Ok(mut archive) = zip::ZipArchive::new(file) else {
+            continue;
+        };
         for i in 0..archive.len() {
             if count >= MAX_FILES || total >= MAX_TOTAL {
                 return count;
@@ -583,7 +581,9 @@ pub(crate) fn unpack_font_zips(dir: &Path) -> usize {
 /// Polices fournies par un thème importé qui ne sont pas installées (aucune
 /// police connue de fontconfig ne porte leur nom de fichier).
 pub(crate) fn missing_fonts(theme: &Theme) -> Vec<PathBuf> {
-    let Some(dir) = imported_dir(theme) else { return Vec::new() };
+    let Some(dir) = imported_dir(theme) else {
+        return Vec::new();
+    };
     let fonts = find_fonts(&dir);
     if fonts.is_empty() {
         return fonts;
@@ -597,7 +597,10 @@ pub(crate) fn missing_fonts(theme: &Theme) -> Vec<PathBuf> {
         .collect();
     fonts
         .into_iter()
-        .filter(|f| f.file_name().is_some_and(|n| !installed.contains(n.to_string_lossy().as_ref())))
+        .filter(|f| {
+            f.file_name()
+                .is_some_and(|n| !installed.contains(n.to_string_lossy().as_ref()))
+        })
         .collect()
 }
 
@@ -607,7 +610,10 @@ pub(crate) fn install_theme_fonts(theme: &Theme) -> Result<usize> {
     let dir = imported_dir(theme).ok_or_else(|| Error::NotImported(theme.path.display().to_string()))?;
     unpack_font_zips(&dir);
     let fonts = missing_fonts(theme);
-    let name = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = dir
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
     install_font_files(&name, &fonts)
 }
 
@@ -655,10 +661,11 @@ pub fn remove_imported_dir(dir: &Path) -> Result<()> {
     }
     if let Some(name) = dir.file_name().and_then(|n| n.to_str())
         && let Ok(fonts) = fonts_dir(name)
-            && fonts.is_dir() {
-                fs::remove_dir_all(&fonts)?;
-                let _ = Command::new("fc-cache").arg("-f").status();
-            }
+        && fonts.is_dir()
+    {
+        fs::remove_dir_all(&fonts)?;
+        let _ = Command::new("fc-cache").arg("-f").status();
+    }
     fs::remove_dir_all(&dir)?;
     Ok(())
 }
@@ -671,10 +678,7 @@ mod tests {
     const CONFIG: &str = "conky.config = { alignment = 'top_right' }\nconky.text = [[ ${execi 60 uptime} ]]\n";
 
     fn tar_gz(entries: &[(&str, &[u8])]) -> Vec<u8> {
-        let mut builder = tar::Builder::new(flate2::write::GzEncoder::new(
-            Vec::new(),
-            flate2::Compression::fast(),
-        ));
+        let mut builder = tar::Builder::new(flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast()));
         for (path, data) in entries {
             let mut header = tar::Header::new_gnu();
             header.set_size(data.len() as u64);
@@ -710,7 +714,10 @@ mod tests {
         assert_eq!(report.configs[0].name, "Gotham/Gotham");
         assert_eq!(report.fonts.len(), 1);
         assert!(report.findings.iter().any(|f| f.what == "shell command" && f.line == 2));
-        let mode = fs::metadata(root.join("Gotham/Gotham.conf")).unwrap().permissions().mode();
+        let mode = fs::metadata(root.join("Gotham/Gotham.conf"))
+            .unwrap()
+            .permissions()
+            .mode();
         assert_eq!(mode & 0o7777, 0o755, "setuid retiré");
         // Aucun dossier temporaire ne reste.
         assert_eq!(fs::read_dir(&root).unwrap().count(), 1);

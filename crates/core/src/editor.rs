@@ -17,9 +17,9 @@ use full_moon::tokenizer::TokenType;
 
 use crate::backend::{self, Layer};
 use crate::blocks::{self, Block};
-use crate::layout::{self, Layout};
 use crate::geometry::{self, Rect};
 use crate::import;
+use crate::layout::{self, Layout};
 use crate::manager;
 use crate::process;
 use crate::settings::Settings;
@@ -114,7 +114,10 @@ fn string_literal(expr: &Expression) -> Option<String> {
     let Expression::String(token) = expr else {
         return None;
     };
-    let TokenType::StringLiteral { literal, quote_type, .. } = token.token_type() else {
+    let TokenType::StringLiteral {
+        literal, quote_type, ..
+    } = token.token_type()
+    else {
         return None;
     };
     if matches!(quote_type, full_moon::tokenizer::StringLiteralQuoteType::Brackets) {
@@ -161,14 +164,18 @@ fn config_table(src: &str) -> Option<ConfigTable> {
             if !crate::theme_config::is_conky_config(var) {
                 continue;
             }
-            let Expression::TableConstructor(table) = expr else { continue };
+            let Expression::TableConstructor(table) = expr else {
+                continue;
+            };
             let (_, close) = table.braces().tokens();
             let mut entries = Vec::new();
             let mut trailing_separator = false;
             for pair in table.fields().pairs() {
                 let field = pair.value();
                 trailing_separator = pair.punctuation().is_some();
-                let Field::NameKey { key, value, .. } = field else { continue };
+                let Field::NameKey { key, value, .. } = field else {
+                    continue;
+                };
                 let (Some(value_span), Some(field_span)) = (span(value), span(field)) else {
                     continue;
                 };
@@ -235,8 +242,8 @@ fn indent_at(src: &str, at: usize) -> &str {
 /// Remplace (ou ajoute) la valeur d'un réglage par `lua` (code Lua déjà
 /// formé, par exemple `lua_string(..)`), ou le retire avec `None`.
 pub fn set_config(src: &str, key: &str, lua: Option<&str>) -> Result<String> {
-    let table = config_table(src)
-        .ok_or_else(|| Error::InvalidConfig(tr!("no conky.config table found (or invalid Lua)")))?;
+    let table =
+        config_table(src).ok_or_else(|| Error::InvalidConfig(tr!("no conky.config table found (or invalid Lua)")))?;
     let existing = table.entries.iter().rev().find(|e| e.key == key);
     let mut out = String::with_capacity(src.len() + 32);
     match (existing, lua) {
@@ -268,9 +275,10 @@ pub fn set_config(src: &str, key: &str, lua: Option<&str>) -> Result<String> {
                 .last()
                 .map_or("    ".to_owned(), |e| indent_at(src, e.field_span.0).to_owned());
             // Après le dernier champ (et sa virgule), avant les blancs qui précèdent `}`.
-            let insert_at = table.entries.last().map_or(close, |e| {
-                e.comma_end.unwrap_or(e.field_span.1)
-            });
+            let insert_at = table
+                .entries
+                .last()
+                .map_or(close, |e| e.comma_end.unwrap_or(e.field_span.1));
             out.push_str(&src[..insert_at]);
             if !table.entries.is_empty() && !table.trailing_separator {
                 out.push(',');
@@ -338,7 +346,10 @@ pub fn editable_copy(theme: &Theme) -> Result<Theme> {
         || theme::search_paths().iter().any(|p| p == dir)
         || dir == Path::new("/");
     let report = import::import(if shared { &theme.path } else { dir })?;
-    let file_name = theme.path.file_name().map(|n| n.to_string_lossy().trim_start_matches('.').to_owned());
+    let file_name = theme
+        .path
+        .file_name()
+        .map(|n| n.to_string_lossy().trim_start_matches('.').to_owned());
     report
         .configs
         .iter()
@@ -400,7 +411,10 @@ impl Session {
         let saved = fs::read_to_string(&theme.path)?;
         let dir = process::ensure_runtime_dir()?.join("edit");
         fs::create_dir_all(&dir)?;
-        let file_name = theme.path.file_name().map_or("theme.conf".into(), |n| n.to_string_lossy().into_owned());
+        let file_name = theme
+            .path
+            .file_name()
+            .map_or("theme.conf".into(), |n| n.to_string_lossy().into_owned());
         let prefix = process::sanitize(theme.dir());
         let working_path = dir.join(format!("{prefix}--{file_name}"));
         let lua_name = layout::lua_file_name(&theme.path);
@@ -448,7 +462,11 @@ impl Session {
             line: 0,
             message: e.to_string(),
         };
-        write_atomic(&self.working.path, &working_source(src, &self.lua_name, &self.working_lua)).map_err(io)?;
+        write_atomic(
+            &self.working.path,
+            &working_source(src, &self.lua_name, &self.working_lua),
+        )
+        .map_err(io)?;
         // conky ne surveille que son wrapper : on le réécrit pour qu'il recharge.
         if process::is_running(&self.working) {
             process::refresh(&self.working, self.backend, &self.options).map_err(io)?;
@@ -477,7 +495,11 @@ impl Session {
             return Ok(());
         };
         // Sans écran choisi, conky aligne sur tout l'écran X : décalages absolus.
-        let (ox, oy) = if self.screen.is_some() { (monitor.x, monitor.y) } else { (0, 0) };
+        let (ox, oy) = if self.screen.is_some() {
+            (monitor.x, monitor.y)
+        } else {
+            (0, 0)
+        };
         // conky place la fenêtre à « décalage − marge/2 ».
         let half = (margin / 2) as i32;
         self.options.alignment = Some(backend::Alignment::TopLeft);
@@ -611,7 +633,11 @@ fn working_source(src: &str, lua_name: &str, working_lua: &Path) -> String {
         let after = rest[i + lua_name.len()..].chars().next();
         let bounded = |c: Option<char>| c.is_none_or(|c| matches!(c, '\'' | '"' | ' ' | '[' | ']' | '\t'));
         out.push_str(&rest[..i]);
-        out.push_str(if bounded(before) && bounded(after) { &path } else { lua_name });
+        out.push_str(if bounded(before) && bounded(after) {
+            &path
+        } else {
+            lua_name
+        });
         rest = &rest[i + lua_name.len()..];
     }
     out.push_str(rest);
@@ -648,7 +674,10 @@ ${time %H:%M}
         assert_eq!(e[0], ("alignment".into(), ConfigValue::Str("top_right".into())));
         assert_eq!(e[1], ("gap_x".into(), ConfigValue::Num(40.0)));
         assert_eq!(e[2], ("double_buffer".into(), ConfigValue::Bool(true)));
-        assert_eq!(e[4], ("own_window_colour".into(), ConfigValue::Other("theme_colour".into())));
+        assert_eq!(
+            e[4],
+            ("own_window_colour".into(), ConfigValue::Other("theme_colour".into()))
+        );
     }
 
     #[test]
@@ -656,14 +685,20 @@ ${time %H:%M}
         let out = set_config(SRC, "gap_x", Some("12")).unwrap();
         assert!(out.contains("    gap_x = 12,\n"));
         let out = set_config(SRC, "alignment", Some(&lua_string("bottom_left"))).unwrap();
-        assert!(out.contains("    alignment = 'bottom_left', -- coin\n"), "commentaire conservé");
+        assert!(
+            out.contains("    alignment = 'bottom_left', -- coin\n"),
+            "commentaire conservé"
+        );
         assert_eq!(out.len(), SRC.len() + 2);
     }
 
     #[test]
     fn adds_missing_setting_after_last_field() {
         let out = set_config(SRC, "color1", Some("'#ff0000'")).unwrap();
-        assert!(out.contains("    own_window_colour = theme_colour,\n    color1 = '#ff0000', -- calculé"), "{out}");
+        assert!(
+            out.contains("    own_window_colour = theme_colour,\n    color1 = '#ff0000', -- calculé"),
+            "{out}"
+        );
         assert_eq!(config_value(&out, "color1"), Some(ConfigValue::Str("#ff0000".into())));
         check_syntax(&out).unwrap();
         // Table sans virgule finale ni champ.
@@ -702,7 +737,10 @@ ${time %H:%M}
             parse_font("DejaVu Sans Mono:size=10:bold"),
             ("DejaVu Sans Mono".into(), Some(10.0), true, false)
         );
-        assert_eq!(format_font("Noto Sans", Some(9.5), false, true), "Noto Sans:size=9.5:italic");
+        assert_eq!(
+            format_font("Noto Sans", Some(9.5), false, true),
+            "Noto Sans:size=9.5:italic"
+        );
         assert_eq!(parse_font("Ubuntu"), ("Ubuntu".into(), None, false, false));
     }
 

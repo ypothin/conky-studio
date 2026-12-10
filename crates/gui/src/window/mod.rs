@@ -15,15 +15,15 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use conky_studio_core::autostart;
+use conky_studio_core::backend::{self, Alignment, Backend, Layer};
 use conky_studio_core::history;
 use conky_studio_core::import::{self, ImportReport};
-use conky_studio_core::backend::{self, Alignment, Backend, Layer};
 use conky_studio_core::manager::{self, Applied, Launched};
+use conky_studio_core::paths;
 use conky_studio_core::preview;
 use conky_studio_core::process;
 use conky_studio_core::settings::{Settings, WidgetSettings};
 use conky_studio_core::templates;
-use conky_studio_core::paths;
 use conky_studio_core::theme::{self, ConfigFormat, Theme};
 use conky_studio_core::theme_config::{self, ThemeConfig};
 use conky_studio_core::{i18n, n_, tr, trn};
@@ -39,11 +39,7 @@ const SYNC_INTERVAL_SECS: u32 = 2;
 const DEBOUNCE: Duration = Duration::from_millis(400);
 
 /// Planifie `f` après `delay`, en annulant l'appel précédent encore en attente.
-pub(crate) fn debounce(
-    slot: &Rc<RefCell<Option<glib::SourceId>>>,
-    delay: Duration,
-    f: impl FnOnce() + 'static,
-) {
+pub(crate) fn debounce(slot: &Rc<RefCell<Option<glib::SourceId>>>, delay: Duration, f: impl FnOnce() + 'static) {
     if let Some(id) = slot.borrow_mut().take() {
         id.remove();
     }
@@ -85,10 +81,7 @@ struct Ui {
 }
 
 /// Exécute `work` dans un thread, puis `done` sur le thread principal.
-pub(crate) fn spawn<T: Send + 'static>(
-    work: impl FnOnce() -> T + Send + 'static,
-    done: impl FnOnce(T) + 'static,
-) {
+pub(crate) fn spawn<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static, done: impl FnOnce(T) + 'static) {
     // Contexte principal explicite : pendant certains signaux (dépôt d'un
     // glisser-déposer), GTK installe un contexte temporaire comme contexte
     // courant, et une tâche qui s'y attache ne s'exécuterait jamais.
@@ -103,9 +96,10 @@ pub(crate) fn spawn<T: Send + 'static>(
 /// Raccourcit le dossier personnel en `~`.
 fn pretty(path: &Path) -> String {
     if let Some(home) = std::env::var_os("HOME")
-        && let Ok(rest) = path.strip_prefix(&home) {
-            return format!("~/{}", rest.display());
-        }
+        && let Ok(rest) = path.strip_prefix(&home)
+    {
+        return format!("~/{}", rest.display());
+    }
     path.display().to_string()
 }
 
@@ -206,14 +200,13 @@ pub fn build(app: &adw::Application) {
         gio::File::static_type(),
     ]);
     drop.connect_enter(move |target, _, _| {
-        if debug
-            && let Some(d) = target.current_drop() {
-                eprintln!(
-                    "[drag-and-drop] enter: formats \"{}\", offered actions {:?}",
-                    d.formats().to_str(),
-                    d.actions()
-                );
-            }
+        if debug && let Some(d) = target.current_drop() {
+            eprintln!(
+                "[drag-and-drop] enter: formats \"{}\", offered actions {:?}",
+                d.formats().to_str(),
+                d.actions()
+            );
+        }
         gtk::gdk::DragAction::COPY
     });
     let weak = Rc::downgrade(&ui);
@@ -330,9 +323,10 @@ fn add_actions(ui: &Rc<Ui>) {
                 .build()
                 .select_folder(Some(window), gio::Cancellable::NONE, move |res| {
                     if let (Ok(folder), Some(ui)) = (res, weak.upgrade())
-                        && let Some(path) = folder.path() {
-                            ui.import_path(path);
-                        }
+                        && let Some(path) = folder.path()
+                    {
+                        ui.import_path(path);
+                    }
                 });
         })
         .build();
@@ -369,12 +363,8 @@ fn autostart_group(ui: &Rc<Ui>) -> adw::PreferencesGroup {
         spawn(
             move || -> Result<String, String> {
                 if want {
-                    let cli = autostart::find_cli().ok_or_else(|| {
-                        tr!(
-                            "conky-studio command not found: install it with {}",
-                            "./install.sh"
-                        )
-                    })?;
+                    let cli = autostart::find_cli()
+                        .ok_or_else(|| tr!("conky-studio command not found: install it with {}", "./install.sh"))?;
                     let method = autostart::recommended_method();
                     autostart::enable(method, &cli).map_err(|e| e.to_string())?;
                     Ok(tr!("Method: {}", method))
@@ -400,9 +390,7 @@ fn autostart_group(ui: &Rc<Ui>) -> adw::PreferencesGroup {
         );
     });
 
-    let group = adw::PreferencesGroup::builder()
-        .title(tr!("Autostart"))
-        .build();
+    let group = adw::PreferencesGroup::builder().title(tr!("Autostart")).build();
     group.add(&row);
     group
 }
@@ -460,9 +448,7 @@ impl Ui {
         let running = process::running();
         let monitors = monitor_count();
         for t in themes {
-            let on = running
-                .iter()
-                .any(|r| r.config.as_deref() == Some(t.path.as_path()));
+            let on = running.iter().any(|r| r.config.as_deref() == Some(t.path.as_path()));
             let w = settings.get_or_default(&t.path);
             let cfg = theme_config::read(&t);
             group.add(&self.theme_row(t, &w, &cfg, on, monitors));
@@ -516,8 +502,7 @@ impl Ui {
                 );
             }
             // Une opération est en cours sur cette ligne : on n'y touche pas.
-            if !row.switch.is_sensitive() || (row.switch.state() == on && row.switch.is_active() == on)
-            {
+            if !row.switch.is_sensitive() || (row.switch.state() == on && row.switch.is_active() == on) {
                 continue;
             }
             row.switch.block_signal(&row.handler);

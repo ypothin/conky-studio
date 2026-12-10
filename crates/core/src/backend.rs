@@ -292,7 +292,11 @@ mod tests {
             },
             &ConkyEnv::default(),
         );
-        assert_eq!(get(&o, "own_window_type").as_deref(), Some("'utility'"), "premier plan : transparent aux clics");
+        assert_eq!(
+            get(&o, "own_window_type").as_deref(),
+            Some("'utility'"),
+            "premier plan : transparent aux clics"
+        );
     }
 
     #[test]

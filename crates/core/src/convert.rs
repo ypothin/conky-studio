@@ -9,37 +9,88 @@ use crate::tr;
 use crate::{Error, Result};
 
 const BOOL_SETTINGS: &[&str] = &[
-    "background", "disable_auto_reload", "double_buffer", "draw_borders",
-    "draw_graph_borders", "draw_outline", "draw_shades", "extra_newline",
-    "format_human_readable", "no_buffers", "out_to_console", "out_to_wayland",
-    "out_to_ncurses", "out_to_stderr", "out_to_x", "override_utf8_locale",
-    "own_window", "own_window_argb_visual", "own_window_transparent",
-    "short_units", "show_graph_range", "show_graph_scale",
-    "times_in_seconds", "top_cpu_separate", "uppercase", "use_xft",
-    "draw_blended", "forced_redraw",
+    "background",
+    "disable_auto_reload",
+    "double_buffer",
+    "draw_borders",
+    "draw_graph_borders",
+    "draw_outline",
+    "draw_shades",
+    "extra_newline",
+    "format_human_readable",
+    "no_buffers",
+    "out_to_console",
+    "out_to_wayland",
+    "out_to_ncurses",
+    "out_to_stderr",
+    "out_to_x",
+    "override_utf8_locale",
+    "own_window",
+    "own_window_argb_visual",
+    "own_window_transparent",
+    "short_units",
+    "show_graph_range",
+    "show_graph_scale",
+    "times_in_seconds",
+    "top_cpu_separate",
+    "uppercase",
+    "use_xft",
+    "draw_blended",
+    "forced_redraw",
 ];
 
 const NUM_SETTINGS: &[&str] = &[
-    "border_inner_margin", "border_outer_margin", "border_width",
-    "cpu_avg_samples", "diskio_avg_samples", "gap_x", "gap_y",
-    "imlib_cache_flush_interval", "imlib_cache_size",
-    "max_port_monitor_connections", "max_text_width", "max_user_text",
-    "maximum_width", "mpd_port", "music_player_interval", "net_avg_samples",
-    "own_window_argb_value", "pad_percents", "stippled_borders",
-    "text_buffer_size", "top_name_width", "total_run_times",
-    "update_interval", "update_interval_on_battery", "xftalpha",
+    "border_inner_margin",
+    "border_outer_margin",
+    "border_width",
+    "cpu_avg_samples",
+    "diskio_avg_samples",
+    "gap_x",
+    "gap_y",
+    "imlib_cache_flush_interval",
+    "imlib_cache_size",
+    "max_port_monitor_connections",
+    "max_text_width",
+    "max_user_text",
+    "maximum_width",
+    "mpd_port",
+    "music_player_interval",
+    "net_avg_samples",
+    "own_window_argb_value",
+    "pad_percents",
+    "stippled_borders",
+    "text_buffer_size",
+    "top_name_width",
+    "total_run_times",
+    "update_interval",
+    "update_interval_on_battery",
+    "xftalpha",
     "xinerama_head",
 ];
 
 /// Réglages « largeur hauteur » éclatés en deux clés.
 const SPLIT_SETTINGS: &[&str] = &[
-    "default_bar_size", "default_gauge_size", "default_graph_size", "minimum_size",
+    "default_bar_size",
+    "default_gauge_size",
+    "default_graph_size",
+    "minimum_size",
 ];
 
 const COLOUR_SETTINGS: &[&str] = &[
-    "color0", "color1", "color2", "color3", "color4", "color5",
-    "color6", "color7", "color8", "color9", "default_color",
-    "default_outline_color", "default_shade_color", "own_window_colour",
+    "color0",
+    "color1",
+    "color2",
+    "color3",
+    "color4",
+    "color5",
+    "color6",
+    "color7",
+    "color8",
+    "color9",
+    "default_color",
+    "default_outline_color",
+    "default_shade_color",
+    "own_window_colour",
 ];
 
 /// Résultat d'une conversion.
@@ -117,10 +168,7 @@ fn convert_setting(key: &str, value: &str) -> Option<String> {
 
     let (key, value) = match k {
         "alignment" if value.chars().count() == 2 => (key.clone(), alignment(value)),
-        _ if COLOUR_SETTINGS.contains(&k)
-            && !value.is_empty()
-            && value.chars().all(|c| c.is_ascii_hexdigit()) =>
-        {
+        _ if COLOUR_SETTINGS.contains(&k) && !value.is_empty() && value.chars().all(|c| c.is_ascii_hexdigit()) => {
             (key.clone(), format!("#{value}"))
         }
         "xftfont" => ("font".to_owned(), value.to_owned()),
@@ -133,8 +181,7 @@ fn convert_setting(key: &str, value: &str) -> Option<String> {
 pub fn convert_legacy(src: &str, origin: &str) -> Result<Conversion> {
     // Les configs téléchargées viennent parfois de Windows.
     let src = src.replace("\r\n", "\n");
-    let (settings_part, text) = split_at_text(&src)
-        .ok_or_else(|| Error::Convert(tr!("TEXT line not found")))?;
+    let (settings_part, text) = split_at_text(&src).ok_or_else(|| Error::Convert(tr!("TEXT line not found")))?;
 
     let mut lua = String::new();
     lua.push_str("-- Converted from the old syntax (conky 1.9) by conky-studio.\n");
@@ -173,10 +220,7 @@ pub fn convert_legacy(src: &str, origin: &str) -> Result<Conversion> {
         let first = errors.first().map(|e| e.to_string()).unwrap_or_default();
         return Err(Error::Convert(tr!("the result is not valid Lua ({})", first)));
     }
-    Ok(Conversion {
-        lua,
-        settings: count,
-    })
+    Ok(Conversion { lua, settings: count })
 }
 
 /// Sépare les réglages et le texte affiché (après la ligne `TEXT`).
@@ -225,8 +269,14 @@ Mémoire : ${memperc}% ]] fin
         assert!(lua.contains("    background = true,\n"));
         assert!(lua.contains("    alignment = 'top_right',\n"));
         assert!(lua.contains("    gap_x = 25,\n"));
-        assert!(lua.contains("    gap_y = 'abc',\n"), "nombre invalide mis entre guillemets");
-        assert!(lua.contains("    double_buffer = true,\n"), "réglage sans valeur = vrai");
+        assert!(
+            lua.contains("    gap_y = 'abc',\n"),
+            "nombre invalide mis entre guillemets"
+        );
+        assert!(
+            lua.contains("    double_buffer = true,\n"),
+            "réglage sans valeur = vrai"
+        );
         assert!(lua.contains("    default_color = '#00ff00', -- vert\n"));
         assert!(lua.contains("    font = 'DejaVu Sans:size=9',\n"));
         assert!(lua.contains("    minimum_width = 200, minimum_height = 5,\n"));
@@ -242,9 +292,9 @@ Mémoire : ${memperc}% ]] fin
     #[test]
     fn text_is_kept_verbatim_even_with_closing_brackets() {
         let lua = converted().lua;
-        assert!(lua.contains(
-            "conky.text = [=[\n${color grey}Uptime:$color $uptime\nMémoire : ${memperc}% ]] fin\n]=]"
-        ));
+        assert!(
+            lua.contains("conky.text = [=[\n${color grey}Uptime:$color $uptime\nMémoire : ${memperc}% ]] fin\n]=]")
+        );
     }
 
     #[test]

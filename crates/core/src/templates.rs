@@ -66,9 +66,16 @@ struct Builder<'a> {
 }
 
 impl Builder<'_> {
-    #[expect(clippy::expect_used, reason = "the templates only use ids of the built-in catalog, checked by the tests")]
+    #[expect(
+        clippy::expect_used,
+        reason = "the templates only use ids of the built-in catalog, checked by the tests"
+    )]
     fn element(&self, kind: &str, x: i32, y: i32, width: u32, values: &[(&str, OptValue)]) -> Placed {
-        let block = self.catalog.iter().find(|b| b.id == kind).expect("élément du catalogue");
+        let block = self
+            .catalog
+            .iter()
+            .find(|b| b.id == kind)
+            .expect("élément du catalogue");
         let mut e = Placed::new(block, x, y);
         e.width = width;
         for (id, v) in values {
@@ -97,7 +104,10 @@ impl Builder<'_> {
 }
 
 fn look(id: &str) -> style::Look {
-    style::looks().into_iter().find(|l| l.id == id).unwrap_or_else(|| style::looks().remove(0))
+    style::looks()
+        .into_iter()
+        .find(|l| l.id == id)
+        .unwrap_or_else(|| style::looks().remove(0))
 }
 
 fn text(s: String) -> OptValue {
@@ -113,12 +123,21 @@ pub fn layout_for(template: &str, catalog: &[Block]) -> Layout {
     let mut l = Layout::default();
     match template {
         "sidebar" => {
-            let b = Builder { catalog, look: look("ocean") };
+            let b = Builder {
+                catalog,
+                look: look("ocean"),
+            };
             let w = 280;
             let inner = w - 20;
             let mut y = 0;
             let mut panels = vec![
-                b.stacked(tr!("Clock"), 0, 0, w, vec![b.element("clock", 0, 0, inner, &[("size", OptValue::Number(44))])]),
+                b.stacked(
+                    tr!("Clock"),
+                    0,
+                    0,
+                    w,
+                    vec![b.element("clock", 0, 0, inner, &[("size", OptValue::Number(44))])],
+                ),
                 b.stacked(
                     tr!("System"),
                     0,
@@ -140,7 +159,13 @@ pub fn layout_for(template: &str, catalog: &[Block]) -> Layout {
                         b.element("disk", 0, 0, inner, &[]),
                     ],
                 ),
-                b.stacked(tr!("Network"), 0, 0, w, vec![b.element("network", 0, 0, inner, &[("style", choice("graph"))])]),
+                b.stacked(
+                    tr!("Network"),
+                    0,
+                    0,
+                    w,
+                    vec![b.element("network", 0, 0, inner, &[("style", choice("graph"))])],
+                ),
             ];
             for p in &mut panels {
                 p.y = y;
@@ -149,14 +174,35 @@ pub fn layout_for(template: &str, catalog: &[Block]) -> Layout {
             l.panels = panels;
         }
         "cards" => {
-            let b = Builder { catalog, look: look("ocean") };
+            let b = Builder {
+                catalog,
+                look: look("ocean"),
+            };
             let w = 300;
             let inner = w - 20;
             let mut cards = vec![
-                b.stacked(tr!("Processor"), 0, 0, w, vec![b.element("cpu", 0, 0, inner, &[("style", choice("graph"))])]),
+                b.stacked(
+                    tr!("Processor"),
+                    0,
+                    0,
+                    w,
+                    vec![b.element("cpu", 0, 0, inner, &[("style", choice("graph"))])],
+                ),
                 b.stacked(tr!("Memory"), 0, 0, w, vec![b.element("memory", 0, 0, inner, &[])]),
-                b.stacked(tr!("Disk"), 0, 0, w, vec![b.element("disk", 0, 0, inner, &[("io", OptValue::Bool(true))])]),
-                b.stacked(tr!("Network"), 0, 0, w, vec![b.element("network", 0, 0, inner, &[("style", choice("graph"))])]),
+                b.stacked(
+                    tr!("Disk"),
+                    0,
+                    0,
+                    w,
+                    vec![b.element("disk", 0, 0, inner, &[("io", OptValue::Bool(true))])],
+                ),
+                b.stacked(
+                    tr!("Network"),
+                    0,
+                    0,
+                    w,
+                    vec![b.element("network", 0, 0, inner, &[("style", choice("graph"))])],
+                ),
             ];
             // Grille 2 × 2, chaque rangée à la hauteur de sa plus grande carte.
             let row_h = |a: &Panel, b: &Panel| a.height.max(b.height);
@@ -169,7 +215,10 @@ pub fn layout_for(template: &str, catalog: &[Block]) -> Layout {
             l.panels = cards;
         }
         "gauges" => {
-            let b = Builder { catalog, look: look("neon") };
+            let b = Builder {
+                catalog,
+                look: look("neon"),
+            };
             let d = 120;
             let mut sources = vec!["cpu", "mem", "swap"];
             let temp = blocks::cpu_sensor().map(|s| format!("temp:{s}"));
@@ -179,7 +228,13 @@ pub fn layout_for(template: &str, catalog: &[Block]) -> Layout {
             let mut panel = Panel::new(tr!("Gauges"), 0, 0);
             b.look.apply_to_panel(&mut panel);
             for (i, src) in sources.iter().enumerate() {
-                panel.elements.push(b.element("ring", 10 + i as i32 * (d as i32 + 10), 10, d, &[("source", choice(src))]));
+                panel.elements.push(b.element(
+                    "ring",
+                    10 + i as i32 * (d as i32 + 10),
+                    10,
+                    d,
+                    &[("source", choice(src))],
+                ));
             }
             panel.fit(catalog);
             l.panels = vec![panel];
@@ -187,8 +242,20 @@ pub fn layout_for(template: &str, catalog: &[Block]) -> Layout {
         _ => {}
     }
     if !l.panels.is_empty() {
-        l.width = l.panels.iter().map(|p| p.x.max(0) as u32 + p.width).max().unwrap_or(300) + 10;
-        l.height = l.panels.iter().map(|p| p.y.max(0) as u32 + p.height).max().unwrap_or(400) + 10;
+        l.width = l
+            .panels
+            .iter()
+            .map(|p| p.x.max(0) as u32 + p.width)
+            .max()
+            .unwrap_or(300)
+            + 10;
+        l.height = l
+            .panels
+            .iter()
+            .map(|p| p.y.max(0) as u32 + p.height)
+            .max()
+            .unwrap_or(400)
+            + 10;
     }
     l
 }

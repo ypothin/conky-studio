@@ -4,7 +4,6 @@
 
 use super::*;
 
-
 /// Rectangle aux coins arrondis (même tracé que le script Lua).
 pub(super) fn rounded(cr: &Context, x: f64, y: f64, w: f64, h: f64, r: f64) {
     let r = r.min(w / 2.0).min(h / 2.0);
@@ -29,7 +28,13 @@ pub(super) fn gloss(cr: &Context, x: f64, y: f64, w: f64, h: f64, r: f64, streng
     rounded(cr, x, y, w, h, r);
     cr.clip();
     cr.rectangle(x, y, w, h / 2.0);
-    let _ = cr.set_source(linear(0.0, y, 0.0, y + h / 2.0, &[(0.0, WHITE, 0.55 * strength), (1.0, WHITE, 0.08 * strength)]));
+    let _ = cr.set_source(linear(
+        0.0,
+        y,
+        0.0,
+        y + h / 2.0,
+        &[(0.0, WHITE, 0.55 * strength), (1.0, WHITE, 0.08 * strength)],
+    ));
     let _ = cr.fill();
     let _ = cr.restore();
 }
@@ -105,7 +110,6 @@ pub(super) fn advance(cr: &Context, s: &str) -> f64 {
 // ——— Styles (mêmes règles que le script Lua) ———
 
 pub(super) type Rgba = [f64; 4];
-
 
 pub(super) fn mix(a: Rgba, b: Rgba, t: f64) -> Rgba {
     [0, 1, 2, 3].map(|i| a[i] + (b[i] - a[i]) * t)
@@ -204,7 +208,14 @@ pub(super) fn draw_bar(cr: &Context, p: &Placed, x: f64, y: f64, w: f64, h: f64,
 pub(super) fn draw_graph(cr: &Context, p: &Placed, x: f64, y: f64, w: f64, h: f64) {
     let (ac, ac2) = (layout::parse_rgba(&p.accent), layout::parse_rgba(&p.style.accent2));
     set(cr, ac, 0.1);
-    rounded(cr, x, y, w, h, if p.style.graph == GraphStyle::Columns { 0.0 } else { 3.0 });
+    rounded(
+        cr,
+        x,
+        y,
+        w,
+        h,
+        if p.style.graph == GraphStyle::Columns { 0.0 } else { 3.0 },
+    );
     let _ = cr.fill();
     // Historique d'exemple.
     let n = ((w / 3.0).max(2.0)) as usize;
@@ -222,7 +233,11 @@ pub(super) fn draw_graph(cr: &Context, p: &Placed, x: f64, y: f64, w: f64, h: f6
         let cw = (step - 1.0).max(1.0);
         for (px, py) in &pts {
             let ph = y + h - py;
-            let cc = if p.style.levels { level(p, 100.0 * ph / h, ac) } else { mix(ac, ac2, ph / h) };
+            let cc = if p.style.levels {
+                level(p, 100.0 * ph / h, ac)
+            } else {
+                mix(ac, ac2, ph / h)
+            };
             set(cr, cc, 1.0);
             cr.rectangle(px - cw / 2.0, *py, cw, ph);
             let _ = cr.fill();
@@ -337,7 +352,13 @@ pub(super) fn draw_ring(cr: &Context, p: &Placed, cx: f64, cy: f64, g: &layout::
             if g.round {
                 for (angle, colour) in [(a0, base), (a, mix(base, second, frac))] {
                     set(cr, colour, 1.0);
-                    cr.arc(cx + r * angle.cos(), cy + r * angle.sin(), g.thickness / 2.0, 0.0, 2.0 * PI);
+                    cr.arc(
+                        cx + r * angle.cos(),
+                        cy + r * angle.sin(),
+                        g.thickness / 2.0,
+                        0.0,
+                        2.0 * PI,
+                    );
                     let _ = cr.fill();
                 }
             }
@@ -474,7 +495,11 @@ pub(super) fn draw_block(cr: &Context, p: &Placed, items: &[Drawn]) {
                     let _ = cr.show_text(&g.label);
                 }
             }
-            Drawn::Rule { y: by, thickness, dotted } => {
+            Drawn::Rule {
+                y: by,
+                thickness,
+                dotted,
+            } => {
                 source(cr, &p.accent, 1.0);
                 let mid = y + by - thickness / 2.0;
                 if *dotted {

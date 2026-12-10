@@ -96,7 +96,9 @@ fn tokenize(line: &str) -> Vec<Token> {
             let (n, a) = inner.split_once(char::is_whitespace).unwrap_or((inner, ""));
             (n.to_owned(), a.trim().to_owned(), end + 1)
         } else {
-            let end = rest.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).unwrap_or(rest.len());
+            let end = rest
+                .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                .unwrap_or(rest.len());
             if end == 0 {
                 text.push('$');
                 continue;
@@ -150,7 +152,9 @@ const NET_VARS: &[&str] = &[
 /// Interface écrite en dur (`${downspeed wlp9s0}`) remplacée par `${iface}`,
 /// l'interface de la route par défaut au moment du dessin.
 fn generalize_iface(token: Token) -> Token {
-    let Token::Var { name, args, raw } = token else { return token };
+    let Token::Var { name, args, raw } = token else {
+        return token;
+    };
     let first = args.split_whitespace().next().unwrap_or("");
     let is_iface = !first.is_empty()
         && !first.starts_with('-')
@@ -173,7 +177,9 @@ fn generalize_iface(token: Token) -> Token {
 /// qui n'est pas le cas sous Fedora.)
 const SSID_COMMAND: &str = "${execi 10 iw dev ${iface} link 2>/dev/null | sed -n 's/^.*SSID: //p'}";
 fn replace_ssid_script(token: Token, dir: &Path) -> Token {
-    let Token::Var { name, args, raw } = &token else { return token };
+    let Token::Var { name, args, raw } = &token else {
+        return token;
+    };
     if !matches!(name.as_str(), "exec" | "execi" | "execp" | "execpi") {
         return token;
     }
@@ -222,7 +228,11 @@ impl Font {
             Some(s) => s * 96.0 / 72.0,
             None => 12.0 * 96.0 / 72.0,
         };
-        let family = if family.is_empty() { default.family.clone() } else { family };
+        let family = if family.is_empty() {
+            default.family.clone()
+        } else {
+            family
+        };
         Font {
             metrics: font_metrics::metrics(&family, bold),
             family,
@@ -311,9 +321,15 @@ impl Config {
         };
         let default_font = Font::new("DejaVu Sans Mono", 12.0 * 96.0 / 72.0);
         let font = get("font").map_or(default_font.clone(), |f| Font::parse(&f, &default_font));
-        let colour = get("default_color").and_then(|c| parse_colour(&c)).unwrap_or_else(|| "#ffffffff".into());
+        let colour = get("default_color")
+            .and_then(|c| parse_colour(&c))
+            .unwrap_or_else(|| "#ffffffff".into());
         let colours = std::array::from_fn(|i| get(&format!("color{i}")).and_then(|c| parse_colour(&c)));
-        let num = |key: &str| editor::config_value(src, key).and_then(|v| v.as_num()).filter(|v| *v > 0.0);
+        let num = |key: &str| {
+            editor::config_value(src, key)
+                .and_then(|v| v.as_num())
+                .filter(|v| *v > 0.0)
+        };
         let width = match (num("minimum_width"), num("maximum_width")) {
             (Some(a), Some(b)) => Some(a.max(b)),
             (a, b) => a.or(b),
@@ -423,7 +439,10 @@ fn bar_value(name: &str, args: &[&str]) -> Option<String> {
         "mixerbar" => "mixer",
         "wireless_link_bar" => "wireless_link_qual_perc",
         "nvidiabar" | "nvidiagauge" => "nvidia",
-        n => n.strip_suffix("bar").or_else(|| n.strip_suffix("gauge"))?.trim_end_matches('_'),
+        n => n
+            .strip_suffix("bar")
+            .or_else(|| n.strip_suffix("gauge"))?
+            .trim_end_matches('_'),
     };
     Some(if args.is_empty() {
         format!("${{{base}}}")
@@ -558,7 +577,10 @@ impl Reader<'_> {
                     let mut gx = (right - total).max(0.0);
                     let last = group.len() - 1;
                     for (i, (idx, w)) in group.iter().enumerate() {
-                        if let Some(Piece::Text { x, width, anchor: a, .. }) = self.pieces.get_mut(*idx) {
+                        if let Some(Piece::Text {
+                            x, width, anchor: a, ..
+                        }) = self.pieces.get_mut(*idx)
+                        {
                             *x = gx;
                             if i == last {
                                 *width = (right - gx).max(20.0);
@@ -633,7 +655,9 @@ impl Reader<'_> {
                             base += (self.font.ascent() - old).max(0.0);
                         }
                     }
-                    n if n == "color" || (n.len() == 6 && n.starts_with("color") && n[5..].parse::<usize>().is_ok()) => {
+                    n if n == "color"
+                        || (n.len() == 6 && n.starts_with("color") && n[5..].parse::<usize>().is_ok()) =>
+                    {
                         let colour = if n == "color" {
                             self.colour_of(&args)
                         } else {
@@ -691,7 +715,11 @@ impl Reader<'_> {
                     }
                     "hr" | "stippled_hr" => {
                         flush!();
-                        let h = args.split_whitespace().next().and_then(|a| a.parse().ok()).unwrap_or(1.0);
+                        let h = args
+                            .split_whitespace()
+                            .next()
+                            .and_then(|a| a.parse().ok())
+                            .unwrap_or(1.0);
                         self.pieces.push(Piece::Rule {
                             x,
                             y: base - ((self.font.ascent() / 2.0).floor() / 2.0).floor(),
@@ -705,7 +733,9 @@ impl Reader<'_> {
                         flush!();
                         self.image(&raw, &args, x, base - self.font.ascent());
                     }
-                    n if graph_value(n, &[]).is_some() || bar_value(n, &[]).is_some() && (n.ends_with("bar") || n.ends_with("gauge")) => {
+                    n if graph_value(n, &[]).is_some()
+                        || bar_value(n, &[]).is_some() && (n.ends_with("bar") || n.ends_with("gauge")) =>
+                    {
                         flush!();
                         let graph = graph_value(n, &[]).is_some();
                         let (h, w, colours, rest) = special_args(&args, graph);
@@ -822,7 +852,11 @@ pub fn convert(src: &str, dir: &Path, catalog: &[Block]) -> Result<Converted> {
         kept: Vec::new(),
     };
     let lines: Vec<&str> = body.split('\n').collect();
-    let n = if body.ends_with('\n') { lines.len() - 1 } else { lines.len() };
+    let n = if body.ends_with('\n') {
+        lines.len() - 1
+    } else {
+        lines.len()
+    };
     for line in &lines[..n] {
         reader.line(line);
     }
@@ -840,7 +874,9 @@ pub fn convert(src: &str, dir: &Path, catalog: &[Block]) -> Result<Converted> {
                 font,
                 colour,
             } => {
-                let Some(mut e) = element(catalog, "text") else { continue };
+                let Some(mut e) = element(catalog, "text") else {
+                    continue;
+                };
                 e.set_value("text", OptValue::Text(raw.clone()));
                 e.set_value("bold", OptValue::Bool(font.bold));
                 let align = if *anchor == 1.0 {
@@ -871,13 +907,19 @@ pub fn convert(src: &str, dir: &Path, catalog: &[Block]) -> Result<Converted> {
                 max,
                 colours,
             } => {
-                let Some(mut e) = element(catalog, "meter") else { continue };
+                let Some(mut e) = element(catalog, "meter") else {
+                    continue;
+                };
                 e.set_value("value", OptValue::Text(value.clone()));
                 e.set_value("kind", OptValue::Choice(if *graph { "graph" } else { "bar" }.into()));
                 if *graph {
                     e.set_value("max", OptValue::Number(*max as i64));
                     e.style.graph_height = *h;
-                    e.style.graph = if colours.1.is_some() { GraphStyle::Columns } else { GraphStyle::Area };
+                    e.style.graph = if colours.1.is_some() {
+                        GraphStyle::Columns
+                    } else {
+                        GraphStyle::Area
+                    };
                 } else {
                     e.style.bar_height = *h;
                     e.style.bar = BarStyle::Flat;
@@ -894,9 +936,21 @@ pub fn convert(src: &str, dir: &Path, catalog: &[Block]) -> Result<Converted> {
                 bottom = bottom.max(y + h + 2.0);
                 e
             }
-            Piece::Rule { x, y, w, h, dotted, colour } => {
-                let Some(mut e) = element(catalog, "rule") else { continue };
-                e.set_value("kind", OptValue::Choice(if *dotted { "stippled" } else { "line" }.into()));
+            Piece::Rule {
+                x,
+                y,
+                w,
+                h,
+                dotted,
+                colour,
+            } => {
+                let Some(mut e) = element(catalog, "rule") else {
+                    continue;
+                };
+                e.set_value(
+                    "kind",
+                    OptValue::Choice(if *dotted { "stippled" } else { "line" }.into()),
+                );
                 e.set_value("height", OptValue::Number(h.round().clamp(1.0, 10.0) as i64));
                 e.size = 4.0;
                 e.accent = colour.clone();
@@ -906,7 +960,9 @@ pub fn convert(src: &str, dir: &Path, catalog: &[Block]) -> Result<Converted> {
                 e
             }
             Piece::Image { x, y, w, h, path } => {
-                let Some(mut e) = element(catalog, "image") else { continue };
+                let Some(mut e) = element(catalog, "image") else {
+                    continue;
+                };
                 e.set_value("path", OptValue::Text(path.clone()));
                 e.set_value("height", OptValue::Number(h.round().max(1.0) as i64));
                 e.x = x.round() as i32;
@@ -980,7 +1036,10 @@ pub fn convert(src: &str, dir: &Path, catalog: &[Block]) -> Result<Converted> {
 /// `<fichier>.text.bak`, puis `.text-2.bak`… (jamais à travers un lien).
 pub fn backup(path: &Path) -> Result<std::path::PathBuf> {
     use std::io::Write;
-    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let mut candidate = path.with_file_name(format!("{name}.text.bak"));
     let mut n = 2;
     while candidate.symlink_metadata().is_ok() {
@@ -988,7 +1047,11 @@ pub fn backup(path: &Path) -> Result<std::path::PathBuf> {
         n += 1;
     }
     let data = fs::read(path)?;
-    fs::OpenOptions::new().write(true).create_new(true).open(&candidate)?.write_all(&data)?;
+    fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&candidate)?
+        .write_all(&data)?;
     Ok(candidate)
 }
 
@@ -1103,20 +1166,38 @@ ${color1}A ${color1}B
         assert!(t.contains(&"A B".to_owned()), "{t:?}");
         assert!(t.contains(&"Down ${downspeed ${iface}}".to_owned()), "{t:?}");
         assert!(t.contains(&"${if_up ${iface}}up${endif}".to_owned()), "{t:?}");
-        assert!(t.contains(&"${if_running mpd}${mpd_artist}${endif}".to_owned()), "{t:?}");
-        assert!(t.contains(&"${if_running mpd}${else}No music${endif}".to_owned()), "{t:?}");
+        assert!(
+            t.contains(&"${if_running mpd}${mpd_artist}${endif}".to_owned()),
+            "{t:?}"
+        );
+        assert!(
+            t.contains(&"${if_running mpd}${else}No music${endif}".to_owned()),
+            "{t:?}"
+        );
 
         let els = &c.layout.panels[0].elements;
-        let cpu = els.iter().find(|e| e.values.get("text") == Some(&OptValue::Text("CPU ${cpu}%".into()))).unwrap();
+        let cpu = els
+            .iter()
+            .find(|e| e.values.get("text") == Some(&OptValue::Text("CPU ${cpu}%".into())))
+            .unwrap();
         assert_eq!(cpu.x, 14);
         assert_eq!(cpu.colour, "#5105dbff");
-        let mem = els.iter().find(|e| e.values.get("text") == Some(&OptValue::Text("${mem}".into()))).unwrap();
+        let mem = els
+            .iter()
+            .find(|e| e.values.get("text") == Some(&OptValue::Text("${mem}".into())))
+            .unwrap();
         assert_eq!(mem.colour, "#ff0000ff");
         assert_eq!(mem.values.get("align"), Some(&OptValue::Choice("right".into())));
         assert_eq!(mem.x as u32 + mem.width, 300);
         // Plusieurs morceaux après ${alignr} : à la suite, le dernier au bord.
-        let date = els.iter().find(|e| e.values.get("text") == Some(&OptValue::Text("${time %x}".into()))).unwrap();
-        let day = els.iter().find(|e| e.values.get("text") == Some(&OptValue::Text("${time %a}".into()))).unwrap();
+        let date = els
+            .iter()
+            .find(|e| e.values.get("text") == Some(&OptValue::Text("${time %x}".into())))
+            .unwrap();
+        let day = els
+            .iter()
+            .find(|e| e.values.get("text") == Some(&OptValue::Text("${time %a}".into())))
+            .unwrap();
         assert!(day.x < date.x, "{} {}", day.x, date.x);
         assert_eq!(date.x as u32 + date.width, 280);
         assert_eq!(day.values.get("align"), Some(&OptValue::Choice("left".into())));
@@ -1125,12 +1206,24 @@ ${color1}A ${color1}B
         assert!(clock.size > 59.0 && clock.size < 61.0, "{}", clock.size);
         assert_eq!(clock.values.get("bold"), Some(&OptValue::Bool(true)));
 
-        let graph = els.iter().find(|e| e.values.get("kind") == Some(&OptValue::Choice("graph".into()))).unwrap();
-        assert_eq!(graph.values.get("value"), Some(&OptValue::Text("${downspeedf ${iface}}".into())));
+        let graph = els
+            .iter()
+            .find(|e| e.values.get("kind") == Some(&OptValue::Choice("graph".into())))
+            .unwrap();
+        assert_eq!(
+            graph.values.get("value"),
+            Some(&OptValue::Text("${downspeedf ${iface}}".into()))
+        );
         assert_eq!((graph.x, graph.width, graph.style.graph_height), (172, 110, 24.0));
         assert_eq!(graph.style.accent2, "#ff1493ff");
-        let bar = els.iter().find(|e| e.values.get("kind") == Some(&OptValue::Choice("bar".into()))).unwrap();
-        assert_eq!(bar.values.get("value"), Some(&OptValue::Text("${fs_used_perc /home}".into())));
+        let bar = els
+            .iter()
+            .find(|e| e.values.get("kind") == Some(&OptValue::Choice("bar".into())))
+            .unwrap();
+        assert_eq!(
+            bar.values.get("value"),
+            Some(&OptValue::Text("${fs_used_perc /home}".into()))
+        );
         assert!(els.iter().any(|e| e.kind == "rule"));
 
         // Le texte est vidé, la largeur maximale retirée, la config reste valide.
@@ -1149,13 +1242,14 @@ ${color1}A ${color1}B
     #[test]
     fn ssid_scripts_become_a_variable() {
         let tmp = tempfile::tempdir().unwrap();
-        fs::write(tmp.path().join("ssid"), "#!/bin/bash\nSSID_NAME=$(/sbin/iwgetid -r)\necho $SSID_NAME\n").unwrap();
+        fs::write(
+            tmp.path().join("ssid"),
+            "#!/bin/bash\nSSID_NAME=$(/sbin/iwgetid -r)\necho $SSID_NAME\n",
+        )
+        .unwrap();
         let src = "conky.text = [[\nWifi: ${execi 5 ./ssid} ${execi 5 ./other}\n]]";
         let c = convert(src, tmp.path(), &blocks::catalog()).unwrap();
-        assert_eq!(
-            texts(&c),
-            vec![format!("Wifi: {SSID_COMMAND} ${{execi 5 ./other}}")]
-        );
+        assert_eq!(texts(&c), vec![format!("Wifi: {SSID_COMMAND} ${{execi 5 ./other}}")]);
     }
 
     #[test]
@@ -1167,9 +1261,14 @@ ${color1}A ${color1}B
         png.extend(3u32.to_be_bytes());
         fs::write(tmp.path().join("bg.png"), &png).unwrap();
         fs::write(tmp.path().join("photo.jpg"), "").unwrap();
-        let src = "conky.text = [[\n${image bg.png -p 0,135 -s 300x461}${image bg.png -p 5,5}\n${image photo.jpg -p 1,1}\n]]";
+        let src =
+            "conky.text = [[\n${image bg.png -p 0,135 -s 300x461}${image bg.png -p 5,5}\n${image photo.jpg -p 1,1}\n]]";
         let c = convert(src, tmp.path(), &blocks::catalog()).unwrap();
-        let imgs: Vec<&Placed> = c.layout.panels[0].elements.iter().filter(|e| e.kind == "image").collect();
+        let imgs: Vec<&Placed> = c.layout.panels[0]
+            .elements
+            .iter()
+            .filter(|e| e.kind == "image")
+            .collect();
         assert_eq!(imgs.len(), 2);
         assert_eq!((imgs[0].x, imgs[0].y, imgs[0].width), (0, 135, 300));
         assert_eq!(imgs[0].values.get("height"), Some(&OptValue::Number(461)));

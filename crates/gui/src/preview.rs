@@ -103,10 +103,7 @@ pub fn row(
         .wrap(true)
         .css_classes(["dim-label", "caption"])
         .build();
-    let area = gtk::DrawingArea::builder()
-        .content_height(170)
-        .hexpand(true)
-        .build();
+    let area = gtk::DrawingArea::builder().content_height(170).hexpand(true).build();
     let content = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .spacing(6)
@@ -115,7 +112,10 @@ pub fn row(
         .margin_start(12)
         .margin_end(12)
         .build();
-    let title = gtk::Label::builder().label(tr!("Place with the mouse")).xalign(0.0).build();
+    let title = gtk::Label::builder()
+        .label(tr!("Place with the mouse"))
+        .xalign(0.0)
+        .build();
     content.append(&title);
     content.append(&hint);
     content.append(&area);
@@ -165,11 +165,7 @@ pub fn row(
         let (s, area) = (state.clone(), area.clone());
         drag.connect_drag_begin(move |gesture, x, y| {
             let mut st = s.borrow_mut();
-            let layout = Layout::new(
-                &st.monitors,
-                f64::from(area.width()),
-                f64::from(area.height()),
-            );
+            let layout = Layout::new(&st.monitors, f64::from(area.width()), f64::from(area.height()));
             let hit = match (layout, &st.widget) {
                 (Some(layout), Some(w)) => {
                     let (rx, ry, rw, rh) = hit_box(layout.rect(w, st.offset));
@@ -202,11 +198,7 @@ pub fn row(
             let new_gaps = {
                 let mut st = s.borrow_mut();
                 let Some(alignment) = st.alignment else { return };
-                let Some(layout) = Layout::new(
-                    &st.monitors,
-                    f64::from(area.width()),
-                    f64::from(area.height()),
-                ) else {
+                let Some(layout) = Layout::new(&st.monitors, f64::from(area.width()), f64::from(area.height())) else {
                     return;
                 };
                 st.offset = ((ox / layout.scale).round() as i32, (oy / layout.scale).round() as i32);
@@ -260,10 +252,8 @@ pub fn row(
                 hint.set_label(&match (&st.widget, st.monitors.is_empty()) {
                     (_, true) => tr!("Preview unavailable: no X server (XWayland) reachable."),
                     (None, false) => tr!("Start the widget to place it with the mouse."),
-                    (Some(_), false) => tr!(
-                        "Drag the blue rectangle: the widget moves on screen. \
-                         Offsets are counted from the edge chosen in “Position”."
-                    ),
+                    (Some(_), false) => tr!("Drag the blue rectangle: the widget moves on screen. \
+                         Offsets are counted from the edge chosen in “Position”."),
                 });
             }
             area.queue_draw();

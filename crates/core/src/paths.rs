@@ -67,7 +67,9 @@ pub(crate) fn find_broken(src: &str, bases: &[PathBuf], home: &Path) -> Vec<Brok
             if original.exists() {
                 continue;
             }
-            let Some(base) = bases.iter().find(|b| b.join(rest).exists()) else { continue };
+            let Some(base) = bases.iter().find(|b| b.join(rest).exists()) else {
+                continue;
+            };
             found.push(Broken {
                 range: start..rest_start,
                 original: src[start..rest_start + rest_len].to_owned(),
@@ -156,7 +158,11 @@ mod tests {
         let broken = find_broken(src, std::slice::from_ref(&theme), &home);
         assert_eq!(broken.len(), 3, "{broken:?}");
         // « ~/conky/<thème>/… » aussi, sans confondre avec « ~/.config/conky/ ».
-        let other = find_broken("lua_load = '~/conky/Mimosa/scripts/rings.lua'", std::slice::from_ref(&theme), &home);
+        let other = find_broken(
+            "lua_load = '~/conky/Mimosa/scripts/rings.lua'",
+            std::slice::from_ref(&theme),
+            &home,
+        );
         assert_eq!(other.len(), 1, "{other:?}");
         let out = fix_text(src, &broken);
         let t = theme.display();

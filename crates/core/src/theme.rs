@@ -86,7 +86,11 @@ pub fn is_template(content: &str) -> bool {
             .or_else(|| l.strip_prefix("#{{"))
             .and_then(|r| r.strip_suffix("}}"))
             .map(str::trim);
-        inner.is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_'))
+        inner.is_some_and(|n| {
+            !n.is_empty()
+                && n.chars()
+                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+        })
     })
 }
 
@@ -134,13 +138,7 @@ pub fn scan_dir(dir: &Path, name_root: &Path) -> Vec<Theme> {
         .follow_links(true)
         .into_iter()
         // Le dossier de départ est toujours parcouru, même s'il est temporaire.
-        .filter_entry(|e| {
-            e.depth() == 0
-                || !e
-                    .file_name()
-                .to_str()
-                .is_some_and(|n| n.starts_with(IMPORT_TMP_PREFIX))
-        })
+        .filter_entry(|e| e.depth() == 0 || !e.file_name().to_str().is_some_and(|n| n.starts_with(IMPORT_TMP_PREFIX)))
         .filter_map(|e| e.ok())
         .filter(|e| e.file_type().is_file() && !is_backup(e.path()))
         .filter_map(|e| load(e.path(), name_for(e.path(), name_root)))
@@ -186,10 +184,7 @@ pub fn find(themes: &[Theme], query: &str) -> Result<Theme> {
     if let Some(t) = themes.iter().find(|t| t.name.to_lowercase() == q) {
         return Ok(t.clone());
     }
-    let matches: Vec<&Theme> = themes
-        .iter()
-        .filter(|t| t.name.to_lowercase().contains(&q))
-        .collect();
+    let matches: Vec<&Theme> = themes.iter().filter(|t| t.name.to_lowercase().contains(&q)).collect();
     match matches.as_slice() {
         [] => Err(Error::ThemeNotFound(query.to_owned())),
         [one] => Ok((*one).clone()),
@@ -206,8 +201,12 @@ mod tests {
 
     #[test]
     fn templates_are_not_themes() {
-        assert!(is_template("conky.config = {\n--{{ COLOR0 }}\n}\nconky.text = [[\n#{{ CPU }}\n]]"));
-        assert!(!is_template("conky.config = {}\nconky.text = [[\n${cpu} {{ not a marker }}\n]]"));
+        assert!(is_template(
+            "conky.config = {\n--{{ COLOR0 }}\n}\nconky.text = [[\n#{{ CPU }}\n]]"
+        ));
+        assert!(!is_template(
+            "conky.config = {}\nconky.text = [[\n${cpu} {{ not a marker }}\n]]"
+        ));
         assert!(!is_template("#{{ lower }}"));
     }
 

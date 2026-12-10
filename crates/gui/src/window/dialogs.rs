@@ -3,14 +3,18 @@
 use super::*;
 
 impl Ui {
-
     /// Nouveau thème : nom et modèle, puis ouverture dans l'éditeur.
     pub(super) fn new_theme_dialog(self: &Rc<Self>) {
         let dialog = adw::AlertDialog::new(
             Some(&tr!("New theme")),
-            Some(&tr!("The theme is created in your themes folder and opens in the editor.")),
+            Some(&tr!(
+                "The theme is created in your themes folder and opens in the editor."
+            )),
         );
-        let name = adw::EntryRow::builder().title(tr!("Name")).text(tr!("My theme")).build();
+        let name = adw::EntryRow::builder()
+            .title(tr!("Name"))
+            .text(tr!("My theme"))
+            .build();
         let names = adw::PreferencesGroup::new();
         names.add(&name);
         let models = adw::PreferencesGroup::builder().title(tr!("Start from")).build();
@@ -103,7 +107,9 @@ impl Ui {
     pub(super) fn choose_import_file(self: &Rc<Self>) {
         let filter = gtk::FileFilter::new();
         filter.set_name(Some(&tr!("Conky themes (archives and configs)")));
-        for suffix in ["zip", "tar", "gz", "tgz", "bz2", "tbz", "tbz2", "xz", "txz", "7z", "conf", "conkyrc"] {
+        for suffix in [
+            "zip", "tar", "gz", "tgz", "bz2", "tbz", "tbz2", "xz", "txz", "7z", "conf", "conkyrc",
+        ] {
             filter.add_suffix(suffix);
         }
         let all = gtk::FileFilter::new();
@@ -122,9 +128,10 @@ impl Ui {
             .build()
             .open(Some(&self.window), gio::Cancellable::NONE, move |res| {
                 if let (Ok(file), Some(ui)) = (res, weak.upgrade())
-                    && let Some(path) = file.path() {
-                        ui.import_path(path);
-                    }
+                    && let Some(path) = file.path()
+                {
+                    ui.import_path(path);
+                }
             });
     }
 
@@ -183,7 +190,12 @@ impl Ui {
                 if f.line == 0 {
                     body.push_str(&format!("\n• {}: {}", f.file.display(), i18n::gettext(f.what)));
                 } else {
-                    body.push_str(&format!("\n• {}:{} — {}", f.file.display(), f.line, i18n::gettext(f.what)));
+                    body.push_str(&format!(
+                        "\n• {}:{} — {}",
+                        f.file.display(),
+                        f.line,
+                        i18n::gettext(f.what)
+                    ));
                 }
             }
             if report.findings.len() > 8 {
@@ -203,10 +215,7 @@ impl Ui {
             ));
         }
 
-        let dialog = adw::AlertDialog::new(
-            Some(&tr!("Theme “{}” imported", report.name)),
-            Some(&body),
-        );
+        let dialog = adw::AlertDialog::new(Some(&tr!("Theme “{}” imported", report.name)), Some(&body));
         if !report.fonts.is_empty() {
             dialog.add_response("fonts", &tr!("Install the fonts"));
             dialog.set_response_appearance("fonts", adw::ResponseAppearance::Suggested);

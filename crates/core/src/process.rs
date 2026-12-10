@@ -24,8 +24,8 @@ use nix::sys::signal::{Signal, kill};
 use nix::unistd::Pid;
 
 use crate::backend::{Backend, ConkyEnv, LaunchOptions};
-use crate::theme_config;
 use crate::theme::{ConfigFormat, Theme};
+use crate::theme_config;
 use crate::{Error, Result};
 
 const SOURCE_MARKER: &str = "-- conky-studio-source: ";
@@ -218,11 +218,7 @@ pub fn refresh(theme: &Theme, backend: Backend, opts: &LaunchOptions) -> Result<
 /// lancé, config 1.9, mode brut, ou instance lancée hors de conky-studio.
 pub fn reload(theme: &Theme, backend: Backend, opts: &LaunchOptions, raw: bool) -> Result<bool> {
     let instances = instances_of(theme);
-    if raw
-        || theme.format == ConfigFormat::Legacy
-        || instances.is_empty()
-        || instances.iter().any(|r| !r.managed)
-    {
+    if raw || theme.format == ConfigFormat::Legacy || instances.is_empty() || instances.iter().any(|r| !r.managed) {
         return Ok(false);
     }
     write_wrapper(theme, backend, opts)?;
@@ -250,13 +246,7 @@ pub fn start(theme: &Theme, backend: Backend, opts: &LaunchOptions, raw: bool) -
 /// Comme [`start`], avec conky lancé depuis le dossier `cwd` (celui du thème
 /// d'origine quand on lance une copie de travail : ses chemins relatifs
 /// restent valides).
-pub fn start_in(
-    theme: &Theme,
-    backend: Backend,
-    opts: &LaunchOptions,
-    raw: bool,
-    cwd: &Path,
-) -> Result<u32> {
+pub fn start_in(theme: &Theme, backend: Backend, opts: &LaunchOptions, raw: bool, cwd: &Path) -> Result<u32> {
     if is_running(theme) {
         return Err(Error::AlreadyRunning(theme.name.clone()));
     }
@@ -333,11 +323,7 @@ pub fn running() -> Vec<RunningConky> {
                 },
                 None => (None, false),
             };
-            Some(RunningConky {
-                pid,
-                config,
-                managed,
-            })
+            Some(RunningConky { pid, config, managed })
         })
         .collect()
 }
@@ -353,9 +339,11 @@ fn config_arg(args: &[String]) -> Option<String> {
             return Some(v.to_owned());
         }
         if let Some(v) = arg.strip_prefix("-c")
-            && !v.is_empty() && !arg.starts_with("--") {
-                return Some(v.to_owned());
-            }
+            && !v.is_empty()
+            && !arg.starts_with("--")
+        {
+            return Some(v.to_owned());
+        }
     }
     None
 }
@@ -445,11 +433,7 @@ mod tests {
             path: PathBuf::from("/home/u/.conky/t.conf"),
             format: ConfigFormat::Lua,
         };
-        let lua = wrapper_content(
-            &theme,
-            Backend::XWayland { gnome: true },
-            &LaunchOptions::default(),
-        );
+        let lua = wrapper_content(&theme, Backend::XWayland { gnome: true }, &LaunchOptions::default());
         assert!(lua.starts_with("-- conky-studio-source: /home/u/.conky/t.conf\n"));
         assert!(lua.contains("dofile([[/home/u/.conky/t.conf]])"));
         assert!(lua.contains("conky.config.own_window_type = 'normal'"));

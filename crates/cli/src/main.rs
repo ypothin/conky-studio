@@ -7,8 +7,8 @@ use conky_studio_core::backend::{self, Alignment, Backend, Layer};
 use conky_studio_core::convert;
 use conky_studio_core::history;
 use conky_studio_core::i18n;
-use conky_studio_core::preview;
 use conky_studio_core::manager::{self, Applied, Launched};
+use conky_studio_core::preview;
 use conky_studio_core::process;
 use conky_studio_core::settings::{Settings, WidgetSettings};
 use conky_studio_core::{n_, tr, trn};
@@ -35,7 +35,8 @@ const HELP_SHOW_OR_CHANGE_A: &str = n_!("Show or change a theme's settings (appl
 const HELP_STOP_A_THEME_AND: &str = n_!("Stop a theme (and remove it from `restore`), or all with --all");
 const HELP_STOP_EVERY_RUNNING_CONKY: &str = n_!("Stop every running conky");
 const HELP_START_ALL_ENABLED_WIDGETS: &str = n_!("Start all enabled widgets with their settings");
-const HELP_IMPORT_A_THEME_ARCHIVE: &str = n_!("Import a theme: archive (zip, tar.gz, tar.xz, tar.bz2, 7z), folder or config");
+const HELP_IMPORT_A_THEME_ARCHIVE: &str =
+    n_!("Import a theme: archive (zip, tar.gz, tar.xz, tar.bz2, 7z), folder or config");
 const HELP_FILE_OR_FOLDER_TO: &str = n_!("File or folder to import");
 const HELP_ALSO_INSTALL_THE_FONTS: &str = n_!("Also install the fonts shipped with the theme");
 const HELP_CONVERT_A_CONFIG_FROM: &str = n_!("Convert a config from the old syntax (1.9) to the Lua syntax (1.10+)");
@@ -44,18 +45,24 @@ const HELP_DELETE_AN_IMPORTED_THEME: &str = n_!("Delete an imported theme (stops
 const HELP_LIST_RUNNING_CONKY_INSTANCES: &str = n_!("List running conky instances");
 const HELP_MANAGE_STARTING_THE_WIDGETS: &str = n_!("Manage starting the widgets automatically at login");
 const HELP_ENABLE_AUTOSTART_RUNS_RESTORE: &str = n_!("Enable autostart (runs `restore` at every login)");
-const HELP_METHOD_SYSTEMD_USER_SERVICE: &str = n_!("Method: systemd (user service: GNOME, KDE…) or xdg (.desktop file: Xfce, MATE, Cinnamon…); detected by default");
+const HELP_METHOD_SYSTEMD_USER_SERVICE: &str = n_!(
+    "Method: systemd (user service: GNOME, KDE…) or xdg (.desktop file: Xfce, MATE, Cinnamon…); detected by default"
+);
 const HELP_DISABLE_AUTOSTART_RUNNING_WIDGETS: &str = n_!("Disable autostart (running widgets keep running)");
 const HELP_SHOW_THE_AUTOSTART_STATUS: &str = n_!("Show the autostart status");
-const HELP_DISPLAY_LAYER_DESKTOP_BELOW: &str = n_!("Display layer: desktop (below windows) or above (always visible, clicks pass through)");
-const HELP_SCREEN_TO_SHOW_THE: &str = n_!("Screen to show the widget on, numbered from 0 (same order as `xrandr --listmonitors`)");
+const HELP_DISPLAY_LAYER_DESKTOP_BELOW: &str =
+    n_!("Display layer: desktop (below windows) or above (always visible, clicks pass through)");
+const HELP_SCREEN_TO_SHOW_THE: &str =
+    n_!("Screen to show the widget on, numbered from 0 (same order as `xrandr --listmonitors`)");
 const HELP_LET_CONKY_CHOOSE_THE: &str = n_!("Let conky choose the screen (forget --screen)");
-const HELP_START_THE_CONFIG_AS: &str = n_!("Start the config as is, without adapting it (ignores --layer and --screen)");
+const HELP_START_THE_CONFIG_AS: &str =
+    n_!("Start the config as is, without adapting it (ignores --layer and --screen)");
 const HELP_CANCEL_RAW: &str = n_!("Cancel --raw");
 const HELP_POSITION_OF_THE_WIDGET: &str = n_!("Position of the widget on the screen");
 const HELP_HORIZONTAL_OFFSET_FROM_THE: &str = n_!("Horizontal offset from the edge, in pixels");
 const HELP_VERTICAL_OFFSET_FROM_THE: &str = n_!("Vertical offset from the edge, in pixels");
-const HELP_BACKGROUND_OPACITY_FROM_TRANSPARENT: &str = n_!("Background opacity, from 0 (transparent) to 100 (opaque); text stays opaque");
+const HELP_BACKGROUND_OPACITY_FROM_TRANSPARENT: &str =
+    n_!("Background opacity, from 0 (transparent) to 100 (opaque); text stays opaque");
 const HELP_GO_BACK_TO_THE: &str = n_!("Go back to the theme's position and transparency");
 
 #[derive(Parser)]
@@ -349,12 +356,12 @@ fn localize(mut cmd: clap::Command) -> clap::Command {
     // clap wants a &'static str here: translated once, for the whole process.
     static COMMANDS: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
     let heading = *COMMANDS.get_or_init(|| Box::leak(tr!("Commands").into_boxed_str()));
-    cmd = cmd.subcommand_help_heading(heading).mut_args(|arg| {
-        match arg.get_help().map(|h| h.to_string()) {
+    cmd = cmd
+        .subcommand_help_heading(heading)
+        .mut_args(|arg| match arg.get_help().map(|h| h.to_string()) {
             Some(help) => arg.help(i18n::gettext(&help)),
             None => arg,
-        }
-    });
+        });
     let names: Vec<String> = cmd.get_subcommands().map(|c| c.get_name().to_owned()).collect();
     for name in names {
         cmd = cmd.mut_subcommand(name, localize);
@@ -478,7 +485,9 @@ fn detect() -> Result<()> {
         if gnome {
             println!(
                 "ℹ {}",
-                tr!("GNOME: with the “desktop” layer, widgets are hidden as soon as a window covers them. Use `--layer above` to keep them visible.")
+                tr!(
+                    "GNOME: with the “desktop” layer, widgets are hidden as soon as a window covers them. Use `--layer above` to keep them visible."
+                )
             );
         }
     }
@@ -591,7 +600,13 @@ fn stop(query: Option<&str>, all: bool) -> Result<()> {
         0 => println!("{}", tr!("“{}” was not running", t.name)),
         n => println!(
             "✓ {}",
-            trn!("“{}” stopped ({} instance)", "“{}” stopped ({} instances)", n, t.name, n)
+            trn!(
+                "“{}” stopped ({} instance)",
+                "“{}” stopped ({} instances)",
+                n,
+                t.name,
+                n
+            )
         ),
     }
     if stopped.was_enabled {
@@ -608,7 +623,10 @@ fn restore() -> Result<()> {
     }
     for (t, w, launched) in &report.started {
         print_warnings(launched);
-        println!("✓ {}", tr!("“{}” started (PID {}, {})", t.name, launched.pid, describe(w)));
+        println!(
+            "✓ {}",
+            tr!("“{}” started (PID {}, {})", t.name, launched.pid, describe(w))
+        );
     }
     for (path, err) in &report.failed {
         eprintln!("✗ {}: {err}", pretty(path));
@@ -647,7 +665,11 @@ fn status() -> Result<()> {
             .as_deref()
             .map(pretty)
             .unwrap_or_else(|| tr!("(default config)"));
-        let tag = if r.managed { "conky-studio".to_owned() } else { tr!("external") };
+        let tag = if r.managed {
+            "conky-studio".to_owned()
+        } else {
+            tr!("external")
+        };
         let details = r
             .config
             .as_deref()
@@ -677,7 +699,9 @@ fn autostart_enable(method: Option<Method>) -> Result<()> {
     if is_build_output(&exe) {
         eprintln!(
             "⚠ {}",
-            tr!("This program is a build output (target/ folder): it can disappear with `cargo clean`. Install conky-studio (./install.sh), then run `conky-studio autostart enable` again.")
+            tr!(
+                "This program is a build output (target/ folder): it can disappear with `cargo clean`. Install conky-studio (./install.sh), then run `conky-studio autostart enable` again."
+            )
         );
     }
     let settings = Settings::load()?;
@@ -707,7 +731,10 @@ fn autostart_status() -> Result<()> {
     let st = autostart::status()?;
     if !st.is_enabled() && st.unit_file.is_none() {
         println!("{}", tr!("Autostart: disabled"));
-        println!("  {}", tr!("recommended method here: {}", autostart::recommended_method()));
+        println!(
+            "  {}",
+            tr!("recommended method here: {}", autostart::recommended_method())
+        );
         return Ok(());
     }
     if st.is_enabled() {
@@ -738,7 +765,10 @@ fn autostart_status() -> Result<()> {
 
 fn import_theme(path: &Path, fonts: bool) -> Result<()> {
     let report = manager::import_theme(path)?;
-    println!("✓ {}", tr!("Theme “{}” imported into {}", report.name, pretty(&report.dir)));
+    println!(
+        "✓ {}",
+        tr!("Theme “{}” imported into {}", report.name, pretty(&report.dir))
+    );
     for c in &report.configs {
         println!("  {}", tr!("config: {}", c.name));
     }
@@ -815,18 +845,26 @@ fn theme_history(query: &str, restore: Option<&str>) -> Result<()> {
     }
     let versions = history::list(&t.path)?;
     if versions.is_empty() {
-        println!("{}", tr!("No saved version yet: versions are kept each time the theme is saved in the editor."));
+        println!(
+            "{}",
+            tr!("No saved version yet: versions are kept each time the theme is saved in the editor.")
+        );
         return Ok(());
     }
     for v in versions {
-        let layout = if v.has_layout { format!("  ({})", tr!("with layout")) } else { String::new() };
+        let layout = if v.has_layout {
+            format!("  ({})", tr!("with layout"))
+        } else {
+            String::new()
+        };
         println!("{}  {}{layout}", v.id, history::local_time(v.time));
     }
     Ok(())
 }
 
 fn version_time(id: &str) -> String {
-    id.parse::<u64>().map_or_else(|_| id.to_owned(), |ms| history::local_time(ms / 1000))
+    id.parse::<u64>()
+        .map_or_else(|_| id.to_owned(), |ms| history::local_time(ms / 1000))
 }
 
 fn export_theme(query: &str, file: &Path) -> Result<()> {
@@ -835,7 +873,10 @@ fn export_theme(query: &str, file: &Path) -> Result<()> {
         bail!(tr!("{} already exists: choose another file", pretty(file)));
     }
     let n = manager::export_theme(&t, file)?;
-    println!("✓ {}", trn!("{} file exported to {}", "{} files exported to {}", n, n, pretty(file)));
+    println!(
+        "✓ {}",
+        trn!("{} file exported to {}", "{} files exported to {}", n, n, pretty(file))
+    );
     Ok(())
 }
 
@@ -882,7 +923,10 @@ fn convert_theme(query: &str, output: Option<&Path>) -> Result<()> {
     println!("  {}", tr!("original saved as: {}", pretty(&converted.backup)));
     if let Some(launched) = &converted.restarted {
         print_warnings(launched);
-        println!("  {}", tr!("widget restarted with the new config (PID {})", launched.pid));
+        println!(
+            "  {}",
+            tr!("widget restarted with the new config (PID {})", launched.pid)
+        );
     }
     Ok(())
 }

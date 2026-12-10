@@ -13,10 +13,10 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use conky_studio_core::blocks::{self, Block};
-use conky_studio_core::layout::{self, Layout};
 use conky_studio_core::editor::{self, ConfigValue, Session};
-use conky_studio_core::theme::Theme;
+use conky_studio_core::layout::{self, Layout};
 use conky_studio_core::text_import;
+use conky_studio_core::theme::Theme;
 use conky_studio_core::theme_config;
 use conky_studio_core::{i18n, n_, tr, trn};
 use gtk::{gdk, glib, pango};
@@ -62,7 +62,11 @@ const GROUPS: &[(&str, &[Spec])] = &[
     (
         n_!("General"),
         &[
-            spec("update_interval", n_!("Refresh interval (seconds)"), Kind::Num(0.1, 3600.0, 0.5, 1, 3.0)),
+            spec(
+                "update_interval",
+                n_!("Refresh interval (seconds)"),
+                Kind::Num(0.1, 3600.0, 0.5, 1, 3.0),
+            ),
             spec("double_buffer", n_!("Double buffering (no flicker)"), Kind::Bool(false)),
             spec("uppercase", n_!("Text in uppercase"), Kind::Bool(false)),
             spec("short_units", n_!("Short units (G instead of GiB)"), Kind::Bool(false)),
@@ -71,11 +75,31 @@ const GROUPS: &[(&str, &[Spec])] = &[
     (
         n_!("Size and margins"),
         &[
-            spec("minimum_width", n_!("Minimum width"), Kind::Num(0.0, 8000.0, 1.0, 0, 0.0)),
-            spec("minimum_height", n_!("Minimum height"), Kind::Num(0.0, 8000.0, 1.0, 0, 0.0)),
-            spec("maximum_width", n_!("Maximum width (0: no limit)"), Kind::Num(0.0, 8000.0, 1.0, 0, 0.0)),
-            spec("border_inner_margin", n_!("Inner margin"), Kind::Num(0.0, 500.0, 1.0, 0, 3.0)),
-            spec("border_outer_margin", n_!("Outer margin"), Kind::Num(0.0, 500.0, 1.0, 0, 1.0)),
+            spec(
+                "minimum_width",
+                n_!("Minimum width"),
+                Kind::Num(0.0, 8000.0, 1.0, 0, 0.0),
+            ),
+            spec(
+                "minimum_height",
+                n_!("Minimum height"),
+                Kind::Num(0.0, 8000.0, 1.0, 0, 0.0),
+            ),
+            spec(
+                "maximum_width",
+                n_!("Maximum width (0: no limit)"),
+                Kind::Num(0.0, 8000.0, 1.0, 0, 0.0),
+            ),
+            spec(
+                "border_inner_margin",
+                n_!("Inner margin"),
+                Kind::Num(0.0, 500.0, 1.0, 0, 3.0),
+            ),
+            spec(
+                "border_outer_margin",
+                n_!("Outer margin"),
+                Kind::Num(0.0, 500.0, 1.0, 0, 1.0),
+            ),
             spec("border_width", n_!("Border width"), Kind::Num(0.0, 100.0, 1.0, 0, 1.0)),
         ],
     ),
@@ -172,9 +196,7 @@ fn language() -> Option<sourceview5::Language> {
     if !READY.get() {
         READY.set(true);
         let dir: PathBuf = glib::user_cache_dir().join("conky-studio/sourceview");
-        if std::fs::create_dir_all(&dir).is_ok()
-            && std::fs::write(dir.join("conky.lang"), LANG).is_ok()
-        {
+        if std::fs::create_dir_all(&dir).is_ok() && std::fs::write(dir.join("conky.lang"), LANG).is_ok() {
             manager.append_search_path(&dir.to_string_lossy());
         }
     }
@@ -291,8 +313,18 @@ fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<Stri
     );
 
     let stack = adw::ViewStack::new();
-    stack.add_titled_with_icon(&settings_page, Some("settings"), &tr!("Settings"), "preferences-system-symbolic");
-    stack.add_titled_with_icon(&layout_view.widget, Some("layout"), &tr!("Layout"), "view-grid-symbolic");
+    stack.add_titled_with_icon(
+        &settings_page,
+        Some("settings"),
+        &tr!("Settings"),
+        "preferences-system-symbolic",
+    );
+    stack.add_titled_with_icon(
+        &layout_view.widget,
+        Some("layout"),
+        &tr!("Layout"),
+        "view-grid-symbolic",
+    );
     stack.add_titled_with_icon(&scrolled, Some("code"), &tr!("Code"), "text-x-generic-symbolic");
 
     let switcher = adw::ViewSwitcher::builder()
@@ -555,7 +587,11 @@ impl Editor {
     }
 
     fn saved_text(&self) -> String {
-        self.session.borrow().as_ref().map(|s| s.saved.clone()).unwrap_or_default()
+        self.session
+            .borrow()
+            .as_ref()
+            .map(|s| s.saved.clone())
+            .unwrap_or_default()
     }
 
     fn is_modified(&self) -> bool {
@@ -572,7 +608,8 @@ impl Editor {
         let Some(theme) = self.theme() else { return };
         let modified = self.is_modified();
         let mark = if modified { "• " } else { "" };
-        self.window.set_title(Some(&format!("{mark}{}", tr!("Editing “{}”", theme.name))));
+        self.window
+            .set_title(Some(&format!("{mark}{}", tr!("Editing “{}”", theme.name))));
         self.save.set_sensitive(modified && !self.read_only);
     }
 
@@ -746,7 +783,9 @@ impl Editor {
 
     /// Ferme la session (arrêt de la copie de travail, relance du widget).
     fn finish(&self) {
-        let Some(session) = self.session.borrow_mut().take() else { return };
+        let Some(session) = self.session.borrow_mut().take() else {
+            return;
+        };
         let callbacks = self.callbacks.clone();
         spawn(
             move || session.close(),
@@ -832,7 +871,11 @@ impl Editor {
     fn setting_row(self: &Rc<Self>, spec: &Spec, value: Option<ConfigValue>) -> gtk::Widget {
         let title = i18n::gettext(spec.title);
         let present = value.is_some();
-        let subtitle = if present { tr!("Set by the theme") } else { tr!("conky default") };
+        let subtitle = if present {
+            tr!("Set by the theme")
+        } else {
+            tr!("conky default")
+        };
         let key = spec.key;
 
         // Valeur calculée : affichée, pas modifiable ici.
@@ -914,9 +957,7 @@ impl Editor {
                     .or_else(|| theme_config::parse_colour(default))
                     .map(|(_, rgb)| rgb)
                     .unwrap_or([255, 255, 255]);
-                let button = gtk::ColorDialogButton::new(Some(
-                    gtk::ColorDialog::builder().with_alpha(false).build(),
-                ));
+                let button = gtk::ColorDialogButton::new(Some(gtk::ColorDialog::builder().with_alpha(false).build()));
                 button.set_rgba(&gdk::RGBA::new(
                     f32::from(rgb[0]) / 255.0,
                     f32::from(rgb[1]) / 255.0,

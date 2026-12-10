@@ -166,10 +166,7 @@ pub fn parse_lua(src: &str) -> ThemeConfig {
         let Stmt::Assignment(assignment) = stmt else {
             continue;
         };
-        let pairs = assignment
-            .variables()
-            .iter()
-            .zip(assignment.expressions().iter());
+        let pairs = assignment.variables().iter().zip(assignment.expressions().iter());
         for (var, expr) in pairs {
             if !is_conky_config(var) {
                 continue;
@@ -179,9 +176,10 @@ pub fn parse_lua(src: &str) -> ThemeConfig {
             };
             for field in table.fields().iter() {
                 if let Field::NameKey { key, value, .. } = field
-                    && let Some(v) = literal(value) {
-                        cfg.set(&key.token().to_string(), &v);
-                    }
+                    && let Some(v) = literal(value)
+                {
+                    cfg.set(&key.token().to_string(), &v);
+                }
             }
         }
     }
@@ -282,9 +280,7 @@ mod tests {
 
     #[test]
     fn ignores_computed_values_and_other_tables() {
-        let cfg = parse_lua(
-            "local x = 10\nsettings = { gap_x = 99 }\nconky.config = { gap_x = x * 2, gap_y = 5 }",
-        );
+        let cfg = parse_lua("local x = 10\nsettings = { gap_x = 99 }\nconky.config = { gap_x = x * 2, gap_y = 5 }");
         assert_eq!(cfg.gap_x, None);
         assert_eq!(cfg.gap_y, Some(5));
     }

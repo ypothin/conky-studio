@@ -48,7 +48,13 @@ fn key(config: &Path) -> String {
     }
     let name: String = config
         .file_name()
-        .map(|n| n.to_string_lossy().chars().filter(|c| c.is_alphanumeric() || "-_.".contains(*c)).take(40).collect())
+        .map(|n| {
+            n.to_string_lossy()
+                .chars()
+                .filter(|c| c.is_alphanumeric() || "-_.".contains(*c))
+                .take(40)
+                .collect()
+        })
         .unwrap_or_default();
     format!("{name}-{h:016x}")
 }
@@ -68,7 +74,9 @@ fn tracked(config: &Path) -> Vec<PathBuf> {
 }
 
 fn file_name(p: &Path) -> String {
-    p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+    p.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }
 
 /// Copie l'état actuel (sur disque) de la config dans l'historique. Renvoie
@@ -93,7 +101,9 @@ fn snapshot_in(root: &Path, config: &Path) -> Result<Option<String>> {
     }
     fs::create_dir_all(&dir)?;
     fs::write(dir.join(ORIGIN), config.as_os_str().as_encoded_bytes())?;
-    let mut millis = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis());
+    let mut millis = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis());
     // Deux enregistrements dans la même milliseconde : identifiant suivant.
     while dir.join(millis.to_string()).exists() {
         millis += 1;
@@ -119,7 +129,9 @@ fn prune(dir: &Path, keep: usize) -> Result<()> {
 }
 
 fn version_ids(dir: &Path) -> Vec<u128> {
-    let Ok(entries) = fs::read_dir(dir) else { return Vec::new() };
+    let Ok(entries) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
     entries
         .flatten()
         .filter(|e| e.path().is_dir())
@@ -210,7 +222,10 @@ fn skipped(name: &str) -> bool {
 /// ailleurs (par conky-studio ou à la main). Renvoie le nombre de fichiers.
 pub(crate) fn export(theme: &Theme, dest: &Path) -> Result<usize> {
     let dir = theme.dir();
-    let base = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "theme".into());
+    let base = dir
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "theme".into());
     if dest.starts_with(dir) {
         return Err(Error::ExportInsideTheme);
     }
@@ -219,18 +234,23 @@ pub(crate) fn export(theme: &Theme, dest: &Path) -> Result<usize> {
         let mut zip = zip::ZipWriter::new(File::create(&tmp)?);
         let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
         let mut count = 0;
-        let walker = WalkDir::new(dir).follow_links(false).into_iter().filter_entry(|e| {
-            e.depth() == 0 || !skipped(&e.file_name().to_string_lossy())
-        });
+        let walker = WalkDir::new(dir)
+            .follow_links(false)
+            .into_iter()
+            .filter_entry(|e| e.depth() == 0 || !skipped(&e.file_name().to_string_lossy()));
         for entry in walker {
             let entry = entry.map_err(|e| io::Error::other(e.to_string()))?;
             // Les liens symboliques ne sont pas suivis : ils pourraient sortir du thème.
             if !entry.file_type().is_file() {
                 continue;
             }
-            let rel = entry.path().strip_prefix(dir).map_err(|e| io::Error::other(e.to_string()))?;
+            let rel = entry
+                .path()
+                .strip_prefix(dir)
+                .map_err(|e| io::Error::other(e.to_string()))?;
             let name = format!("{base}/{}", rel.to_string_lossy());
-            zip.start_file(name, opts).map_err(|e| io::Error::other(e.to_string()))?;
+            zip.start_file(name, opts)
+                .map_err(|e| io::Error::other(e.to_string()))?;
             io::copy(&mut File::open(entry.path())?, &mut zip)?;
             count += 1;
         }
@@ -305,7 +325,9 @@ mod tests {
         let out = themes.path().join("demo.zip");
         assert_eq!(export(&theme, &out).unwrap(), 2);
         let mut zip = zip::ZipArchive::new(File::open(&out).unwrap()).unwrap();
-        let mut names: Vec<String> = (0..zip.len()).map(|i| zip.by_index(i).unwrap().name().unwrap().into_owned()).collect();
+        let mut names: Vec<String> = (0..zip.len())
+            .map(|i| zip.by_index(i).unwrap().name().unwrap().into_owned())
+            .collect();
         names.sort();
         assert_eq!(names, ["Demo/demo.conf", "Demo/images/bg.png"]);
         assert!(export(&theme, &dir.join("inside.zip")).is_err());

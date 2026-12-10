@@ -17,7 +17,10 @@ pub enum Error {
 
     AlreadyRunning(String),
 
-    InvalidSettings { path: PathBuf, message: String },
+    InvalidSettings {
+        path: PathBuf,
+        message: String,
+    },
 
     UnsupportedPath(PathBuf),
 
@@ -64,7 +67,9 @@ pub enum Error {
 
     Preview(String),
 
-    ConkyExited { log: PathBuf },
+    ConkyExited {
+        log: PathBuf,
+    },
 }
 
 impl Error {
@@ -95,9 +100,9 @@ impl Error {
                 p.display()
             ),
             Error::UnsafeArchive(p) => tr!("archive refused: dangerous path “{}”", p),
-            Error::ArchiveTooLarge => tr!(
-                "archive too large (limits: 256 MiB uncompressed, 64 MiB per file, 20,000 files)"
-            ),
+            Error::ArchiveTooLarge => {
+                tr!("archive too large (limits: 256 MiB uncompressed, 64 MiB per file, 20,000 files)")
+            }
             Error::Archive(m) => tr!("unreadable archive: {}", m),
             Error::NoConfigFound => tr!("no conky configuration found in this theme"),
             Error::TemplateOnly(script) => tr!(

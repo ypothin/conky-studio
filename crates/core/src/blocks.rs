@@ -27,7 +27,10 @@ pub enum OptKind {
     Choice(Vec<(String, String)>),
     Bool,
     Text,
-    Number { min: i64, max: i64 },
+    Number {
+        min: i64,
+        max: i64,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -178,7 +181,9 @@ pub fn network_interfaces() -> Vec<String> {
 
 /// Points de montage des vrais systèmes de fichiers.
 pub fn mount_points() -> Vec<String> {
-    const TYPES: &[&str] = &["ext4", "ext3", "xfs", "btrfs", "vfat", "f2fs", "ntfs3", "ntfs", "exfat", "zfs"];
+    const TYPES: &[&str] = &[
+        "ext4", "ext3", "xfs", "btrfs", "vfat", "f2fs", "ntfs3", "ntfs", "exfat", "zfs",
+    ];
     let mut list = Vec::new();
     if let Ok(mounts) = fs::read_to_string("/proc/mounts") {
         for l in mounts.lines() {
@@ -223,7 +228,10 @@ pub fn cpu_sensor() -> Option<String> {
         .filter_map(|e| fs::read_to_string(e.path().join("name")).ok())
         .map(|n| n.trim().to_owned())
         .collect();
-    KNOWN.iter().find(|k| names.iter().any(|n| n == *k)).map(|k| (*k).to_owned())
+    KNOWN
+        .iter()
+        .find(|k| names.iter().any(|n| n == *k))
+        .map(|k| (*k).to_owned())
 }
 
 fn cpu_count() -> i64 {
@@ -250,14 +258,29 @@ pub enum Item {
         label_sample: String,
     },
     /// Titre en gras, suivi d'un trait jusqu'au bord droit.
-    Heading { text: String, rule: bool },
+    Heading {
+        text: String,
+        rule: bool,
+    },
     /// Valeur en grand (`size` pixels).
-    Big { value: String, sample: String, size: f64 },
+    Big {
+        value: String,
+        sample: String,
+        size: f64,
+    },
     /// Barre de 0 à 100.
-    Bar { value: String },
+    Bar {
+        value: String,
+    },
     /// Historique ; `max` : `None` pour une échelle automatique.
-    Graph { value: String, max: Option<f64> },
-    Rule { dotted: bool, thickness: f64 },
+    Graph {
+        value: String,
+        max: Option<f64>,
+    },
+    Rule {
+        dotted: bool,
+        thickness: f64,
+    },
     /// Texte libre évalué par conky ; `anchor` : 0 à gauche, 0,5 centré, 1 à droite.
     Free {
         text: String,
@@ -266,7 +289,10 @@ pub enum Item {
         anchor: f64,
     },
     /// Image PNG (chemin absolu, ou relatif au dossier du thème) de `height` pixels.
-    Image { path: String, height: f64 },
+    Image {
+        path: String,
+        height: f64,
+    },
     /// Jauge circulaire ; son diamètre est la largeur de l'élément.
     Ring(Ring),
     Space,
@@ -333,8 +359,16 @@ fn ring_sources() -> Vec<(String, String)> {
     list.extend((1..=cpu_count()).map(|n| (format!("core{n}"), tr!("Core {}", n))));
     list.push(("mem".into(), tr!("Memory")));
     list.push(("swap".into(), tr!("Swap")));
-    list.extend(mount_points().into_iter().map(|m| (format!("fs:{m}"), tr!("Disk {}", m))));
-    list.extend(batteries().into_iter().map(|b| (format!("bat:{b}"), tr!("Battery {}", b))));
+    list.extend(
+        mount_points()
+            .into_iter()
+            .map(|m| (format!("fs:{m}"), tr!("Disk {}", m))),
+    );
+    list.extend(
+        batteries()
+            .into_iter()
+            .map(|b| (format!("bat:{b}"), tr!("Battery {}", b))),
+    );
     if let Some(sensor) = cpu_sensor() {
         list.push((format!("temp:{sensor}"), tr!("Processor temperature")));
     }
@@ -367,7 +401,11 @@ fn gen_ring(v: &Values) -> Vec<Item> {
         half,
         thickness: number(v, "thickness") as f64,
         round: flag(v, "round"),
-        text_sample: if flag(v, "value") { format!("{}%", (sample * 100.0).round()) } else { String::new() },
+        text_sample: if flag(v, "value") {
+            format!("{}%", (sample * 100.0).round())
+        } else {
+            String::new()
+        },
         text: if flag(v, "value") { centre } else { String::new() },
         label: match (flag(v, "show_label"), custom.is_empty()) {
             (false, _) => String::new(),
@@ -469,11 +507,7 @@ fn gen_cores(v: &Values) -> Vec<Item> {
 }
 
 fn gen_memory(v: &Values) -> Vec<Item> {
-    let mut items = vec![item_line(
-        text(v, "label"),
-        "${mem} / ${memmax}",
-        "4,2GiB / 31,0GiB",
-    )];
+    let mut items = vec![item_line(text(v, "label"), "${mem} / ${memmax}", "4,2GiB / 31,0GiB")];
     meter(v, "${memperc}", &mut items);
     if flag(v, "swap") {
         items.push(item_line(tr!("Swap"), "${swap} / ${swapmax}", "0B / 8,0GiB"));
@@ -499,7 +533,11 @@ fn gen_disk(v: &Values) -> Vec<Item> {
         items.push(bar(format!("${{fs_used_perc {mount}}}")));
     }
     if flag(v, "io") {
-        items.push(item_line(tr!("Read / write"), "${diskio_read} / ${diskio_write}", "1,2MiB / 300KiB"));
+        items.push(item_line(
+            tr!("Read / write"),
+            "${diskio_read} / ${diskio_write}",
+            "1,2MiB / 300KiB",
+        ));
     }
     items
 }
@@ -510,7 +548,10 @@ fn gen_network(v: &Values) -> Vec<Item> {
     let mut items = Vec::new();
     let title = text(v, "label");
     if !title.is_empty() {
-        items.push(Item::Heading { text: title, rule: false });
+        items.push(Item::Heading {
+            text: title,
+            rule: false,
+        });
     }
     if flag(v, "address") {
         items.push(item_line(tr!("Address"), format!("${{addr {iface}}}"), "192.168.1.43"));
@@ -544,7 +585,11 @@ fn gen_battery(v: &Values) -> Vec<Item> {
         items.push(bar(format!("${{battery_percent {bat}}}")));
     }
     if flag(v, "time") {
-        items.push(item_line(tr!("Remaining"), format!("${{battery_time {bat}}}"), "3h 12m"));
+        items.push(item_line(
+            tr!("Remaining"),
+            format!("${{battery_time {bat}}}"),
+            "3h 12m",
+        ));
     }
     items
 }
@@ -557,9 +602,23 @@ fn gen_processes(v: &Values) -> Vec<Item> {
     let mut items = Vec::new();
     let title = text(v, "label");
     if !title.is_empty() {
-        items.push(Item::Heading { text: title, rule: false });
+        items.push(Item::Heading {
+            text: title,
+            rule: false,
+        });
     }
-    let samples = ["firefox", "gnome-shell", "conky", "Xwayland", "ptyxis", "systemd", "pipewire", "nautilus", "bash", "dbus"];
+    let samples = [
+        "firefox",
+        "gnome-shell",
+        "conky",
+        "Xwayland",
+        "ptyxis",
+        "systemd",
+        "pipewire",
+        "nautilus",
+        "bash",
+        "dbus",
+    ];
     for i in 1..=number(v, "count").clamp(1, 10) {
         // Le nom du processus sert de libellé (évalué par conky).
         items.push(Item::Line {
@@ -608,7 +667,11 @@ fn gen_image(v: &Values) -> Vec<Item> {
 fn sample_var(name: &str, args: &str) -> String {
     match name {
         "time" | "utime" => {
-            let fmt = if args.trim().is_empty() { "%a %b %d %H:%M:%S %Y" } else { args.trim() };
+            let fmt = if args.trim().is_empty() {
+                "%a %b %d %H:%M:%S %Y"
+            } else {
+                args.trim()
+            };
             let mut out = String::new();
             let mut chars = fmt.chars();
             while let Some(c) = chars.next() {
@@ -693,14 +756,19 @@ pub fn sample_text(text: &str) -> String {
             let inner = &rest[1..end.max(1)];
             let (name, args) = inner.split_once(char::is_whitespace).unwrap_or((inner, ""));
             let silent = name.starts_with("if_")
-                || matches!(name, "else" | "endif" | "font" | "color" | "voffset" | "offset" | "goto" | "alignr" | "alignc" | "tab")
+                || matches!(
+                    name,
+                    "else" | "endif" | "font" | "color" | "voffset" | "offset" | "goto" | "alignr" | "alignc" | "tab"
+                )
                 || name.starts_with("color");
             if !silent {
                 out.push_str(&sample_var(name, args));
             }
             rest = rest.get(end + 1..).unwrap_or("");
         } else {
-            let end = rest.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).unwrap_or(rest.len());
+            let end = rest
+                .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                .unwrap_or(rest.len());
             out.push_str(&sample_var(&rest[..end], ""));
             rest = &rest[end..];
         }
@@ -881,7 +949,10 @@ pub fn catalog() -> Vec<Block> {
                 choice_option(
                     "style",
                     tr!("Style"),
-                    vec![("text".into(), tr!("Text only")), ("graph".into(), tr!("Text and graph"))],
+                    vec![
+                        ("text".into(), tr!("Text only")),
+                        ("graph".into(), tr!("Text and graph")),
+                    ],
                 ),
                 BlockOption {
                     id: "address",
@@ -1150,7 +1221,9 @@ mod tests {
     #[test]
     fn ring_follows_options() {
         let b = block("ring");
-        let Item::Ring(ring) = &b.items(&Values::new())[0] else { panic!() };
+        let Item::Ring(ring) = &b.items(&Values::new())[0] else {
+            panic!()
+        };
         assert_eq!((ring.start, ring.end), (-135.0, 135.0));
         assert_eq!(ring.tracks.len(), 1);
         assert_eq!(ring.text, "${cpu cpu0}%");

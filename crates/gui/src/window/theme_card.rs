@@ -3,7 +3,6 @@
 use super::*;
 
 impl Ui {
-
     pub(super) fn theme_row(
         self: &Rc<Self>,
         theme: Theme,
@@ -137,8 +136,7 @@ impl Ui {
         let (weak, t, widgets) = (Rc::downgrade(self), theme.clone(), preview.clone());
         preview.button.connect_clicked(move |button| {
             button.set_sensitive(false);
-            let (weak, t, widgets, button) =
-                (weak.clone(), t.clone(), widgets.clone(), button.clone());
+            let (weak, t, widgets, button) = (weak.clone(), t.clone(), widgets.clone(), button.clone());
             spawn(
                 {
                     let t = t.clone();
@@ -272,7 +270,9 @@ impl Ui {
         scale.connect_value_changed(move |scale| {
             let value = scale.value().round().clamp(0.0, 100.0) as u8;
             let (weak, t) = (weak.clone(), t.clone());
-            debounce(&pending, DEBOUNCE, move || apply(&weak, &t, move |w| w.opacity = Some(value)));
+            debounce(&pending, DEBOUNCE, move || {
+                apply(&weak, &t, move |w| w.opacity = Some(value))
+            });
         });
         row.add_row(&opacity_row);
 
@@ -313,10 +313,8 @@ impl Ui {
     pub(super) fn convert_row(self: &Rc<Self>, theme: &Theme) -> adw::ActionRow {
         let row = adw::ActionRow::builder()
             .title(tr!("Old syntax (conky 1.9)"))
-            .subtitle(tr!(
-                "The settings above have no effect until the theme is converted. \
-                 The original is kept as a backup."
-            ))
+            .subtitle(tr!("The settings above have no effect until the theme is converted. \
+                 The original is kept as a backup."))
             .use_markup(false)
             .build();
         let button = gtk::Button::builder()
@@ -398,7 +396,10 @@ impl Ui {
                     let Some(ui) = weak.upgrade() else { return };
                     match res {
                         Ok(converted) => {
-                            ui.toast(&tr!("Converted to the Lua syntax (copy kept: {})", pretty(&converted.backup)));
+                            ui.toast(&tr!(
+                                "Converted to the Lua syntax (copy kept: {})",
+                                pretty(&converted.backup)
+                            ));
                             let lua = Theme {
                                 format: ConfigFormat::Lua,
                                 ..t.clone()
@@ -454,7 +455,10 @@ impl Ui {
                 missing.len(),
                 missing.len()
             ))
-            .subtitle(tr!("Without them, the text is drawn with another font and shifted: {}", names.join(", ")))
+            .subtitle(tr!(
+                "Without them, the text is drawn with another font and shifted: {}",
+                names.join(", ")
+            ))
             .subtitle_lines(3)
             .use_markup(false)
             .build();
@@ -495,8 +499,16 @@ impl Ui {
     pub(super) fn paths_row(self: &Rc<Self>, theme: &Theme, broken: &[paths::Broken]) -> Option<adw::ActionRow> {
         let first = broken.first()?;
         let row = adw::ActionRow::builder()
-            .title(trn!("{} file not found", "{} files not found", broken.len(), broken.len()))
-            .subtitle(tr!("The theme looks for its files where its author installed it ({}). They are in its folder.", first.original))
+            .title(trn!(
+                "{} file not found",
+                "{} files not found",
+                broken.len(),
+                broken.len()
+            ))
+            .subtitle(tr!(
+                "The theme looks for its files where its author installed it ({}). They are in its folder.",
+                first.original
+            ))
             .subtitle_lines(3)
             .use_markup(false)
             .build();
@@ -560,16 +572,28 @@ impl Ui {
         let versions = history::list(&theme.path).unwrap_or_default();
         let dialog = adw::AlertDialog::new(
             Some(&tr!("Versions of {}", theme.name)),
-            Some(&tr!("Going back to a version keeps the current state in the history: you can undo it.")),
+            Some(&tr!(
+                "Going back to a version keeps the current state in the history: you can undo it."
+            )),
         );
         dialog.add_response("close", &tr!("Close"));
-        let list = gtk::ListBox::builder().css_classes(["boxed-list"]).selection_mode(gtk::SelectionMode::None).build();
+        let list = gtk::ListBox::builder()
+            .css_classes(["boxed-list"])
+            .selection_mode(gtk::SelectionMode::None)
+            .build();
         for v in versions {
             let row = adw::ActionRow::builder()
                 .title(history::local_time(v.time))
-                .subtitle(if v.has_layout { tr!("Config and layout") } else { tr!("Config") })
+                .subtitle(if v.has_layout {
+                    tr!("Config and layout")
+                } else {
+                    tr!("Config")
+                })
                 .build();
-            let button = gtk::Button::builder().label(tr!("Restore")).valign(gtk::Align::Center).build();
+            let button = gtk::Button::builder()
+                .label(tr!("Restore"))
+                .valign(gtk::Align::Center)
+                .build();
             let (weak, t, d, id) = (Rc::downgrade(self), theme.clone(), dialog.clone(), v.id.clone());
             button.connect_clicked(move |_| {
                 d.close();
@@ -608,7 +632,10 @@ impl Ui {
     }
 
     pub(super) fn export_dialog(self: &Rc<Self>, theme: &Theme) {
-        let name = theme.dir().file_name().map_or_else(|| "theme".into(), |n| n.to_string_lossy().into_owned());
+        let name = theme
+            .dir()
+            .file_name()
+            .map_or_else(|| "theme".into(), |n| n.to_string_lossy().into_owned());
         let weak = Rc::downgrade(self);
         let t = theme.clone();
         gtk::FileDialog::builder()
@@ -617,7 +644,9 @@ impl Ui {
             .initial_name(format!("{name}.zip"))
             .build()
             .save(Some(&self.window), gio::Cancellable::NONE, move |res| {
-                let (Ok(file), Some(ui)) = (res, weak.upgrade()) else { return };
+                let (Ok(file), Some(ui)) = (res, weak.upgrade()) else {
+                    return;
+                };
                 let Some(dest) = file.path() else { return };
                 let weak = Rc::downgrade(&ui);
                 let shown = dest.clone();
@@ -626,7 +655,13 @@ impl Ui {
                     move |res| {
                         let Some(ui) = weak.upgrade() else { return };
                         match res {
-                            Ok(n) => ui.toast(&trn!("{} file exported to {}", "{} files exported to {}", n, n, pretty(&shown))),
+                            Ok(n) => ui.toast(&trn!(
+                                "{} file exported to {}",
+                                "{} files exported to {}",
+                                n,
+                                n,
+                                pretty(&shown)
+                            )),
                             Err(e) => ui.toast(&tr!("Error: {}", e)),
                         }
                     },
@@ -706,9 +741,7 @@ impl Ui {
 
     /// Demande confirmation avant de supprimer un thème importé.
     pub(super) fn confirm_remove(self: &Rc<Self>, theme: &Theme) {
-        let dir = import::imported_dir(theme)
-            .map(|d| pretty(&d))
-            .unwrap_or_default();
+        let dir = import::imported_dir(theme).map(|d| pretty(&d)).unwrap_or_default();
         let dialog = adw::AlertDialog::new(
             Some(&tr!("Delete this theme?")),
             Some(&tr!(

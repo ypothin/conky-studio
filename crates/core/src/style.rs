@@ -76,7 +76,12 @@ impl Effect {
 }
 
 impl BarStyle {
-    pub const ALL: [BarStyle; 4] = [BarStyle::Flat, BarStyle::Rounded, BarStyle::Gradient, BarStyle::Segments];
+    pub const ALL: [BarStyle; 4] = [
+        BarStyle::Flat,
+        BarStyle::Rounded,
+        BarStyle::Gradient,
+        BarStyle::Segments,
+    ];
     pub fn label(self) -> String {
         match self {
             BarStyle::Flat => tr!("Flat"),
@@ -96,7 +101,12 @@ impl BarStyle {
 }
 
 impl GraphStyle {
-    pub const ALL: [GraphStyle; 4] = [GraphStyle::Area, GraphStyle::Smooth, GraphStyle::Line, GraphStyle::Columns];
+    pub const ALL: [GraphStyle; 4] = [
+        GraphStyle::Area,
+        GraphStyle::Smooth,
+        GraphStyle::Line,
+        GraphStyle::Columns,
+    ];
     pub fn label(self) -> String {
         match self {
             GraphStyle::Area => tr!("Filled area"),

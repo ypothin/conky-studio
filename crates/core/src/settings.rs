@@ -141,8 +141,7 @@ impl Settings {
     pub fn save_to(&self, path: &Path) -> Result<()> {
         let dir = path.parent().unwrap_or(Path::new("."));
         fs::create_dir_all(dir)?;
-        let content = toml::to_string_pretty(self)
-            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        let content = toml::to_string_pretty(self).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
         let tmp = path.with_extension("toml.tmp");
         {
             let mut f = fs::File::create(&tmp)?;
@@ -235,9 +234,6 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("settings.toml");
         fs::write(&path, "[[widget]]\nlayer = \"sideways\"\n").unwrap();
-        assert!(matches!(
-            Settings::load_from(&path),
-            Err(Error::InvalidSettings { .. })
-        ));
+        assert!(matches!(Settings::load_from(&path), Err(Error::InvalidSettings { .. })));
     }
 }

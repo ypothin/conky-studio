@@ -49,7 +49,9 @@ pub fn window_margin(src: &str) -> u32 {
 /// marges de conky ôtées, plus 1 px que conky ajoute parfois (une fenêtre
 /// qui couvrirait tout l'écran passerait en plein écran chez GNOME).
 pub fn frame_size(screen: u32, fraction: f64, margin: u32) -> u32 {
-    ((f64::from(screen) * fraction).floor() as u32).saturating_sub(margin + 1).max(50)
+    ((f64::from(screen) * fraction).floor() as u32)
+        .saturating_sub(margin + 1)
+        .max(50)
 }
 
 /// Fonction de dessin appelée par conky.
@@ -303,9 +305,17 @@ pub enum Drawn {
         anchor: f64,
     },
     /// `y` : haut de l'image ; elle occupe la largeur de l'élément.
-    Image { y: f64, h: f64, path: String },
+    Image {
+        y: f64,
+        h: f64,
+        path: String,
+    },
     /// `y` : haut de la barre.
-    Bar { y: f64, h: f64, value: String },
+    Bar {
+        y: f64,
+        h: f64,
+        value: String,
+    },
     Graph {
         y: f64,
         h: f64,
@@ -313,7 +323,11 @@ pub enum Drawn {
         max: Option<f64>,
     },
     /// `y` : milieu du trait.
-    Rule { y: f64, thickness: f64, dotted: bool },
+    Rule {
+        y: f64,
+        thickness: f64,
+        dotted: bool,
+    },
     Ring(RingGeometry),
 }
 
@@ -431,7 +445,12 @@ pub fn geometry(placed: &Placed, block: &Block) -> (Vec<Drawn>, f64) {
                 top += s * 1.2;
             }
             Item::Space => top += s,
-            Item::Free { text, sample, bold, anchor } => {
+            Item::Free {
+                text,
+                sample,
+                bold,
+                anchor,
+            } => {
                 out.push(Drawn::Text {
                     y: top + s,
                     size: s,
@@ -446,7 +465,11 @@ pub fn geometry(placed: &Placed, block: &Block) -> (Vec<Drawn>, f64) {
                 top += s * 1.25;
             }
             Item::Image { path, height } => {
-                out.push(Drawn::Image { y: top, h: height, path });
+                out.push(Drawn::Image {
+                    y: top,
+                    h: height,
+                    path,
+                });
                 top += height;
             }
             Item::Ring(ring) => {
@@ -462,11 +485,20 @@ pub fn geometry(placed: &Placed, block: &Block) -> (Vec<Drawn>, f64) {
                 let has_label = !ring.label.is_empty();
                 let (text_y, label_y, height) = if ring.half {
                     // Valeur juste au-dessus de la ligne du centre, libellé dessous.
-                    (-th * 0.3, label_size * 1.2, d / 2.0 + th / 2.0 + if has_label { label_size * 1.6 } else { 0.0 })
+                    (
+                        -th * 0.3,
+                        label_size * 1.2,
+                        d / 2.0 + th / 2.0 + if has_label { label_size * 1.6 } else { 0.0 },
+                    )
                 } else {
-                    let total = if has_text { text_size } else { 0.0 } + if has_label { label_size * 1.25 } else { 0.0 };
+                    let total =
+                        if has_text { text_size } else { 0.0 } + if has_label { label_size * 1.25 } else { 0.0 };
                     let text_y = -total / 2.0 + text_size * 0.85;
-                    let label_y = if has_text { text_y + label_size * 1.35 } else { label_size * 0.35 };
+                    let label_y = if has_text {
+                        text_y + label_size * 1.35
+                    } else {
+                        label_size * 0.35
+                    };
                     (text_y, label_y, d)
                 };
                 out.push(Drawn::Ring(RingGeometry {
@@ -671,7 +703,10 @@ pub fn render_lua(layout: &Layout, catalog: &[Block]) -> String {
 
 /// Nom du script de la disposition pour une config (« horloge.conf.layout.lua »).
 pub fn lua_file_name(config: &Path) -> String {
-    format!("{}.layout.lua", config.file_name().map_or("theme".into(), |n| n.to_string_lossy()))
+    format!(
+        "{}.layout.lua",
+        config.file_name().map_or("theme".into(), |n| n.to_string_lossy())
+    )
 }
 
 /// Fichier de la disposition d'une config (`<config>.layout.toml`).
@@ -693,8 +728,7 @@ pub fn load(config: &Path) -> Result<Option<Layout>> {
         return Ok(None);
     }
     let text = fs::read_to_string(&path)?;
-    let mut layout: Layout =
-        toml::from_str(&text).map_err(|e| Error::Layout(tr!("{}: {}", path.display(), e)))?;
+    let mut layout: Layout = toml::from_str(&text).map_err(|e| Error::Layout(tr!("{}: {}", path.display(), e)))?;
     layout.migrate();
     Ok(Some(layout))
 }
@@ -703,7 +737,10 @@ pub fn load(config: &Path) -> Result<Option<Layout>> {
 pub fn save(config: &Path, layout: &Layout, catalog: &[Block]) -> Result<()> {
     let toml = toml::to_string_pretty(layout).map_err(|e| Error::Layout(e.to_string()))?;
     editor::write_file(&toml_path(config), &toml)?;
-    editor::write_file(&config.with_file_name(lua_file_name(config)), &render_lua(layout, catalog))?;
+    editor::write_file(
+        &config.with_file_name(lua_file_name(config)),
+        &render_lua(layout, catalog),
+    )?;
     Ok(())
 }
 
@@ -713,7 +750,12 @@ pub fn save(config: &Path, layout: &Layout, catalog: &[Block]) -> Result<()> {
 /// là où il le faut.
 pub fn attach(src: &str, layout: &mut Layout, lua_name: &str) -> Result<String> {
     let mut out = src.to_owned();
-    let computed = || Error::Layout(tr!("lua_load is computed in this theme: add {} to it yourself", lua_name));
+    let computed = || {
+        Error::Layout(tr!(
+            "lua_load is computed in this theme: add {} to it yourself",
+            lua_name
+        ))
+    };
     let current = match editor::config_value(&out, "lua_load") {
         Some(ConfigValue::Str(s)) => s,
         Some(ConfigValue::Other(_)) => return Err(computed()),
@@ -763,8 +805,12 @@ mod tests {
         let catalog = blocks::catalog();
         let mut l = Layout::default();
         let mut panel = Panel::new("A".into(), 100, 50);
-        panel.elements.push(Placed::new(catalog.iter().find(|b| b.id == "memory").unwrap(), 10, 20));
-        panel.elements.push(Placed::new(catalog.iter().find(|b| b.id == "title").unwrap(), 10, 0));
+        panel
+            .elements
+            .push(Placed::new(catalog.iter().find(|b| b.id == "memory").unwrap(), 10, 20));
+        panel
+            .elements
+            .push(Placed::new(catalog.iter().find(|b| b.id == "title").unwrap(), 10, 0));
         l.panels.push(panel);
         l
     }
@@ -813,7 +859,8 @@ mod tests {
 
     #[test]
     fn attaches_to_the_config() {
-        let src = "conky.config = {\n    lua_load = 'rings.lua',\n    lua_draw_hook_post = 'main',\n}\nconky.text = [[]]\n";
+        let src =
+            "conky.config = {\n    lua_load = 'rings.lua',\n    lua_draw_hook_post = 'main',\n}\nconky.text = [[]]\n";
         let mut l = Layout::default();
         let out = attach(src, &mut l, "x.conf.layout.lua").unwrap();
         assert_eq!(l.previous_hook.as_deref(), Some("main"));
@@ -821,8 +868,14 @@ mod tests {
             editor::config_value(&out, "lua_load"),
             Some(ConfigValue::Str("rings.lua x.conf.layout.lua".into()))
         );
-        assert_eq!(editor::config_value(&out, "lua_draw_hook_post"), Some(ConfigValue::Str(HOOK.into())));
-        assert_eq!(editor::config_value(&out, "minimum_width"), Some(ConfigValue::Num(300.0)));
+        assert_eq!(
+            editor::config_value(&out, "lua_draw_hook_post"),
+            Some(ConfigValue::Str(HOOK.into()))
+        );
+        assert_eq!(
+            editor::config_value(&out, "minimum_width"),
+            Some(ConfigValue::Num(300.0))
+        );
         // Déjà branché : rien ne change.
         assert_eq!(attach(&out, &mut l, "x.conf.layout.lua").unwrap(), out);
         assert_eq!(l.previous_hook.as_deref(), Some("main"));
@@ -851,7 +904,10 @@ mod tests {
     #[test]
     fn frame_fractions() {
         assert_eq!(window_margin("conky.config = {}"), 10);
-        assert_eq!(window_margin("conky.config = { border_inner_margin = 0, border_width = 0, border_outer_margin = 0 }"), 0);
+        assert_eq!(
+            window_margin("conky.config = { border_inner_margin = 0, border_width = 0, border_outer_margin = 0 }"),
+            0
+        );
         assert_eq!(frame_size(1920, 1.0, 10), 1909);
         assert_eq!(frame_size(1920, 0.5, 0), 959);
         assert_eq!(frame_size(1042, 1.0, 10), 1031);
@@ -898,7 +954,10 @@ mod tests {
         panel.elements.push(e);
         l.panels.push(panel);
         let lua = render_lua(&l, &catalog);
-        assert!(lua.contains("t = 'ring'") && lua.contains("value = \"${memperc}\""), "{lua}");
+        assert!(
+            lua.contains("t = 'ring'") && lua.contains("value = \"${memperc}\""),
+            "{lua}"
+        );
         assert!(editor::check_syntax(&lua).is_ok());
     }
 

@@ -288,7 +288,12 @@ mod tests {
 
     #[test]
     fn rect_helpers() {
-        let r = Rect { x: 10, y: 20, w: 100, h: 50 };
+        let r = Rect {
+            x: 10,
+            y: 20,
+            w: 100,
+            h: 50,
+        };
         assert!(r.contains(10, 20) && !r.contains(110, 20));
         assert_eq!(r.center(), (60, 45));
     }

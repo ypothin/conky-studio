@@ -83,7 +83,11 @@ static CACHE: Mutex<Option<HashMap<String, Metrics>>> = Mutex::new(None);
 /// moyennes si elle est introuvable).
 pub fn metrics(family: &str, bold: bool) -> Metrics {
     let key = format!("{family}{}", if bold { ":bold" } else { "" });
-    if let Some(m) = CACHE.lock().ok().and_then(|c| c.as_ref().and_then(|c| c.get(&key).copied())) {
+    if let Some(m) = CACHE
+        .lock()
+        .ok()
+        .and_then(|c| c.as_ref().and_then(|c| c.get(&key).copied()))
+    {
         return m;
     }
     let found = Command::new("fc-match")

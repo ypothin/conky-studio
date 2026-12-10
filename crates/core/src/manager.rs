@@ -84,19 +84,12 @@ pub fn launch(theme: &Theme, w: &WidgetSettings, backend: Backend) -> Result<Lau
         warnings.push(Warning::LayerUnsupported { backend });
     }
     let pid = process::start(theme, backend, &w.options(), w.raw)?;
-    Ok(Launched {
-        pid,
-        backend,
-        warnings,
-    })
+    Ok(Launched { pid, backend, warnings })
 }
 
 /// Lance un thème avec ses réglages mémorisés, modifiés par `edit`, puis
 /// enregistre ces réglages et le marque pour `restore`.
-pub fn start(
-    theme: &Theme,
-    edit: impl FnOnce(&mut WidgetSettings),
-) -> Result<(Launched, WidgetSettings)> {
+pub fn start(theme: &Theme, edit: impl FnOnce(&mut WidgetSettings)) -> Result<(Launched, WidgetSettings)> {
     let _guard = lock();
     if process::is_running(theme) {
         return Err(Error::AlreadyRunning(theme.name.clone()));
@@ -138,10 +131,7 @@ pub enum Applied {
 
 /// Modifie les réglages d'un thème et les applique s'il tourne : à chaud si
 /// possible, sinon en le redémarrant.
-pub fn update(
-    theme: &Theme,
-    edit: impl FnOnce(&mut WidgetSettings),
-) -> Result<(WidgetSettings, Applied)> {
+pub fn update(theme: &Theme, edit: impl FnOnce(&mut WidgetSettings)) -> Result<(WidgetSettings, Applied)> {
     let _guard = lock();
     let mut settings = Settings::load()?;
     let mut w = settings.get_or_default(&theme.path);
@@ -177,16 +167,14 @@ pub fn stop(theme: &Theme) -> Result<Stopped> {
     let mut settings = Settings::load()?;
     let mut was_enabled = false;
     if let Some(mut w) = settings.get(&theme.path).cloned()
-        && w.enabled {
-            was_enabled = true;
-            w.enabled = false;
-            settings.upsert(w);
-            settings.save()?;
-        }
-    Ok(Stopped {
-        instances,
-        was_enabled,
-    })
+        && w.enabled
+    {
+        was_enabled = true;
+        w.enabled = false;
+        settings.upsert(w);
+        settings.save()?;
+    }
+    Ok(Stopped { instances, was_enabled })
 }
 
 /// Arrête tous les conky et retire tous les widgets de `restore`.
@@ -286,7 +274,10 @@ fn write_new(path: &std::path::Path, data: &[u8]) -> Result<()> {
 
 /// Chemin de sauvegarde libre : `<fichier>.conky19.bak`, puis `.conky19-2.bak`…
 fn backup_path(path: &std::path::Path) -> PathBuf {
-    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let mut candidate = path.with_file_name(format!("{name}.conky19.bak"));
     let mut n = 2;
     while candidate.symlink_metadata().is_ok() {
