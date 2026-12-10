@@ -1,6 +1,8 @@
 -- Rendu de la disposition faite avec conky-studio (fonction appelée par
 -- lua_draw_hook_post). La table L, au-dessus, décrit chaque bloc (cadre) et
 -- ses éléments, en coordonnées absolues dans la fenêtre du widget.
+-- L'aperçu de l'éditeur en est le miroir en Rust (crates/gui/src/layout_view/render.rs) :
+-- toute modification du dessin ici doit y être reportée.
 
 require 'cairo'
 pcall(require, 'cairo_xlib')
