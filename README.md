@@ -30,6 +30,11 @@ dans `$XDG_RUNTIME_DIR/conky-studio/` qui charge le thème (`dofile`) puis ajust
 sudo dnf install conky rust cargo
 ```
 
+Versions minimales : Rust 1.93 (compilation), GTK 4.10, libadwaita 1.5 et
+GtkSourceView 5.4 (interface graphique). Elles sont présentes sur Fedora 40 et
+suivantes, Debian 13, Ubuntu 24.04 et suivantes, Linux Mint 22, Arch et
+openSUSE Tumbleweed (sur Debian et Ubuntu, Rust s'installe avec rustup).
+
 ## Installation
 
 ```bash

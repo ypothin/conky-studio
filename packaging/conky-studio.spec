@@ -19,9 +19,9 @@ BuildRequires:  rust
 BuildRequires:  gcc
 BuildRequires:  gettext
 BuildRequires:  desktop-file-utils
-BuildRequires:  pkgconfig(gtk4)
-BuildRequires:  pkgconfig(libadwaita-1)
-BuildRequires:  pkgconfig(gtksourceview-5)
+BuildRequires:  pkgconfig(gtk4) >= 4.10
+BuildRequires:  pkgconfig(libadwaita-1) >= 1.5
+BuildRequires:  pkgconfig(gtksourceview-5) >= 5.4
 BuildRequires:  pkgconfig(wayland-client)
 
 Requires:       conky
