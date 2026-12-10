@@ -158,14 +158,13 @@ pub fn stop(theme: &Theme) -> Result<Stopped> {
     let instances = process::stop(theme)?;
     let mut settings = Settings::load()?;
     let mut was_enabled = false;
-    if let Some(mut w) = settings.get(&theme.path).cloned() {
-        if w.enabled {
+    if let Some(mut w) = settings.get(&theme.path).cloned()
+        && w.enabled {
             was_enabled = true;
             w.enabled = false;
             settings.upsert(w);
             settings.save()?;
         }
-    }
     Ok(Stopped {
         instances,
         was_enabled,
@@ -260,12 +259,19 @@ pub struct Converted {
     pub restarted: Option<Launched>,
 }
 
+fn write_new(path: &std::path::Path, data: &[u8]) -> Result<()> {
+    use std::io::Write;
+    let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(path)?;
+    f.write_all(data)?;
+    Ok(())
+}
+
 /// Chemin de sauvegarde libre : `<fichier>.conky19.bak`, puis `.conky19-2.bak`…
 fn backup_path(path: &std::path::Path) -> PathBuf {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let mut candidate = path.with_file_name(format!("{name}.conky19.bak"));
     let mut n = 2;
-    while candidate.exists() {
+    while candidate.symlink_metadata().is_ok() {
         candidate = path.with_file_name(format!("{name}.conky19-{n}.bak"));
         n += 1;
     }
@@ -288,11 +294,14 @@ pub fn convert(theme: &Theme) -> Result<Converted> {
         .unwrap_or_default();
     let conversion = convert::convert_legacy(&src, &origin)?;
 
+    // Fichiers créés avec `create_new` : jamais d'écriture à travers un lien
+    // symbolique déjà présent sous ce nom.
     let backup = backup_path(&theme.path);
-    std::fs::copy(&theme.path, &backup)?;
+    write_new(&backup, src.as_bytes())?;
     // Écriture atomique dans le même dossier, en gardant les droits d'origine.
     let tmp = theme.path.with_extension("conky-studio.tmp");
-    std::fs::write(&tmp, &conversion.lua)?;
+    let _ = std::fs::remove_file(&tmp); // reste d'un essai interrompu (supprime le lien, pas sa cible)
+    write_new(&tmp, conversion.lua.as_bytes())?;
     if let Ok(meta) = std::fs::metadata(&theme.path) {
         let _ = std::fs::set_permissions(&tmp, meta.permissions());
     }

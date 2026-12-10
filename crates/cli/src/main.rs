@@ -261,11 +261,10 @@ fn main() -> Result<()> {
 
 /// Raccourcit le dossier personnel en `~`.
 fn pretty(path: &Path) -> String {
-    if let Some(home) = std::env::var_os("HOME") {
-        if let Ok(rest) = path.strip_prefix(&home) {
+    if let Some(home) = std::env::var_os("HOME")
+        && let Ok(rest) = path.strip_prefix(&home) {
             return format!("~/{}", rest.display());
         }
-    }
     path.display().to_string()
 }
 

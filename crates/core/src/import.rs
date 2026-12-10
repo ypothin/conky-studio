@@ -161,6 +161,10 @@ fn safe_relative(path: &Path) -> Option<PathBuf> {
     let mut out = PathBuf::new();
     for c in path.components() {
         match c {
+            // Pas de caractères de contrôle dans les noms (retours à la ligne…).
+            Component::Normal(part) if part.to_string_lossy().chars().any(char::is_control) => {
+                return None;
+            }
             Component::Normal(part) => out.push(part),
             Component::CurDir => {}
             _ => return None,
@@ -532,14 +536,12 @@ pub fn remove_imported_dir(dir: &Path) -> Result<()> {
     if dir.parent() != Some(root.as_path()) || fs::symlink_metadata(&dir)?.file_type().is_symlink() {
         return Err(Error::NotImported(dir.display().to_string()));
     }
-    if let Some(name) = dir.file_name().and_then(|n| n.to_str()) {
-        if let Ok(fonts) = fonts_dir(name) {
-            if fonts.is_dir() {
+    if let Some(name) = dir.file_name().and_then(|n| n.to_str())
+        && let Ok(fonts) = fonts_dir(name)
+            && fonts.is_dir() {
                 fs::remove_dir_all(&fonts)?;
                 let _ = Command::new("fc-cache").arg("-f").status();
             }
-        }
-    }
     fs::remove_dir_all(&dir)?;
     Ok(())
 }
@@ -687,5 +689,6 @@ mod tests {
         assert!(safe_relative(Path::new("/etc/passwd")).is_none());
         assert!(safe_relative(Path::new("a/../../b")).is_none());
         assert_eq!(safe_relative(Path::new("./a/b")), Some(PathBuf::from("a/b")));
+        assert!(safe_relative(Path::new("a/b\nc")).is_none());
     }
 }

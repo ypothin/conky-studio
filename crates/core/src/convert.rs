@@ -136,7 +136,9 @@ pub fn convert_legacy(src: &str, origin: &str) -> Result<Conversion> {
 
     let mut lua = String::new();
     lua.push_str("-- Converti depuis l'ancienne syntaxe (conky 1.9) par conky-studio.\n");
-    lua.push_str(&format!("-- Original : {}\n\n", origin.replace('\n', " ")));
+    // Lua termine aussi un commentaire sur `\r` : aucun caractère de contrôle.
+    let origin: String = origin.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    lua.push_str(&format!("-- Original : {origin}\n\n"));
     lua.push_str("conky.config = {\n");
 
     let mut count = 0;
@@ -163,7 +165,7 @@ pub fn convert_legacy(src: &str, origin: &str) -> Result<Conversion> {
     }
     lua.push_str("}\n\nconky.text = ");
     lua.push_str(&quote(text));
-    lua.push_str("\n");
+    lua.push('\n');
 
     if let Err(errors) = full_moon::parse(&lua) {
         let first = errors.first().map(|e| e.to_string()).unwrap_or_default();

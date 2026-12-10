@@ -26,6 +26,12 @@ pub enum Error {
     #[error("chemin non pris en charge pour le démarrage automatique : {}", .0.display())]
     UnsupportedPath(PathBuf),
 
+    #[error("chemin refusé (caractère de contrôle) : {}", .0.display())]
+    ControlCharInPath(PathBuf),
+
+    #[error("dossier temporaire non sûr (pas à toi, partagé ou lien symbolique) : {}", .0.display())]
+    UnsafeRuntimeDir(PathBuf),
+
     #[error("échec de systemctl : {0}")]
     Systemctl(String),
 

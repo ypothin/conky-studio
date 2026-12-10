@@ -178,11 +178,10 @@ pub fn parse_lua(src: &str) -> ThemeConfig {
                 continue;
             };
             for field in table.fields().iter() {
-                if let Field::NameKey { key, value, .. } = field {
-                    if let Some(v) = literal(value) {
+                if let Field::NameKey { key, value, .. } = field
+                    && let Some(v) = literal(value) {
                         cfg.set(&key.token().to_string(), &v);
                     }
-                }
             }
         }
     }

@@ -81,11 +81,10 @@ fn spawn<T: Send + 'static>(
 
 /// Raccourcit le dossier personnel en `~`.
 fn pretty(path: &Path) -> String {
-    if let Some(home) = std::env::var_os("HOME") {
-        if let Ok(rest) = path.strip_prefix(&home) {
+    if let Some(home) = std::env::var_os("HOME")
+        && let Ok(rest) = path.strip_prefix(&home) {
             return format!("~/{}", rest.display());
         }
-    }
     path.display().to_string()
 }
 
@@ -175,15 +174,14 @@ pub fn build(app: &adw::Application) {
         gio::File::static_type(),
     ]);
     drop.connect_enter(move |target, _, _| {
-        if debug {
-            if let Some(d) = target.current_drop() {
+        if debug
+            && let Some(d) = target.current_drop() {
                 eprintln!(
                     "[glisser-déposer] entrée : formats « {} », actions proposées {:?}",
                     d.formats().to_str(),
                     d.actions()
                 );
             }
-        }
         gtk::gdk::DragAction::COPY
     });
     let weak = Rc::downgrade(&ui);
@@ -299,11 +297,10 @@ fn add_actions(ui: &Rc<Ui>) {
                 .modal(true)
                 .build()
                 .select_folder(Some(window), gio::Cancellable::NONE, move |res| {
-                    if let (Ok(folder), Some(ui)) = (res, weak.upgrade()) {
-                        if let Some(path) = folder.path() {
+                    if let (Ok(folder), Some(ui)) = (res, weak.upgrade())
+                        && let Some(path) = folder.path() {
                             ui.import_path(path);
                         }
-                    }
                 });
         })
         .build();
@@ -822,11 +819,10 @@ impl Ui {
             .default_filter(&filter)
             .build()
             .open(Some(&self.window), gio::Cancellable::NONE, move |res| {
-                if let (Ok(file), Some(ui)) = (res, weak.upgrade()) {
-                    if let Some(path) = file.path() {
+                if let (Ok(file), Some(ui)) = (res, weak.upgrade())
+                    && let Some(path) = file.path() {
                         ui.import_path(path);
                     }
-                }
             });
     }
 

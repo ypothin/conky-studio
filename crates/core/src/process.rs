@@ -43,11 +43,43 @@ pub struct RunningConky {
     pub managed: bool,
 }
 
-/// Dossier des fichiers temporaires (wrappers, journaux).
+/// Dossier des fichiers temporaires (wrappers, journaux). Sans
+/// `$XDG_RUNTIME_DIR`, on se replie sur le cache de l'utilisateur, jamais sur
+/// un dossier partagé comme `/tmp` : conky exécute le wrapper qui s'y trouve.
 pub fn runtime_dir() -> PathBuf {
     dirs::runtime_dir()
+        .or_else(|| dirs::cache_dir().map(|c| c.join("run")))
         .unwrap_or_else(std::env::temp_dir)
         .join("conky-studio")
+}
+
+/// Crée [`runtime_dir`] (0700) et vérifie qu'il est sûr : un vrai dossier,
+/// à l'utilisateur, inaccessible aux autres.
+pub fn ensure_runtime_dir() -> Result<PathBuf> {
+    use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
+    let dir = runtime_dir();
+    match fs::DirBuilder::new().recursive(true).mode(0o700).create(&dir) {
+        Ok(()) => {}
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+        Err(e) => return Err(e.into()),
+    }
+    let meta = fs::symlink_metadata(&dir)?;
+    if !meta.is_dir() || meta.uid() != nix::unistd::geteuid().as_raw() {
+        return Err(Error::UnsafeRuntimeDir(dir));
+    }
+    if meta.mode() & 0o077 != 0 {
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o700))?;
+    }
+    Ok(dir)
+}
+
+/// Un chemin avec un caractère de contrôle (retour à la ligne…) pourrait
+/// sortir du commentaire ou de la chaîne où il est recopié dans le wrapper.
+fn check_path(path: &Path) -> Result<()> {
+    if path.to_string_lossy().chars().any(char::is_control) {
+        return Err(Error::ControlCharInPath(path.to_owned()));
+    }
+    Ok(())
 }
 
 /// Chemin du journal (stdout/stderr de conky) d'un thème.
@@ -128,7 +160,8 @@ pub fn wrapper_content(theme: &Theme, backend: Backend, opts: &LaunchOptions) ->
 /// un conky en cours le relit dès qu'il change et ne doit jamais tomber sur
 /// un fichier à moitié écrit.
 fn write_wrapper(theme: &Theme, backend: Backend, opts: &LaunchOptions) -> Result<PathBuf> {
-    let path = runtime_dir().join(format!("{}.lua", sanitize(&theme.path)));
+    check_path(&theme.path)?;
+    let path = ensure_runtime_dir()?.join(format!("{}.lua", sanitize(&theme.path)));
     let tmp = path.with_extension("lua.tmp");
     fs::write(&tmp, wrapper_content(theme, backend, opts))?;
     fs::rename(&tmp, &path)?;
@@ -171,7 +204,7 @@ pub fn start(theme: &Theme, backend: Backend, opts: &LaunchOptions, raw: bool) -
     if is_running(theme) {
         return Err(Error::AlreadyRunning(theme.name.clone()));
     }
-    fs::create_dir_all(runtime_dir())?;
+    ensure_runtime_dir()?;
 
     let config = if raw || theme.format == ConfigFormat::Legacy {
         theme.path.clone()
@@ -263,11 +296,10 @@ fn config_arg(args: &[String]) -> Option<String> {
         if let Some(v) = arg.strip_prefix("--config=") {
             return Some(v.to_owned());
         }
-        if let Some(v) = arg.strip_prefix("-c") {
-            if !v.is_empty() && !arg.starts_with("--") {
+        if let Some(v) = arg.strip_prefix("-c")
+            && !v.is_empty() && !arg.starts_with("--") {
                 return Some(v.to_owned());
             }
-        }
     }
     None
 }
@@ -323,6 +355,13 @@ pub fn stop(theme: &Theme) -> Result<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn control_characters_in_paths_are_refused() {
+        assert!(check_path(Path::new("/home/u/.conky/a\nos.execute('x')")).is_err());
+        assert!(check_path(Path::new("/home/u/.conky/a\rb")).is_err());
+        assert!(check_path(Path::new("/home/u/.conky/Thème été/x.conf")).is_ok());
+    }
 
     fn args(v: &[&str]) -> Vec<String> {
         v.iter().map(|s| s.to_string()).collect()
