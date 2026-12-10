@@ -68,9 +68,13 @@ fn spawn<T: Send + 'static>(
     work: impl FnOnce() -> T + Send + 'static,
     done: impl FnOnce(T) + 'static,
 ) {
-    glib::spawn_future_local(async move {
-        if let Ok(value) = gio::spawn_blocking(work).await {
-            done(value);
+    // Contexte principal explicite : pendant certains signaux (dépôt d'un
+    // glisser-déposer), GTK installe un contexte temporaire comme contexte
+    // courant, et une tâche qui s'y attache ne s'exécuterait jamais.
+    glib::MainContext::default().spawn_local(async move {
+        match gio::spawn_blocking(work).await {
+            Ok(value) => done(value),
+            Err(_) => eprintln!("conky-studio : une opération en arrière-plan a échoué (panique)"),
         }
     });
 }
@@ -159,18 +163,49 @@ pub fn build(app: &adw::Application) {
     });
 
     // Glisser-déposer d'archives, de dossiers ou de configs sur la fenêtre.
-    let drop = gtk::DropTarget::new(gtk::gdk::FileList::static_type(), gtk::gdk::DragAction::COPY);
+    // Les gestionnaires de fichiers fournissent une liste de fichiers ; certaines
+    // applications un seul fichier. CONKY_STUDIO_DEBUG=1 affiche ce qui est reçu.
+    let debug = std::env::var_os("CONKY_STUDIO_DEBUG").is_some();
+    let drop = gtk::DropTarget::new(glib::Type::INVALID, gtk::gdk::DragAction::COPY);
+    // Le texte (liste d'URI) passe en premier : la liste de fichiers GTK peut
+    // passer par le portail de transfert de fichiers et arriver vide.
+    drop.set_types(&[
+        String::static_type(),
+        gtk::gdk::FileList::static_type(),
+        gio::File::static_type(),
+    ]);
+    drop.connect_enter(move |target, _, _| {
+        if debug {
+            if let Some(d) = target.current_drop() {
+                eprintln!(
+                    "[glisser-déposer] entrée : formats « {} », actions proposées {:?}",
+                    d.formats().to_str(),
+                    d.actions()
+                );
+            }
+        }
+        gtk::gdk::DragAction::COPY
+    });
     let weak = Rc::downgrade(&ui);
     drop.connect_drop(move |_, value, _, _| {
-        let (Some(ui), Ok(list)) = (weak.upgrade(), value.get::<gtk::gdk::FileList>()) else {
+        if debug {
+            eprintln!("[glisser-déposer] dépôt : type {}", value.type_());
+        }
+        let paths = dropped_paths(value);
+        if debug {
+            eprintln!("[glisser-déposer] chemins : {paths:?}");
+        }
+        let Some(ui) = weak.upgrade() else { return false };
+        if paths.is_empty() {
+            ui.toast("Aucun fichier local reçu : utilise le bouton « + » pour importer");
             return false;
-        };
-        for path in list.files().iter().filter_map(|f| f.path()) {
+        }
+        for path in paths {
             ui.import_path(path);
         }
         true
     });
-    ui.toasts.add_controller(drop);
+    toolbar.add_controller(drop);
     ui.reload_themes();
 
     let weak = Rc::downgrade(&ui);
@@ -189,6 +224,14 @@ pub fn build(app: &adw::Application) {
             glib::ControlFlow::Continue
         }
         None => glib::ControlFlow::Break,
+    });
+
+    // Les rappels de l'interface ne gardent que des références faibles vers
+    // `Ui` : c'est la fenêtre qui la maintient en vie, jusqu'à sa fermeture.
+    let keep_alive = RefCell::new(Some(ui.clone()));
+    window.connect_close_request(move |_| {
+        keep_alive.borrow_mut().take();
+        glib::Propagation::Proceed
     });
 
     window.present();
@@ -722,6 +765,9 @@ impl Ui {
         spawn(
             move || import::import(&path),
             move |res| {
+                if std::env::var_os("CONKY_STUDIO_DEBUG").is_some() {
+                    eprintln!("[import] résultat : {res:?}");
+                }
                 let Some(ui) = weak.upgrade() else { return };
                 match res {
                     Ok(report) => {
@@ -871,6 +917,35 @@ impl Ui {
             row.switch.unblock_signal(&row.handler);
         }
     }
+}
+
+/// Chemins locaux contenus dans un dépôt : texte (URI ou chemins, une par
+/// ligne), liste de fichiers ou fichier seul.
+fn dropped_paths(value: &glib::Value) -> Vec<PathBuf> {
+    if let Ok(text) = value.get::<String>() {
+        return text
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty() && !l.starts_with('#'))
+            .filter_map(|l| {
+                if l.starts_with("file://") {
+                    gio::File::for_uri(l).path()
+                } else if l.starts_with('/') {
+                    Some(PathBuf::from(l))
+                } else {
+                    None
+                }
+            })
+            .collect();
+    }
+    let files = if let Ok(list) = value.get::<gtk::gdk::FileList>() {
+        list.files()
+    } else if let Ok(file) = value.get::<gio::File>() {
+        vec![file]
+    } else {
+        Vec::new()
+    };
+    files.iter().filter_map(|f| f.path()).collect()
 }
 
 /// Lance ou arrête un widget depuis son interrupteur.
