@@ -16,8 +16,9 @@ use conky_studio_core::blocks::{self, Block};
 use conky_studio_core::layout::{self, Layout};
 use conky_studio_core::editor::{self, ConfigValue, Session};
 use conky_studio_core::theme::Theme;
+use conky_studio_core::text_import;
 use conky_studio_core::theme_config;
-use conky_studio_core::{i18n, n_, tr};
+use conky_studio_core::{i18n, n_, tr, trn};
 use gtk::{gdk, glib, pango};
 use sourceview5::prelude::*;
 
@@ -306,6 +307,14 @@ fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<Stri
         .build();
     let header = adw::HeaderBar::builder().title_widget(&switcher).build();
     header.pack_end(&save);
+    // Annuler / rétablir de la disposition, visibles sur son onglet.
+    let history = gtk::Box::builder().css_classes(["linked"]).visible(false).build();
+    history.append(&layout_view.undo_button);
+    history.append(&layout_view.redo_button);
+    header.pack_start(&history);
+    stack.connect_visible_child_name_notify(move |stack| {
+        history.set_visible(stack.visible_child_name().as_deref() == Some("layout"));
+    });
 
     let banner = adw::Banner::new("");
     let toasts = adw::ToastOverlay::new();
@@ -356,6 +365,16 @@ fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<Stri
     if initial.is_some() {
         // Texte repris d'une autre session : à appliquer et à enregistrer.
         ed.schedule_live();
+    }
+    // Thème sans disposition dont le contenu est du texte conky : conversion
+    // proposée dans l'onglet Disposition.
+    if ed.layout_view.layout.borrow().is_empty() && text_import::has_text(&ed.text()) {
+        let weak = Rc::downgrade(&ed);
+        ed.layout_view.set_convert(Some(Rc::new(move || {
+            if let Some(ed) = weak.upgrade() {
+                ed.convert_text();
+            }
+        })));
     }
 
     // Modifications du code : widget en direct, titre, formulaire.
@@ -464,6 +483,49 @@ impl Editor {
             self.push_live();
         }
         self.update_title();
+    }
+
+    /// Convertit le texte du thème en éléments de disposition (enregistrés
+    /// avec le thème ; la config d'origine est d'abord copiée en .bak).
+    fn convert_text(self: &Rc<Self>) {
+        let Some(theme) = self.session.borrow().as_ref().map(|s| s.theme.clone()) else {
+            return;
+        };
+        let converted = match text_import::convert(&self.text(), theme.dir(), &self.catalog) {
+            Ok(c) => c,
+            Err(e) => return self.toast(&tr!("Error: {}", e)),
+        };
+        if !self.read_only
+            && let Err(e) = text_import::backup(&theme.path)
+        {
+            return self.toast(&tr!("Error: {}", e));
+        }
+        self.buffer.begin_user_action();
+        self.buffer.set_text(&converted.source);
+        self.buffer.end_user_action();
+        *self.layout_view.layout.borrow_mut() = converted.layout;
+        // La conversion touche aussi le code : elle n'entre pas dans
+        // l'historique de la disposition (fermer sans enregistrer l'annule).
+        self.layout_view.reset_history();
+        self.layout_view.set_convert(None);
+        self.layout_view.refresh();
+        self.layout_changed();
+        let mut message = trn!(
+            "{} element created. Check the positions, then save.",
+            "{} elements created. Check the positions, then save.",
+            converted.elements,
+            converted.elements
+        );
+        if converted.kept > 0 {
+            message.push(' ');
+            message.push_str(&trn!(
+                "{} image that is not a PNG stays in the code.",
+                "{} images that are not PNG stay in the code.",
+                converted.kept,
+                converted.kept
+            ));
+        }
+        self.toast(&message);
     }
 
     /// Widget placé dans le coin haut-gauche de la zone utilisable (plein écran).

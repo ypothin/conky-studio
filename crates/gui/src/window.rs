@@ -17,6 +17,8 @@ use conky_studio_core::manager::{self, Applied, Launched};
 use conky_studio_core::preview;
 use conky_studio_core::process;
 use conky_studio_core::settings::{Settings, WidgetSettings};
+use conky_studio_core::templates;
+use conky_studio_core::paths;
 use conky_studio_core::theme::{self, ConfigFormat, Theme};
 use conky_studio_core::theme_config::{self, ThemeConfig};
 use conky_studio_core::{i18n, n_, tr, trn};
@@ -256,6 +258,11 @@ pub fn build(app: &adw::Application) {
         .icon_name("list-add-symbolic")
         .tooltip_text(tr!("Import a theme (archive or config)…"))
         .build();
+    let new_button = gtk::Button::builder()
+        .icon_name("document-new-symbolic")
+        .tooltip_text(tr!("New theme…"))
+        .build();
+    header.pack_start(&new_button);
     header.pack_start(&import_button);
     header.pack_start(&refresh);
     header.pack_end(&menu_button);
@@ -287,6 +294,12 @@ pub fn build(app: &adw::Application) {
 
     ui.page.add(&autostart_group(&ui));
 
+    let weak = Rc::downgrade(&ui);
+    new_button.connect_clicked(move |_| {
+        if let Some(ui) = weak.upgrade() {
+            ui.new_theme_dialog();
+        }
+    });
     let weak = Rc::downgrade(&ui);
     import_button.connect_clicked(move |_| {
         if let Some(ui) = weak.upgrade() {
@@ -665,6 +678,12 @@ impl Ui {
         }
 
         row.add_row(&self.editor_row(&theme));
+        if let Some(r) = self.paths_row(&theme) {
+            row.add_row(&r);
+        }
+        if let Some(r) = self.fonts_row(&theme) {
+            row.add_row(&r);
+        }
         row.add_row(&self.files_row(&theme));
 
         self.rows.borrow_mut().push(Row {
@@ -936,21 +955,211 @@ impl Ui {
             .subtitle(if lua {
                 tr!("Settings form and code, with the widget updated live")
             } else {
-                tr!("Convert the theme to the Lua syntax to edit it")
+                tr!("The theme is first converted to the Lua syntax (a copy is kept)")
             })
             .build();
         let button = gtk::Button::builder()
-            .label(tr!("Edit"))
+            .label(if lua { tr!("Edit") } else { tr!("Convert and edit") })
             .valign(gtk::Align::Center)
-            .sensitive(lua)
             .build();
         let (weak, t) = (Rc::downgrade(self), theme.clone());
-        button.connect_clicked(move |_| {
+        button.connect_clicked(move |button| {
             let Some(ui) = weak.upgrade() else { return };
-            ui.open_editor(t.clone());
+            if t.format == ConfigFormat::Lua {
+                ui.open_editor(t.clone());
+                return;
+            }
+            // Ancienne syntaxe : conversion en Lua (copie de sauvegarde), puis éditeur.
+            button.set_sensitive(false);
+            let (weak, button, t) = (Rc::downgrade(&ui), button.clone(), t.clone());
+            let theme = t.clone();
+            spawn(
+                move || manager::convert(&theme),
+                move |res| {
+                    button.set_sensitive(true);
+                    let Some(ui) = weak.upgrade() else { return };
+                    match res {
+                        Ok(converted) => {
+                            ui.toast(&tr!("Converted to the Lua syntax (copy kept: {})", pretty(&converted.backup)));
+                            let lua = Theme {
+                                format: ConfigFormat::Lua,
+                                ..t.clone()
+                            };
+                            ui.reload_themes();
+                            ui.expand(&lua);
+                            ui.open_editor(lua);
+                        }
+                        Err(e) => ui.toast(&tr!("Error: {}", e)),
+                    }
+                },
+            );
         });
         row.add_suffix(&button);
         row
+    }
+
+    /// Polices fournies par le thème mais pas installées : le texte serait
+    /// dessiné avec une autre police, et décalé.
+    fn fonts_row(self: &Rc<Self>, theme: &Theme) -> Option<adw::ActionRow> {
+        let dir = import::imported_dir(theme)?;
+        // Polices zippées (une seule fois : rien n'est écrasé) : comptées avec les autres.
+        import::unpack_font_zips(&dir);
+        let missing = import::missing_fonts(theme);
+        if missing.is_empty() {
+            return None;
+        }
+        let names: Vec<String> = missing
+            .iter()
+            .filter_map(|f| f.file_stem().map(|n| n.to_string_lossy().into_owned()))
+            .collect();
+        let row = adw::ActionRow::builder()
+            .title(trn!(
+                "{} font of the theme is not installed",
+                "{} fonts of the theme are not installed",
+                missing.len(),
+                missing.len()
+            ))
+            .subtitle(tr!("Without them, the text is drawn with another font and shifted: {}", names.join(", ")))
+            .subtitle_lines(3)
+            .use_markup(false)
+            .build();
+        row.add_prefix(&gtk::Image::from_icon_name("font-x-generic-symbolic"));
+        let button = gtk::Button::builder()
+            .label(tr!("Install"))
+            .valign(gtk::Align::Center)
+            .tooltip_text(tr!("Copy them into your fonts folder (for you only)"))
+            .build();
+        button.add_css_class("suggested-action");
+        let (weak, t) = (Rc::downgrade(self), theme.clone());
+        button.connect_clicked(move |button| {
+            button.set_sensitive(false);
+            let (weak, t) = (weak.clone(), t.clone());
+            let theme = t.clone();
+            spawn(
+                move || import::install_theme_fonts(&theme),
+                move |res| {
+                    let Some(ui) = weak.upgrade() else { return };
+                    match res {
+                        Ok(n) => {
+                            ui.toast(&trn!("{} font installed", "{} fonts installed", n, n));
+                            // Relance pour que conky prenne les nouvelles polices.
+                            apply(&Rc::downgrade(&ui), &t, |_| {});
+                            ui.reload_themes();
+                            ui.expand(&t);
+                        }
+                        Err(e) => ui.toast(&tr!("Error: {}", e)),
+                    }
+                },
+            );
+        });
+        row.add_suffix(&button);
+        Some(row)
+    }
+
+    /// Chemins de l'installation de l'auteur qui ne mènent nulle part.
+    fn paths_row(self: &Rc<Self>, theme: &Theme) -> Option<adw::ActionRow> {
+        let broken = paths::broken_in(theme);
+        let first = broken.first()?;
+        let row = adw::ActionRow::builder()
+            .title(trn!("{} file not found", "{} files not found", broken.len(), broken.len()))
+            .subtitle(tr!("The theme looks for its files where its author installed it ({}). They are in its folder.", first.original))
+            .subtitle_lines(3)
+            .use_markup(false)
+            .build();
+        row.add_prefix(&gtk::Image::from_icon_name("dialog-warning-symbolic"));
+        let button = gtk::Button::builder()
+            .label(tr!("Repair"))
+            .valign(gtk::Align::Center)
+            .tooltip_text(tr!("Point the paths to the theme folder (a copy is kept as .bak)"))
+            .build();
+        button.add_css_class("suggested-action");
+        let (weak, t) = (Rc::downgrade(self), theme.clone());
+        button.connect_clicked(move |_| {
+            let Some(ui) = weak.upgrade() else { return };
+            match paths::fix_theme(&t, true) {
+                Ok(n) => {
+                    ui.toast(&trn!("{} path repaired", "{} paths repaired", n, n));
+                    // Relance le widget s'il tourne, pour qu'il retrouve ses fichiers.
+                    apply(&Rc::downgrade(&ui), &t, |_| {});
+                    ui.reload_themes();
+                    ui.expand(&t);
+                }
+                Err(e) => ui.toast(&tr!("Error: {}", e)),
+            }
+        });
+        row.add_suffix(&button);
+        Some(row)
+    }
+
+    /// Nouveau thème : nom et modèle, puis ouverture dans l'éditeur.
+    fn new_theme_dialog(self: &Rc<Self>) {
+        let dialog = adw::AlertDialog::new(
+            Some(&tr!("New theme")),
+            Some(&tr!("The theme is created in your themes folder and opens in the editor.")),
+        );
+        let name = adw::EntryRow::builder().title(tr!("Name")).text(tr!("My theme")).build();
+        let names = adw::PreferencesGroup::new();
+        names.add(&name);
+        let models = adw::PreferencesGroup::builder().title(tr!("Start from")).build();
+        let templates = templates::templates();
+        let mut first: Option<gtk::CheckButton> = None;
+        let choices: Rc<RefCell<Vec<(gtk::CheckButton, &'static str)>>> = Rc::default();
+        for t in &templates {
+            let check = gtk::CheckButton::new();
+            match &first {
+                Some(f) => check.set_group(Some(f)),
+                None => {
+                    check.set_active(true);
+                    first = Some(check.clone());
+                }
+            }
+            let row = adw::ActionRow::builder()
+                .title(t.name.as_str())
+                .subtitle(t.description.as_str())
+                .activatable_widget(&check)
+                .build();
+            row.add_prefix(&check);
+            models.add(&row);
+            choices.borrow_mut().push((check, t.id));
+        }
+        let content = gtk::Box::new(gtk::Orientation::Vertical, 12);
+        content.append(&names);
+        content.append(&models);
+        dialog.set_extra_child(Some(&content));
+        dialog.add_response("cancel", &tr!("Cancel"));
+        dialog.add_response("create", &tr!("Create"));
+        dialog.set_response_appearance("create", adw::ResponseAppearance::Suggested);
+        dialog.set_default_response(Some("create"));
+        dialog.set_close_response("cancel");
+        let weak = Rc::downgrade(self);
+        dialog.connect_response(None, move |_, response| {
+            if response != "create" {
+                return;
+            }
+            let Some(ui) = weak.upgrade() else { return };
+            let theme_name = name.text().to_string();
+            let template = choices
+                .borrow()
+                .iter()
+                .find(|(c, _)| c.is_active())
+                .map_or("empty", |(_, id)| *id);
+            let weak = Rc::downgrade(&ui);
+            spawn(
+                move || templates::create(&theme_name, template),
+                move |res| {
+                    let Some(ui) = weak.upgrade() else { return };
+                    match res {
+                        Ok(theme) => {
+                            ui.reload_themes();
+                            ui.expand(&theme);
+                            ui.open_editor(theme);
+                        }
+                        Err(e) => ui.toast(&tr!("Error: {}", e)),
+                    }
+                },
+            );
+        });
+        dialog.present(Some(&self.window));
     }
 
     fn open_editor(self: &Rc<Self>, theme: Theme) {
@@ -1103,6 +1312,15 @@ impl Ui {
                 "{} links or special files ignored for safety.",
                 report.skipped,
                 report.skipped
+            ));
+        }
+        if report.paths_fixed > 0 {
+            body.push('\n');
+            body.push_str(&trn!(
+                "{} path pointing to the author's installation redirected to the theme folder.",
+                "{} paths pointing to the author's installation redirected to the theme folder.",
+                report.paths_fixed,
+                report.paths_fixed
             ));
         }
         if !report.findings.is_empty() {

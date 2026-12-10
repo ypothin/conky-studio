@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::blocks::{Block, Item, OptValue, Track, Values};
 use crate::editor::{self, ConfigValue};
+use crate::style::{Effect, Style};
 use crate::{Error, Result, tr};
 
 const RENDERER: &str = include_str!("../../../data/layout.lua");
@@ -62,6 +63,11 @@ pub struct Layout {
     /// Hook que le thème avait avant nous, toujours appelé.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub previous_hook: Option<String>,
+    /// Dessin Lua du thème (son ancien `lua_draw_hook_pre`, comme des
+    /// anneaux) : appelé après les fonds et les images, avant le reste, pour
+    /// ne pas être caché par les images.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub under_hook: Option<String>,
     #[serde(default)]
     pub panels: Vec<Panel>,
     /// Ancien format (éléments sans bloc) : repris dans un bloc au chargement.
@@ -75,6 +81,7 @@ impl Default for Layout {
             width: 300,
             height: 400,
             previous_hook: None,
+            under_hook: None,
             panels: Vec::new(),
             blocks: Vec::new(),
         }
@@ -152,9 +159,18 @@ pub struct Panel {
     pub border: String,
     pub border_width: f64,
     pub radius: f64,
+    /// Effet de matière (brillant, verre) et son intensité (0 à 1).
+    #[serde(default)]
+    pub effect: Effect,
+    #[serde(default = "default_strength")]
+    pub effect_strength: f64,
     /// Éléments, positionnés relativement au coin haut-gauche du bloc.
     #[serde(default)]
     pub elements: Vec<Placed>,
+}
+
+fn default_strength() -> f64 {
+    0.6
 }
 
 impl Panel {
@@ -169,6 +185,8 @@ impl Panel {
             border: "#ffffff40".into(),
             border_width: 1.0,
             radius: 10.0,
+            effect: Effect::None,
+            effect_strength: default_strength(),
             elements: Vec::new(),
         }
     }
@@ -237,6 +255,8 @@ pub struct Placed {
     pub align_right: bool,
     #[serde(default)]
     pub values: BTreeMap<String, OptValue>,
+    #[serde(default)]
+    pub style: Style,
 }
 
 impl Placed {
@@ -253,6 +273,7 @@ impl Placed {
             accent: "#62a0eaff".into(),
             align_right: true,
             values: BTreeMap::new(),
+            style: Style::default(),
         }
     }
 
@@ -278,7 +299,11 @@ pub enum Drawn {
         sample: String,
         label_sample: String,
         rule: bool,
+        /// Valeur seule (sans libellé) : 0 à gauche, 0,5 centrée, 1 à droite.
+        anchor: f64,
     },
+    /// `y` : haut de l'image ; elle occupe la largeur de l'élément.
+    Image { y: f64, h: f64, path: String },
     /// `y` : haut de la barre.
     Bar { y: f64, h: f64, value: String },
     Graph {
@@ -337,6 +362,7 @@ pub fn geometry(placed: &Placed, block: &Block) -> (Vec<Drawn>, f64) {
                     sample,
                     label_sample,
                     rule: false,
+                    anchor: 0.0,
                 });
                 top += s * 1.45;
             }
@@ -350,6 +376,7 @@ pub fn geometry(placed: &Placed, block: &Block) -> (Vec<Drawn>, f64) {
                     sample: String::new(),
                     label_sample: String::new(),
                     rule,
+                    anchor: 0.0,
                 });
                 top += s * 1.45;
             }
@@ -364,11 +391,16 @@ pub fn geometry(placed: &Placed, block: &Block) -> (Vec<Drawn>, f64) {
                     sample,
                     label_sample: String::new(),
                     rule: false,
+                    anchor: 0.0,
                 });
                 top += size * 1.2;
             }
             Item::Bar { value } => {
-                let h = (s * 0.45).max(3.0);
+                let h = if placed.style.bar_height > 0.0 {
+                    placed.style.bar_height
+                } else {
+                    (s * 0.45).max(3.0)
+                };
                 out.push(Drawn::Bar {
                     y: top + s * 0.1,
                     h,
@@ -377,7 +409,11 @@ pub fn geometry(placed: &Placed, block: &Block) -> (Vec<Drawn>, f64) {
                 top += h + s * 0.5;
             }
             Item::Graph { value, max } => {
-                let h = s * 2.4;
+                let h = if placed.style.graph_height > 0.0 {
+                    placed.style.graph_height
+                } else {
+                    s * 2.4
+                };
                 out.push(Drawn::Graph {
                     y: top + s * 0.1,
                     h,
@@ -395,6 +431,24 @@ pub fn geometry(placed: &Placed, block: &Block) -> (Vec<Drawn>, f64) {
                 top += s * 1.2;
             }
             Item::Space => top += s,
+            Item::Free { text, sample, bold, anchor } => {
+                out.push(Drawn::Text {
+                    y: top + s,
+                    size: s,
+                    bold,
+                    label: String::new(),
+                    value: text,
+                    sample,
+                    label_sample: String::new(),
+                    rule: false,
+                    anchor,
+                });
+                top += s * 1.25;
+            }
+            Item::Image { path, height } => {
+                out.push(Drawn::Image { y: top, h: height, path });
+                top += height;
+            }
             Item::Ring(ring) => {
                 let d = f64::from(placed.width).max(20.0);
                 let th = ring.thickness.clamp(1.0, d / 4.0);
@@ -485,7 +539,7 @@ fn lua_colour(s: &str) -> String {
 fn render_element(out: &mut String, p: &Placed, block: &Block, dx: i32, dy: i32, graph_id: &mut u32) {
     let _ = writeln!(
         out,
-        "      {{ x = {}, y = {}, w = {}, font = {}, align = {}, c = {}, lc = {}, ac = {}, items = {{",
+        "      {{ x = {}, y = {}, w = {}, font = {}, align = {}, c = {}, lc = {}, ac = {}, ac2 = {}, bs = '{}', gs = '{}', rs = '{}', seg = {}, glow = {}, gloss = {}, lv = {}, items = {{",
         p.x + dx,
         p.y + dy,
         p.width,
@@ -494,6 +548,24 @@ fn render_element(out: &mut String, p: &Placed, block: &Block, dx: i32, dy: i32,
         lua_colour(&p.colour),
         lua_colour(&p.label_colour),
         lua_colour(&p.accent),
+        lua_colour(&p.style.accent2),
+        p.style.bar.id(),
+        p.style.graph.id(),
+        p.style.ring.id(),
+        p.style.segments.clamp(2, 100),
+        p.style.glow,
+        p.style.gloss,
+        if p.style.levels {
+            format!(
+                "{{ warn = {}, crit = {}, w = {}, c = {} }}",
+                p.style.warn_at,
+                p.style.crit_at,
+                lua_colour(&p.style.warn),
+                lua_colour(&p.style.crit)
+            )
+        } else {
+            "nil".to_owned()
+        },
     );
     for d in geometry(p, block).0 {
         let line = match d {
@@ -504,12 +576,16 @@ fn render_element(out: &mut String, p: &Placed, block: &Block, dx: i32, dy: i32,
                 label,
                 value,
                 rule,
+                anchor,
                 ..
             } => format!(
-                "{{ t = 'text', y = {y:.1}, s = {size:.1}, bold = {bold}, label = {}, value = {}, rule = {rule} }}",
+                "{{ t = 'text', y = {y:.1}, s = {size:.1}, bold = {bold}, label = {}, value = {}, rule = {rule}, an = {anchor} }}",
                 lua_quote(&label),
                 lua_quote(&value)
             ),
+            Drawn::Image { y, h, path } => {
+                format!("{{ t = 'image', y = {y:.1}, h = {h:.1}, path = {} }}", lua_quote(&path))
+            }
             Drawn::Bar { y, h, value } => {
                 format!("{{ t = 'bar', y = {y:.1}, h = {h:.1}, value = {} }}", lua_quote(&value))
             }
@@ -561,12 +637,15 @@ pub fn render_lua(layout: &Layout, catalog: &[Block]) -> String {
     if let Some(prev) = &layout.previous_hook {
         let _ = writeln!(out, "  previous = {},", lua_quote(prev));
     }
+    if let Some(under) = &layout.under_hook {
+        let _ = writeln!(out, "  under = {},", lua_quote(under));
+    }
     out.push_str("  panels = {\n");
     let mut graph_id = 0;
     for panel in &layout.panels {
         let _ = writeln!(
             out,
-            "    {{ x = {}, y = {}, w = {}, h = {}, bg = {}, bc = {}, bw = {:.1}, r = {:.1}, blocks = {{",
+            "    {{ x = {}, y = {}, w = {}, h = {}, bg = {}, bc = {}, bw = {:.1}, r = {:.1}, fx = '{}', fs = {:.2}, blocks = {{",
             panel.x,
             panel.y,
             panel.width,
@@ -575,6 +654,8 @@ pub fn render_lua(layout: &Layout, catalog: &[Block]) -> String {
             lua_colour(&panel.border),
             panel.border_width.max(0.0),
             panel.radius.max(0.0),
+            panel.effect.id(),
+            panel.effect_strength.clamp(0.0, 1.0),
         );
         for p in &panel.elements {
             if let Some(block) = catalog.iter().find(|b| b.id == p.kind) {
@@ -647,6 +728,16 @@ pub fn attach(src: &str, layout: &mut Layout, lua_name: &str) -> Result<String> 
         Some(ConfigValue::Other(_)) => return Err(computed()),
         _ => out = editor::set_config(&out, "lua_draw_hook_post", Some(&editor::lua_string(HOOK)))?,
     }
+    // Dessin « pre » du thème : appelé par la disposition, entre les fonds
+    // et les éléments (sinon les fonds des blocs le cacheraient).
+    match editor::config_value(&out, "lua_draw_hook_pre") {
+        Some(ConfigValue::Str(h)) if !h.trim().is_empty() => {
+            layout.under_hook = Some(h.trim().to_owned());
+            out = editor::set_config(&out, "lua_draw_hook_pre", None)?;
+        }
+        Some(ConfigValue::Other(_)) => return Err(computed()),
+        _ => {}
+    }
     for (key, value) in [("minimum_width", layout.width), ("minimum_height", layout.height)] {
         if editor::config_value(&out, key).and_then(|v| v.as_num()) != Some(f64::from(value)) {
             out = editor::set_config(&out, key, Some(&value.to_string()))?;
@@ -709,6 +800,7 @@ mod tests {
         assert!(lua.contains(r#"previous = "main""#));
         assert!(lua.contains("t = 'bar'") && lua.contains("value = \"${memperc}\""));
         assert!(lua.contains("function conky_studio_layout()"));
+        assert!(lua.contains("bs = 'flat'") && lua.contains("lv = nil"));
         // Coordonnées absolues : bloc (100, 50) + élément (10, 20).
         assert!(lua.contains("{ x = 110, y = 70,"), "{lua}");
         assert!(editor::check_syntax(&lua).is_ok());

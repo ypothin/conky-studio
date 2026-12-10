@@ -77,6 +77,8 @@ pub struct ImportReport {
     pub findings: Vec<Finding>,
     /// Liens symboliques et fichiers spéciaux ignorés.
     pub skipped: usize,
+    /// Chemins codés en dur réécrits vers le dossier du thème.
+    pub paths_fixed: usize,
 }
 
 /// Dossier des thèmes importés.
@@ -338,7 +340,7 @@ impl Drop for TempDir {
     }
 }
 
-fn unique_dest(root: &Path, name: &str) -> (PathBuf, String) {
+pub(crate) fn unique_dest(root: &Path, name: &str) -> (PathBuf, String) {
     let mut candidate = name.to_owned();
     let mut n = 2;
     while root.join(&candidate).exists() {
@@ -401,6 +403,24 @@ pub fn import_into(source: &Path, root: &Path) -> Result<ImportReport> {
     };
 
     if theme::scan_dir(&content, &content).is_empty() {
+        // Des modèles et un script pour les remplir : le dire plutôt que
+        // « rien trouvé ».
+        let mut templates = false;
+        let mut script = None;
+        for e in files(&content) {
+            let p = e.path();
+            if fs::metadata(p).is_ok_and(|m| m.len() < 1024 * 1024)
+                && fs::read_to_string(p).is_ok_and(|s| theme::is_template(&s))
+            {
+                templates = true;
+            }
+            if p.extension().is_some_and(|x| x == "py" || x == "sh") && script.is_none() {
+                script = p.file_name().map(|n| n.to_string_lossy().into_owned());
+            }
+        }
+        if templates {
+            return Err(Error::TemplateOnly(script.unwrap_or_else(|| "?".into())));
+        }
         return Err(Error::NoConfigFound);
     }
 
@@ -412,6 +432,12 @@ pub fn import_into(source: &Path, root: &Path) -> Result<ImportReport> {
     drop(guard);
 
     let configs = theme::scan_dir(&dest, root);
+    unpack_font_zips(&dest);
+    // Chemins de l'installation de l'auteur (~/.config/conky/<thème>/…).
+    let paths_fixed = configs
+        .iter()
+        .map(|c| crate::paths::fix_theme(c, false).unwrap_or(0))
+        .sum();
     let fonts = find_fonts(&dest);
     let findings = scan_commands(&dest);
     Ok(ImportReport {
@@ -421,6 +447,7 @@ pub fn import_into(source: &Path, root: &Path) -> Result<ImportReport> {
         fonts,
         findings,
         skipped: ex.skipped,
+        paths_fixed,
     })
 }
 
@@ -501,15 +528,92 @@ fn fonts_dir(theme_name: &str) -> Result<PathBuf> {
         .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "fonts directory not found").into())
 }
 
+/// Taille maximale d'une police extraite d'une archive.
+const MAX_FONT_SIZE: u64 = 32 * 1024 * 1024;
+
+/// Extrait, à côté de l'archive, les polices des `.zip` d'un thème (souvent
+/// fournies ainsi, avec leur licence). Seuls les fichiers de police sont
+/// écrits, sous leur seul nom de fichier, sans écraser l'existant.
+pub fn unpack_font_zips(dir: &Path) -> usize {
+    let mut count = 0;
+    let zips: Vec<PathBuf> = files(dir)
+        .map(|e| e.into_path())
+        .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("zip")))
+        .collect();
+    for zip_path in zips {
+        let Some(folder) = zip_path.parent() else { continue };
+        let Ok(file) = File::open(&zip_path) else { continue };
+        let Ok(mut archive) = zip::ZipArchive::new(file) else { continue };
+        for i in 0..archive.len() {
+            let Ok(mut entry) = archive.by_index(i) else { continue };
+            let Some(name) = entry.enclosed_name().and_then(|n| n.file_name().map(|f| f.to_owned())) else {
+                continue;
+            };
+            let is_font = Path::new(&name)
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| FONT_EXTENSIONS.contains(&e.to_lowercase().as_str()));
+            if !is_font || entry.is_dir() || entry.is_symlink() || entry.size() > MAX_FONT_SIZE {
+                continue;
+            }
+            let dest = folder.join(&name);
+            let Ok(mut out) = fs::OpenOptions::new().write(true).create_new(true).open(&dest) else {
+                continue;
+            };
+            if io::copy(&mut (&mut entry).take(MAX_FONT_SIZE), &mut out).is_ok() {
+                count += 1;
+            } else {
+                let _ = fs::remove_file(&dest);
+            }
+        }
+    }
+    count
+}
+
+/// Polices fournies par un thème importé qui ne sont pas installées (aucune
+/// police connue de fontconfig ne porte leur nom de fichier).
+pub fn missing_fonts(theme: &Theme) -> Vec<PathBuf> {
+    let Some(dir) = imported_dir(theme) else { return Vec::new() };
+    let fonts = find_fonts(&dir);
+    if fonts.is_empty() {
+        return fonts;
+    }
+    let Ok(out) = Command::new("fc-list").args(["-f", "%{file}\n"]).output() else {
+        return Vec::new();
+    };
+    let installed: std::collections::HashSet<String> = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter_map(|l| Path::new(l).file_name().map(|n| n.to_string_lossy().into_owned()))
+        .collect();
+    fonts
+        .into_iter()
+        .filter(|f| f.file_name().is_some_and(|n| !installed.contains(n.to_string_lossy().as_ref())))
+        .collect()
+}
+
+/// Extrait les polices zippées d'un thème importé et installe celles qui
+/// manquent. Renvoie le nombre de polices installées.
+pub fn install_theme_fonts(theme: &Theme) -> Result<usize> {
+    let dir = imported_dir(theme).ok_or_else(|| Error::NotImported(theme.path.display().to_string()))?;
+    unpack_font_zips(&dir);
+    let fonts = missing_fonts(theme);
+    let name = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    install_font_files(&name, &fonts)
+}
+
 /// Installe les polices d'un thème importé pour l'utilisateur.
 /// Renvoie le nombre de polices copiées.
 pub fn install_fonts(report: &ImportReport) -> Result<usize> {
-    if report.fonts.is_empty() {
+    install_font_files(&report.name, &report.fonts)
+}
+
+fn install_font_files(theme_name: &str, fonts: &[PathBuf]) -> Result<usize> {
+    if fonts.is_empty() {
         return Ok(0);
     }
-    let dest = fonts_dir(&report.name)?;
+    let dest = fonts_dir(theme_name)?;
     fs::create_dir_all(&dest)?;
-    for font in &report.fonts {
+    for font in fonts {
         if let Some(name) = font.file_name() {
             fs::copy(font, dest.join(name))?;
             fs::set_permissions(dest.join(name), fs::Permissions::from_mode(0o644))?;
@@ -517,7 +621,7 @@ pub fn install_fonts(report: &ImportReport) -> Result<usize> {
     }
     // Mise à jour du cache des polices ; sans fc-cache, elles seront vues au prochain démarrage.
     let _ = Command::new("fc-cache").arg("-f").arg(&dest).status();
-    Ok(report.fonts.len())
+    Ok(fonts.len())
 }
 
 /// Si le thème a été importé, renvoie son dossier (enfant direct de [`themes_root`]).

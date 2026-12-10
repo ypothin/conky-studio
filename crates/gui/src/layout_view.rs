@@ -9,10 +9,11 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use adw::prelude::*;
-use conky_studio_core::blocks::{Block, OptKind, OptValue};
+use conky_studio_core::blocks::{self, Block, OptKind, OptValue};
 use conky_studio_core::layout::{self, Drawn, Layout, Panel, Placed};
 use conky_studio_core::{tr, trn};
-use gtk::cairo::{Context, FontSlant, FontWeight, LineCap};
+use conky_studio_core::style::{self, BarStyle, Effect, GraphStyle, RingStyle};
+use gtk::cairo::{self, Context, FontSlant, FontWeight, LineCap};
 use gtk::{gdk, glib, pango};
 
 /// Pas de la grille d'aimantation, en pixels.
@@ -61,7 +62,29 @@ pub struct LayoutView {
     /// Avertissement à afficher (blocs redimensionnés…).
     warn: Box<dyn Fn(&str)>,
     rebuild_pending: Rc<RefCell<Option<glib::SourceId>>>,
+    /// Conversion du texte du thème en éléments (proposée tant qu'il n'y a
+    /// pas de disposition).
+    convert: RefCell<Option<Rc<dyn Fn()>>>,
+    /// Annuler / rétablir (Ctrl+Z, Ctrl+Maj+Z), placés par l'éditeur dans sa barre.
+    pub undo_button: gtk::Button,
+    pub redo_button: gtk::Button,
+    history: RefCell<History>,
+    history_pending: Rc<RefCell<Option<glib::SourceId>>>,
+    /// Lien vers soi, pour les rappels différés.
+    me: RefCell<std::rc::Weak<LayoutView>>,
 }
+
+/// Historique de la disposition : états précédents et annulés, et le
+/// dernier état enregistré (celui affiché quand rien n'est en cours).
+struct History {
+    undo: Vec<Layout>,
+    redo: Vec<Layout>,
+    last: Layout,
+}
+
+/// Modifications regroupées en une étape d'historique (un glisser, une saisie).
+const HISTORY_DELAY: std::time::Duration = std::time::Duration::from_millis(400);
+const HISTORY_MAX: usize = 100;
 
 /// Ligne avec un curseur d'opacité de 0 à 100 % (`set` reçoit 0 à 1).
 fn opacity_row(title: String, alpha: f64, set: impl Fn(f64) + 'static) -> adw::ActionRow {
@@ -138,12 +161,62 @@ fn rounded(cr: &Context, x: f64, y: f64, w: f64, h: f64, r: f64) {
     cr.close_path();
 }
 
+const WHITE: Rgba = [1.0, 1.0, 1.0, 1.0];
+
+/// Reflet brillant : dégradé blanc sur la moitié haute d'une forme.
+fn gloss(cr: &Context, x: f64, y: f64, w: f64, h: f64, r: f64, strength: f64) {
+    let _ = cr.save();
+    rounded(cr, x, y, w, h, r);
+    cr.clip();
+    cr.rectangle(x, y, w, h / 2.0);
+    let _ = cr.set_source(linear(0.0, y, 0.0, y + h / 2.0, &[(0.0, WHITE, 0.55 * strength), (1.0, WHITE, 0.08 * strength)]));
+    let _ = cr.fill();
+    let _ = cr.restore();
+}
+
 fn draw_panel(cr: &Context, p: &Panel) {
     let (x, y, w, h) = (f64::from(p.x), f64::from(p.y), f64::from(p.width), f64::from(p.height));
     if layout::parse_rgba(&p.background)[3] > 0.0 {
         rounded(cr, x, y, w, h, p.radius);
         source(cr, &p.background, 1.0);
         let _ = cr.fill();
+    }
+    let s = p.effect_strength.clamp(0.0, 1.0);
+    match p.effect {
+        Effect::None => {}
+        Effect::Gloss => {
+            gloss(cr, x, y, w, h, p.radius, s);
+            set(cr, WHITE, 0.6 * s);
+            cr.set_line_width(1.0);
+            cr.move_to(x + p.radius, y + 1.5);
+            cr.line_to(x + w - p.radius, y + 1.5);
+            let _ = cr.stroke();
+        }
+        Effect::Glass => {
+            let _ = cr.save();
+            rounded(cr, x, y, w, h, p.radius);
+            cr.clip();
+            cr.rectangle(x, y, w, h);
+            let _ = cr.set_source(linear(
+                x,
+                y,
+                x + w * 0.7,
+                y + h * 0.7,
+                &[(0.0, WHITE, 0.22 * s), (0.45, WHITE, 0.05 * s), (1.0, WHITE, 0.0)],
+            ));
+            let _ = cr.fill();
+            let _ = cr.restore();
+            rounded(cr, x + 0.5, y + 0.5, w - 1.0, h - 1.0, p.radius);
+            let _ = cr.set_source(linear(
+                0.0,
+                y,
+                0.0,
+                y + h,
+                &[(0.0, WHITE, 0.7 * s), (0.35, WHITE, 0.15 * s), (1.0, WHITE, 0.05 * s)],
+            ));
+            cr.set_line_width(1.0);
+            let _ = cr.stroke();
+        }
     }
     let bw = p.border_width;
     if bw > 0.0 && layout::parse_rgba(&p.border)[3] > 0.0 {
@@ -169,6 +242,302 @@ fn advance(cr: &Context, s: &str) -> f64 {
     cr.text_extents(s).map_or(0.0, |e| e.x_advance())
 }
 
+// ——— Styles (mêmes règles que le script Lua) ———
+
+type Rgba = [f64; 4];
+
+/// Applique le choix n° `usize` d'une liste à un élément.
+type SetIndex = Box<dyn Fn(&mut Placed, usize)>;
+
+fn mix(a: Rgba, b: Rgba, t: f64) -> Rgba {
+    [0, 1, 2, 3].map(|i| a[i] + (b[i] - a[i]) * t)
+}
+
+fn set(cr: &Context, c: Rgba, alpha: f64) {
+    cr.set_source_rgba(c[0], c[1], c[2], c[3] * alpha);
+}
+
+/// Couleur selon le niveau, si l'élément le demande.
+fn level(p: &Placed, pct: f64, default: Rgba) -> Rgba {
+    let st = &p.style;
+    if st.levels {
+        if pct >= st.crit_at {
+            return layout::parse_rgba(&st.crit);
+        }
+        if pct >= st.warn_at {
+            return layout::parse_rgba(&st.warn);
+        }
+    }
+    default
+}
+
+fn linear(x0: f64, y0: f64, x1: f64, y1: f64, stops: &[(f64, Rgba, f64)]) -> cairo::LinearGradient {
+    let g = cairo::LinearGradient::new(x0, y0, x1, y1);
+    for (at, c, alpha) in stops {
+        g.add_color_stop_rgba(*at, c[0], c[1], c[2], c[3] * alpha);
+    }
+    g
+}
+
+fn halo(cr: &Context, c: Rgba, shape: impl Fn(f64)) {
+    for g in [3.0, 2.0, 1.0] {
+        shape(g * 1.5);
+        set(cr, c, 0.07);
+        let _ = cr.fill();
+    }
+}
+
+fn draw_bar(cr: &Context, p: &Placed, x: f64, y: f64, w: f64, h: f64, frac: f64) {
+    let (ac, ac2) = (layout::parse_rgba(&p.accent), layout::parse_rgba(&p.style.accent2));
+    let pct = frac * 100.0;
+    let c = level(p, pct, ac);
+    if p.style.bar == BarStyle::Segments {
+        let n = p.style.segments.clamp(2, 100);
+        let gap = 2.0;
+        let sw = (w - gap * f64::from(n - 1)) / f64::from(n);
+        let lit = (f64::from(n) * frac).round() as u32;
+        let r = 2.0_f64.min(h / 2.0);
+        for i in 0..n {
+            let sx = x + f64::from(i) * (sw + gap);
+            if i < lit {
+                let cc = if p.style.levels {
+                    level(p, 100.0 * f64::from(i + 1) / f64::from(n), ac)
+                } else {
+                    mix(ac, ac2, f64::from(i) / f64::from(n - 1))
+                };
+                if p.style.glow {
+                    halo(cr, cc, |g| rounded(cr, sx - g, y - g, sw + 2.0 * g, h + 2.0 * g, r + g));
+                }
+                set(cr, cc, 1.0);
+            } else {
+                set(cr, ac, 0.15);
+            }
+            rounded(cr, sx, y, sw, h, r);
+            let _ = cr.fill();
+            if p.style.gloss && i < lit {
+                gloss(cr, sx, y, sw, h, r, 1.0);
+            }
+        }
+        return;
+    }
+    let r = if p.style.bar == BarStyle::Flat { 0.0 } else { h / 2.0 };
+    rounded(cr, x, y, w, h, r);
+    set(cr, ac, 0.18);
+    let _ = cr.fill();
+    let mut fw = w * frac;
+    if r > 0.0 {
+        fw = fw.max(h);
+    }
+    if p.style.glow {
+        halo(cr, c, |g| rounded(cr, x - g, y - g, fw + 2.0 * g, h + 2.0 * g, r + g));
+    }
+    rounded(cr, x, y, fw, h, r);
+    if p.style.bar == BarStyle::Gradient && !p.style.levels {
+        let _ = cr.set_source(linear(x, 0.0, x + w, 0.0, &[(0.0, ac, 1.0), (1.0, ac2, 1.0)]));
+    } else {
+        set(cr, c, 1.0);
+    }
+    let _ = cr.fill();
+    if p.style.gloss {
+        gloss(cr, x, y, fw, h, r, 1.0);
+    }
+}
+
+fn draw_graph(cr: &Context, p: &Placed, x: f64, y: f64, w: f64, h: f64) {
+    let (ac, ac2) = (layout::parse_rgba(&p.accent), layout::parse_rgba(&p.style.accent2));
+    set(cr, ac, 0.1);
+    rounded(cr, x, y, w, h, if p.style.graph == GraphStyle::Columns { 0.0 } else { 3.0 });
+    let _ = cr.fill();
+    // Historique d'exemple.
+    let n = ((w / 3.0).max(2.0)) as usize;
+    let step = w / (n - 1) as f64;
+    let pts: Vec<(f64, f64)> = (0..n)
+        .map(|i| {
+            let t = i as f64 / (n - 1) as f64;
+            let v = (0.4 + 0.25 * (t * 9.0).sin() + 0.15 * (t * 23.0).cos()).clamp(0.02, 1.0);
+            (x + i as f64 * step, y + h - h * v)
+        })
+        .collect();
+    let last = 100.0 * (y + h - pts[n - 1].1) / h;
+    let c = level(p, last, ac);
+    if p.style.graph == GraphStyle::Columns {
+        let cw = (step - 1.0).max(1.0);
+        for (px, py) in &pts {
+            let ph = y + h - py;
+            let cc = if p.style.levels { level(p, 100.0 * ph / h, ac) } else { mix(ac, ac2, ph / h) };
+            set(cr, cc, 1.0);
+            cr.rectangle(px - cw / 2.0, *py, cw, ph);
+            let _ = cr.fill();
+        }
+        return;
+    }
+    let smooth = p.style.graph == GraphStyle::Smooth;
+    let path = |close: bool| {
+        cr.move_to(pts[0].0, pts[0].1);
+        for pair in pts.windows(2) {
+            let ((x0, y0), (x1, y1)) = (pair[0], pair[1]);
+            if smooth {
+                let mx = (x0 + x1) / 2.0;
+                cr.curve_to(mx, y0, mx, y1, x1, y1);
+            } else {
+                cr.line_to(x1, y1);
+            }
+        }
+        if close {
+            cr.line_to(pts[n - 1].0, y + h);
+            cr.line_to(pts[0].0, y + h);
+            cr.close_path();
+        }
+    };
+    if p.style.graph != GraphStyle::Line {
+        path(true);
+        let top = if smooth { ac2 } else { c };
+        let _ = cr.set_source(linear(0.0, y, 0.0, y + h, &[(0.0, top, 0.55), (1.0, c, 0.04)]));
+        let _ = cr.fill();
+    }
+    if p.style.glow {
+        path(false);
+        set(cr, c, 0.18);
+        cr.set_line_width(6.0);
+        let _ = cr.stroke();
+    }
+    path(false);
+    set(cr, c, 1.0);
+    cr.set_line_width(1.6);
+    let _ = cr.stroke();
+}
+
+fn arc(cr: &Context, cx: f64, cy: f64, r: f64, from: f64, to: f64) {
+    cr.new_sub_path();
+    cr.arc(cx, cy, r, from, to);
+    let _ = cr.stroke();
+}
+
+fn draw_ring(cr: &Context, p: &Placed, cx: f64, cy: f64, g: &layout::RingGeometry) {
+    use std::f64::consts::PI;
+    let (ac, ac2, lc) = (
+        layout::parse_rgba(&p.accent),
+        layout::parse_rgba(&p.style.accent2),
+        layout::parse_rgba(&p.label_colour),
+    );
+    let (a0, a1) = ((g.start - 90.0).to_radians(), (g.end - 90.0).to_radians());
+    let span = a1 - a0;
+    let cap = if g.round { LineCap::Round } else { LineCap::Butt };
+    for (i, (track, r)) in g.tracks.iter().zip(&g.radii).enumerate() {
+        let base = if i == 0 { ac } else { lc };
+        let second = if i == 0 { ac2 } else { mix(lc, ac2, 0.5) };
+        let frac = track.sample;
+        let c = level(p, 100.0 * frac, base);
+        cr.set_line_width(g.thickness);
+        if p.style.ring == RingStyle::Segments {
+            let n = p.style.segments.clamp(2, 100);
+            let full = span.abs() >= 2.0 * PI - 0.01;
+            let gap = 4.0_f64.to_radians();
+            let seg = (span - gap * f64::from(if full { n } else { n - 1 })) / f64::from(n);
+            let lit = (f64::from(n) * frac).round() as u32;
+            cr.set_line_cap(LineCap::Butt);
+            for k in 0..n {
+                let s0 = a0 + f64::from(k) * (seg + gap);
+                if k < lit {
+                    let cc = if p.style.levels {
+                        level(p, 100.0 * f64::from(k + 1) / f64::from(n), base)
+                    } else {
+                        mix(base, second, f64::from(k) / f64::from((n - 1).max(1)))
+                    };
+                    if p.style.glow {
+                        set(cr, cc, 0.12);
+                        cr.set_line_width(g.thickness + 6.0);
+                        arc(cr, cx, cy, *r, s0, s0 + seg);
+                        cr.set_line_width(g.thickness);
+                    }
+                    set(cr, cc, 1.0);
+                } else {
+                    set(cr, base, 0.15);
+                }
+                arc(cr, cx, cy, *r, s0, s0 + seg);
+            }
+            continue;
+        }
+        cr.set_line_cap(cap);
+        set(cr, base, 0.18);
+        arc(cr, cx, cy, *r, a0, a1);
+        let a = a0 + span * frac;
+        if p.style.glow {
+            cr.set_line_width(g.thickness + 7.0);
+            set(cr, c, 0.1);
+            arc(cr, cx, cy, *r, a0, a);
+            cr.set_line_width(g.thickness);
+        }
+        if p.style.ring == RingStyle::Gradient && !p.style.levels {
+            let pieces = ((a - a0).abs() / 2.0_f64.to_radians()).ceil().max(2.0) as u32;
+            cr.set_line_cap(LineCap::Butt);
+            for k in 0..pieces {
+                let (f0, f1) = (f64::from(k) / f64::from(pieces), f64::from(k + 1) / f64::from(pieces));
+                set(cr, mix(base, second, frac * (f0 + f1) / 2.0), 1.0);
+                arc(cr, cx, cy, *r, a0 + (a - a0) * f0, a0 + (a - a0) * f1 + 0.004);
+            }
+            if g.round {
+                for (angle, colour) in [(a0, base), (a, mix(base, second, frac))] {
+                    set(cr, colour, 1.0);
+                    cr.arc(cx + r * angle.cos(), cy + r * angle.sin(), g.thickness / 2.0, 0.0, 2.0 * PI);
+                    let _ = cr.fill();
+                }
+            }
+        } else {
+            set(cr, c, 1.0);
+            arc(cr, cx, cy, *r, a0, a);
+        }
+        if p.style.gloss {
+            cr.set_line_width((g.thickness * 0.3).max(1.0));
+            set(cr, WHITE, 0.35);
+            arc(cr, cx, cy, r + g.thickness * 0.2, a0, a);
+            cr.set_line_width(g.thickness);
+        }
+    }
+    cr.set_line_cap(LineCap::Butt);
+}
+
+thread_local! {
+    /// Images de l'aperçu, chargées une fois (`None` : illisible).
+    static IMAGES: RefCell<std::collections::HashMap<String, Option<gtk::gdk_pixbuf::Pixbuf>>> = RefCell::default();
+}
+
+/// Image d'un élément, étirée à sa taille ; un cadre pointillé si elle est illisible.
+fn draw_image(cr: &Context, path: &str, x: f64, y: f64, w: f64, h: f64) {
+    let pixbuf = IMAGES.with(|cache| {
+        cache
+            .borrow_mut()
+            .entry(path.to_owned())
+            .or_insert_with(|| {
+                let full = match path.strip_prefix("~/") {
+                    Some(rest) => glib::home_dir().join(rest),
+                    None => std::path::PathBuf::from(path),
+                };
+                gtk::gdk_pixbuf::Pixbuf::from_file(full).ok()
+            })
+            .clone()
+    });
+    match pixbuf {
+        Some(pb) if pb.width() > 0 && pb.height() > 0 => {
+            let _ = cr.save();
+            cr.translate(x, y);
+            cr.scale(w / f64::from(pb.width()), h / f64::from(pb.height()));
+            cr.set_source_pixbuf(&pb, 0.0, 0.0);
+            let _ = cr.paint();
+            let _ = cr.restore();
+        }
+        _ => {
+            let _ = cr.save();
+            cr.set_source_rgba(1.0, 1.0, 1.0, 0.4);
+            cr.set_dash(&[4.0, 3.0], 0.0);
+            cr.set_line_width(1.0);
+            cr.rectangle(x + 0.5, y + 0.5, w - 1.0, h - 1.0);
+            let _ = cr.stroke();
+            let _ = cr.restore();
+        }
+    }
+}
+
 /// Dessine un bloc avec des valeurs d'exemple (mêmes règles que le script Lua).
 fn draw_block(cr: &Context, p: &Placed, items: &[Drawn]) {
     let (x, y, w) = (f64::from(p.x), f64::from(p.y), f64::from(p.width));
@@ -183,6 +552,7 @@ fn draw_block(cr: &Context, p: &Placed, items: &[Drawn]) {
                 sample,
                 label_sample,
                 rule,
+                anchor,
             } => {
                 let base = y + by;
                 font(cr, &p.font, *size, *bold);
@@ -205,9 +575,9 @@ fn draw_block(cr: &Context, p: &Placed, items: &[Drawn]) {
                     }
                 }
                 if !value.is_empty() {
-                    font(cr, &p.font, *size, false);
+                    font(cr, &p.font, *size, label.is_empty() && *bold);
                     let vx = if label.is_empty() {
-                        x
+                        x + (w - advance(cr, sample)) * anchor
                     } else if p.align_right {
                         x + w - advance(cr, sample)
                     } else {
@@ -218,48 +588,12 @@ fn draw_block(cr: &Context, p: &Placed, items: &[Drawn]) {
                     let _ = cr.show_text(sample);
                 }
             }
-            Drawn::Bar { y: by, h, .. } => {
-                source(cr, &p.accent, 0.25);
-                cr.rectangle(x, y + by, w, *h);
-                let _ = cr.fill();
-                source(cr, &p.accent, 1.0);
-                cr.rectangle(x, y + by, w * 0.6, *h);
-                let _ = cr.fill();
-            }
-            Drawn::Graph { y: by, h, .. } => {
-                let top = y + by;
-                source(cr, &p.accent, 0.15);
-                cr.rectangle(x, top, w, *h);
-                let _ = cr.fill();
-                let steps = (w / 3.0).max(2.0) as usize;
-                cr.move_to(x, top + h);
-                for i in 0..=steps {
-                    let t = i as f64 / steps as f64;
-                    let v = 0.35 + 0.25 * (t * 9.0).sin() + 0.15 * (t * 23.0).cos();
-                    cr.line_to(x + w * t, top + h - h * v.clamp(0.0, 1.0));
-                }
-                cr.line_to(x + w, top + h);
-                cr.close_path();
-                source(cr, &p.accent, 0.4);
-                let _ = cr.fill();
-            }
+            Drawn::Bar { y: by, h, .. } => draw_bar(cr, p, x, y + by, w, *h, 0.6),
+            Drawn::Image { y: by, h, path } => draw_image(cr, path, x, y + by, w, *h),
+            Drawn::Graph { y: by, h, .. } => draw_graph(cr, p, x, y + by, w, *h),
             Drawn::Ring(g) => {
+                draw_ring(cr, p, x + g.cx, y + g.cy, g);
                 let (cx, cy) = (x + g.cx, y + g.cy);
-                let (a0, a1) = ((g.start - 90.0).to_radians(), (g.end - 90.0).to_radians());
-                cr.set_line_width(g.thickness);
-                cr.set_line_cap(if g.round { LineCap::Round } else { LineCap::Butt });
-                for (i, (track, radius)) in g.tracks.iter().zip(&g.radii).enumerate() {
-                    let colour = if i == 0 { &p.accent } else { &p.label_colour };
-                    source(cr, colour, 0.2);
-                    cr.new_sub_path();
-                    cr.arc(cx, cy, *radius, a0, a1);
-                    let _ = cr.stroke();
-                    source(cr, colour, 1.0);
-                    cr.new_sub_path();
-                    cr.arc(cx, cy, *radius, a0, a0 + (a1 - a0) * track.sample);
-                    let _ = cr.stroke();
-                }
-                cr.set_line_cap(LineCap::Butt);
                 if !g.text_sample.is_empty() {
                     font(cr, &p.font, g.text_size, true);
                     source(cr, &p.colour, 1.0);
@@ -313,8 +647,27 @@ impl LayoutView {
             .resize_end_child(false)
             .shrink_end_child(false)
             .build();
+        let undo_button = gtk::Button::builder()
+            .icon_name("edit-undo-symbolic")
+            .tooltip_text(tr!("Undo (Ctrl+Z)"))
+            .sensitive(false)
+            .build();
+        let redo_button = gtk::Button::builder()
+            .icon_name("edit-redo-symbolic")
+            .tooltip_text(tr!("Redo (Ctrl+Shift+Z)"))
+            .sensitive(false)
+            .build();
         let view = Rc::new(LayoutView {
             widget,
+            history: RefCell::new(History {
+                undo: Vec::new(),
+                redo: Vec::new(),
+                last: layout.clone(),
+            }),
+            history_pending: Rc::new(RefCell::new(None)),
+            me: RefCell::new(std::rc::Weak::new()),
+            undo_button: undo_button.clone(),
+            redo_button: redo_button.clone(),
             layout: Rc::new(RefCell::new(layout)),
             catalog,
             area: area.clone(),
@@ -328,8 +681,10 @@ impl LayoutView {
             warn: Box::new(warn),
             place_top_left: Box::new(place_top_left),
             rebuild_pending: Rc::new(RefCell::new(None)),
+            convert: RefCell::new(None),
         });
 
+        *view.me.borrow_mut() = Rc::downgrade(&view);
         let weak = Rc::downgrade(&view);
         area.set_draw_func(move |_, cr, w, h| {
             if let Some(v) = weak.upgrade() {
@@ -374,8 +729,116 @@ impl LayoutView {
         });
         area.add_controller(keys);
 
+        let weak = Rc::downgrade(&view);
+        undo_button.connect_clicked(move |_| {
+            if let Some(v) = weak.upgrade() {
+                v.undo();
+            }
+        });
+        let weak = Rc::downgrade(&view);
+        redo_button.connect_clicked(move |_| {
+            if let Some(v) = weak.upgrade() {
+                v.redo();
+            }
+        });
+        // Raccourcis actifs partout dans l'onglet (une zone de saisie garde
+        // son propre Ctrl+Z).
+        let shortcuts = gtk::ShortcutController::new();
+        for (trigger, redo) in [("<Control>z", false), ("<Control><Shift>z", true), ("<Control>y", true)] {
+            let weak = Rc::downgrade(&view);
+            shortcuts.add_shortcut(gtk::Shortcut::new(
+                gtk::ShortcutTrigger::parse_string(trigger),
+                Some(gtk::CallbackAction::new(move |_, _| {
+                    if let Some(v) = weak.upgrade() {
+                        if redo { v.redo() } else { v.undo() }
+                    }
+                    glib::Propagation::Stop
+                })),
+            ));
+        }
+        view.widget.add_controller(shortcuts);
+
         view.rebuild();
         view
+    }
+
+    /// Enregistre l'état courant comme une étape (s'il a changé).
+    fn commit(&self) {
+        let current = self.layout.borrow().clone();
+        let mut h = self.history.borrow_mut();
+        if current != h.last {
+            let previous = std::mem::replace(&mut h.last, current);
+            h.undo.push(previous);
+            if h.undo.len() > HISTORY_MAX {
+                h.undo.remove(0);
+            }
+            h.redo.clear();
+        }
+        drop(h);
+        self.update_history_buttons();
+    }
+
+    fn update_history_buttons(&self) {
+        let h = self.history.borrow();
+        let pending = *self.layout.borrow() != h.last;
+        self.undo_button.set_sensitive(pending || !h.undo.is_empty());
+        self.redo_button.set_sensitive(!pending && !h.redo.is_empty());
+    }
+
+    /// Oublie l'historique : l'état courant devient le point de départ.
+    pub fn reset_history(&self) {
+        let mut h = self.history.borrow_mut();
+        h.undo.clear();
+        h.redo.clear();
+        h.last = self.layout.borrow().clone();
+        drop(h);
+        self.update_history_buttons();
+    }
+
+    pub fn undo(self: &Rc<Self>) {
+        self.commit();
+        let restored = {
+            let mut h = self.history.borrow_mut();
+            let Some(previous) = h.undo.pop() else { return };
+            let current = std::mem::replace(&mut h.last, previous.clone());
+            h.redo.push(current);
+            previous
+        };
+        self.restore(restored);
+    }
+
+    pub fn redo(self: &Rc<Self>) {
+        self.commit();
+        let restored = {
+            let mut h = self.history.borrow_mut();
+            let Some(next) = h.redo.pop() else { return };
+            let current = std::mem::replace(&mut h.last, next.clone());
+            h.undo.push(current);
+            next
+        };
+        self.restore(restored);
+    }
+
+    /// Affiche un état de l'historique et l'envoie au widget.
+    fn restore(self: &Rc<Self>, layout: Layout) {
+        *self.layout.borrow_mut() = layout;
+        // La sélection peut ne plus exister.
+        let valid = {
+            let l = self.layout.borrow();
+            match self.selected.get() {
+                Some(Sel::Panel(pi)) => pi < l.panels.len(),
+                Some(Sel::Element(pi, ei)) => l.panels.get(pi).is_some_and(|p| ei < p.elements.len()),
+                None => true,
+            }
+        };
+        if !valid {
+            self.selected.set(None);
+        }
+        self.drag.set(None);
+        self.area.queue_draw();
+        (self.changed)();
+        self.rebuild();
+        self.update_history_buttons();
     }
 
     fn block(&self, kind: &str) -> Option<&Block> {
@@ -390,6 +853,14 @@ impl LayoutView {
     fn changed(&self) {
         self.area.queue_draw();
         (self.changed)();
+        self.update_history_buttons();
+        // Étape d'historique une fois la modification terminée.
+        let weak = self.me.borrow().clone();
+        crate::window::debounce(&self.history_pending, HISTORY_DELAY, move || {
+            if let Some(v) = weak.upgrade() {
+                v.commit();
+            }
+        });
     }
 
     fn edit_panel(&self, pi: usize, f: impl FnOnce(&mut Panel)) {
@@ -817,12 +1288,47 @@ impl LayoutView {
             Some(Sel::Panel(pi)) => groups.extend(self.panel_group(pi)),
             None => {}
         }
+        if self.layout.borrow().is_empty()
+            && let Some(convert) = self.convert.borrow().clone()
+        {
+            groups.push(Self::convert_group(convert));
+        }
         groups.push(self.add_group());
         groups.push(self.frame_group());
         for g in &groups {
             self.page.add(g);
         }
         *self.groups.borrow_mut() = groups;
+    }
+
+    /// Propose (ou retire, avec `None`) la conversion du texte du thème.
+    pub fn set_convert(self: &Rc<Self>, convert: Option<Rc<dyn Fn()>>) {
+        *self.convert.borrow_mut() = convert;
+        self.rebuild();
+        self.area.queue_draw();
+    }
+
+    fn convert_group(convert: Rc<dyn Fn()>) -> adw::PreferencesGroup {
+        let group = adw::PreferencesGroup::builder()
+            .title(tr!("Theme content"))
+            .description(tr!(
+                "This theme draws its content with conky text. Convert it into elements you can move and edit here: texts, bars, graphs and images. Its variables and scripts keep working; the original config is kept as a .bak copy."
+            ))
+            .build();
+        let button = gtk::Button::builder()
+            .label(tr!("Convert into elements"))
+            .valign(gtk::Align::Center)
+            .css_classes(["suggested-action"])
+            .build();
+        button.connect_clicked(move |_| convert());
+        let row = adw::ActionRow::builder()
+            .title(tr!("Make the theme editable"))
+            .subtitle(tr!("Positions are estimated: check them, then save"))
+            .build();
+        row.add_prefix(&gtk::Image::from_icon_name("view-grid-symbolic"));
+        row.add_suffix(&button);
+        group.add(&row);
+        group
     }
 
     fn spin(title: &str, min: f64, max: f64, value: f64) -> adw::SpinRow {
@@ -977,6 +1483,49 @@ impl LayoutView {
         colour_and_opacity(tr!("Background"), tr!("Background opacity"), &p.background, |p| &mut p.background);
         colour_and_opacity(tr!("Border"), tr!("Border opacity"), &p.border, |p| &mut p.border);
 
+        // Effet de matière (dessiné par-dessus le fond : quelques dégradés).
+        let labels: Vec<String> = Effect::ALL.iter().map(|e| e.label()).collect();
+        let strings: Vec<&str> = labels.iter().map(String::as_str).collect();
+        let effect = adw::ComboRow::builder()
+            .title(tr!("Effect"))
+            .subtitle(tr!("Glossy highlight or glass edge, drawn over the background"))
+            .model(&gtk::StringList::new(&strings))
+            .selected(Effect::ALL.iter().position(|e| *e == p.effect).unwrap_or(0) as u32)
+            .build();
+        let weak = Rc::downgrade(self);
+        effect.connect_selected_notify(move |row| {
+            let chosen = Effect::ALL[(row.selected() as usize).min(Effect::ALL.len() - 1)];
+            if let Some(v) = weak.upgrade() {
+                v.edit_panel(pi, |p| p.effect = chosen);
+                v.rebuild_soon();
+            }
+        });
+        group.add(&effect);
+        if p.effect != Effect::None {
+            let weak = Rc::downgrade(self);
+            group.add(&opacity_row(tr!("Effect strength"), p.effect_strength, move |s| {
+                if let Some(v) = weak.upgrade() {
+                    v.edit_panel(pi, |p| p.effect_strength = s);
+                }
+            }));
+        }
+
+        let weak = Rc::downgrade(self);
+        group.add(&Self::look_row(
+            tr!("Look of the block"),
+            tr!("The block and all its elements"),
+            tr!("Apply"),
+            move |look| {
+                let Some(v) = weak.upgrade() else { return };
+                v.edit_panel(pi, |p| {
+                    look.apply_to_panel(p);
+                    for e in &mut p.elements {
+                        look.apply_to_element(e);
+                    }
+                });
+                v.rebuild_soon();
+            },
+        ));
         let fit = gtk::Button::builder().label(tr!("Fit")).valign(gtk::Align::Center).build();
         let row = adw::ActionRow::builder().title(tr!("Fit the block to its elements")).build();
         row.add_suffix(&fit);
@@ -991,7 +1540,11 @@ impl LayoutView {
         Some(group)
     }
 
-    fn element_group(self: &Rc<Self>, pi: usize, ei: usize) -> Option<adw::PreferencesGroup> {
+    fn element_group(self: &Rc<Self>, pi: usize, ei: usize) -> Vec<adw::PreferencesGroup> {
+        self.element_groups(pi, ei).unwrap_or_default()
+    }
+
+    fn element_groups(self: &Rc<Self>, pi: usize, ei: usize) -> Option<Vec<adw::PreferencesGroup>> {
         let (panel_name, p) = {
             let l = self.layout.borrow();
             let panel = l.panels.get(pi)?;
@@ -1139,6 +1692,179 @@ impl LayoutView {
                 _ => {}
             }
         }
+        let mut groups = vec![group];
+        groups.extend(self.style_group(pi, ei, &p, &block));
+        Some(groups)
+    }
+
+    /// Reconstruit le panneau un peu plus tard (pas pendant le signal d'un
+    /// contrôle qu'il va détruire).
+    fn rebuild_soon(self: &Rc<Self>) {
+        let weak = Rc::downgrade(self);
+        crate::window::debounce(&self.rebuild_pending, std::time::Duration::from_millis(60), move || {
+            if let Some(v) = weak.upgrade() {
+                v.rebuild();
+            }
+        });
+    }
+
+    /// Liste déroulante des ambiances avec un bouton d'application.
+    fn look_row(title: String, subtitle: String, button: String, apply: impl Fn(&style::Look) + 'static) -> adw::ActionRow {
+        let looks = style::looks();
+        let names: Vec<&str> = looks.iter().map(|l| l.name.as_str()).collect();
+        let dropdown = gtk::DropDown::from_strings(&names);
+        dropdown.set_valign(gtk::Align::Center);
+        let go = gtk::Button::builder().label(button).valign(gtk::Align::Center).build();
+        let row = adw::ActionRow::builder().title(title).subtitle(subtitle).build();
+        row.add_suffix(&dropdown);
+        row.add_suffix(&go);
+        go.connect_clicked(move |_| {
+            if let Some(look) = looks.get(dropdown.selected() as usize) {
+                apply(look);
+            }
+        });
+        row
+    }
+
+    /// Styles de l'élément : seulement ceux qui le concernent.
+    fn style_group(self: &Rc<Self>, pi: usize, ei: usize, p: &Placed, block: &Block) -> Option<adw::PreferencesGroup> {
+        let items = block.items(&p.values(block));
+        let has_bar = items.iter().any(|i| matches!(i, blocks::Item::Bar { .. }));
+        let has_graph = items.iter().any(|i| matches!(i, blocks::Item::Graph { .. }));
+        let has_ring = items.iter().any(|i| matches!(i, blocks::Item::Ring(_)));
+        let group = adw::PreferencesGroup::builder().title(tr!("Style")).build();
+
+        let weak = Rc::downgrade(self);
+        group.add(&Self::look_row(
+            tr!("Look"),
+            tr!("Colors and styles in one click"),
+            tr!("Apply"),
+            move |look| {
+                if let Some(v) = weak.upgrade() {
+                    v.edit_element(pi, ei, |e| look.apply_to_element(e));
+                    v.rebuild_soon();
+                }
+            },
+        ));
+        if !(has_bar || has_graph || has_ring) {
+            return Some(group);
+        }
+
+        let st = p.style.clone();
+        let weak = Rc::downgrade(self);
+        group.add(&Self::colour_row(tr!("Second color (gradients)"), &st.accent2, move |c| {
+            if let Some(v) = weak.upgrade() {
+                v.edit_element(pi, ei, |e| e.style.accent2 = c);
+            }
+        }));
+
+        // Liste de styles : (libellés, sélection, application).
+        let combo = |title: String, labels: Vec<String>, selected: usize, set: SetIndex| {
+            let strings: Vec<&str> = labels.iter().map(String::as_str).collect();
+            let row = adw::ComboRow::builder()
+                .title(title)
+                .model(&gtk::StringList::new(&strings))
+                .selected(selected as u32)
+                .build();
+            let weak = Rc::downgrade(self);
+            row.connect_selected_notify(move |r| {
+                let i = r.selected() as usize;
+                if let Some(v) = weak.upgrade() {
+                    v.edit_element(pi, ei, |e| set(e, i));
+                    v.rebuild_soon();
+                }
+            });
+            group.add(&row);
+        };
+        let spin = |title: String, min: f64, max: f64, value: f64, set: fn(&mut Placed, f64)| {
+            let row = Self::spin(&title, min, max, value);
+            let weak = Rc::downgrade(self);
+            row.connect_value_notify(move |r| {
+                let value = r.value();
+                if let Some(v) = weak.upgrade() {
+                    v.edit_element(pi, ei, |e| set(e, value));
+                }
+            });
+            group.add(&row);
+        };
+
+        if has_bar {
+            combo(
+                tr!("Bars"),
+                BarStyle::ALL.iter().map(|b| b.label()).collect(),
+                BarStyle::ALL.iter().position(|b| *b == st.bar).unwrap_or(0),
+                Box::new(|e, i| e.style.bar = BarStyle::ALL[i.min(BarStyle::ALL.len() - 1)]),
+            );
+            spin(tr!("Bar height (0: automatic)"), 0.0, 60.0, st.bar_height, |e, v| e.style.bar_height = v);
+        }
+        if has_graph {
+            combo(
+                tr!("Graphs"),
+                GraphStyle::ALL.iter().map(|g| g.label()).collect(),
+                GraphStyle::ALL.iter().position(|g| *g == st.graph).unwrap_or(0),
+                Box::new(|e, i| e.style.graph = GraphStyle::ALL[i.min(GraphStyle::ALL.len() - 1)]),
+            );
+            spin(tr!("Graph height (0: automatic)"), 0.0, 400.0, st.graph_height, |e, v| e.style.graph_height = v);
+        }
+        if has_ring {
+            combo(
+                tr!("Gauge"),
+                RingStyle::ALL.iter().map(|r| r.label()).collect(),
+                RingStyle::ALL.iter().position(|r| *r == st.ring).unwrap_or(0),
+                Box::new(|e, i| e.style.ring = RingStyle::ALL[i.min(RingStyle::ALL.len() - 1)]),
+            );
+        }
+        if (has_bar && st.bar == BarStyle::Segments) || (has_ring && st.ring == RingStyle::Segments) {
+            spin(tr!("Number of segments"), 2.0, 100.0, f64::from(st.segments), |e, v| e.style.segments = v as u32);
+        }
+
+        let switch = |title: String, subtitle: String, active: bool, set: fn(&mut Placed, bool), rebuild: bool| {
+            let row = adw::SwitchRow::builder().title(title).subtitle(subtitle).active(active).build();
+            let weak = Rc::downgrade(self);
+            row.connect_active_notify(move |r| {
+                let on = r.is_active();
+                if let Some(v) = weak.upgrade() {
+                    v.edit_element(pi, ei, |e| set(e, on));
+                    if rebuild {
+                        v.rebuild_soon();
+                    }
+                }
+            });
+            group.add(&row);
+        };
+        switch(tr!("Glow"), tr!("A soft halo around bars, graphs and gauges"), st.glow, |e, on| e.style.glow = on, false);
+        if has_bar || has_ring {
+            switch(
+                tr!("Glossy highlight"),
+                tr!("A light reflection on bars and gauges"),
+                st.gloss,
+                |e, on| e.style.gloss = on,
+                false,
+            );
+        }
+        switch(
+            tr!("Color by level"),
+            tr!("Warning, then alert color above the thresholds"),
+            st.levels,
+            |e, on| e.style.levels = on,
+            true,
+        );
+        if st.levels {
+            spin(tr!("Warning above (%)"), 0.0, 100.0, st.warn_at, |e, v| e.style.warn_at = v);
+            let weak = Rc::downgrade(self);
+            group.add(&Self::colour_row(tr!("Warning color"), &st.warn, move |c| {
+                if let Some(v) = weak.upgrade() {
+                    v.edit_element(pi, ei, |e| e.style.warn = c);
+                }
+            }));
+            spin(tr!("Alert above (%)"), 0.0, 100.0, st.crit_at, |e, v| e.style.crit_at = v);
+            let weak = Rc::downgrade(self);
+            group.add(&Self::colour_row(tr!("Alert color"), &st.crit, move |c| {
+                if let Some(v) = weak.upgrade() {
+                    v.edit_element(pi, ei, |e| e.style.crit = c);
+                }
+            }));
+        }
         Some(group)
     }
 
@@ -1282,6 +2008,23 @@ impl LayoutView {
             });
             group.add(&row);
         }
+        let weak = Rc::downgrade(self);
+        group.add(&Self::look_row(
+            tr!("Look of the whole layout"),
+            tr!("Blocks and all their elements"),
+            tr!("Apply"),
+            move |look| {
+                let Some(v) = weak.upgrade() else { return };
+                for p in &mut v.layout.borrow_mut().panels {
+                    look.apply_to_panel(p);
+                    for e in &mut p.elements {
+                        look.apply_to_element(e);
+                    }
+                }
+                v.changed();
+                v.rebuild_soon();
+            },
+        ));
         let fit = gtk::Button::builder().label(tr!("Fit")).valign(gtk::Align::Center).build();
         let row = adw::ActionRow::builder().title(tr!("Fit the frame to the blocks")).build();
         row.add_suffix(&fit);

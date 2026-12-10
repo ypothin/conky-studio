@@ -20,6 +20,9 @@ const THEME_HELP: &str = n_!("Name, part of a name or path of the file");
 const HELP_PREVIEW: &str =
     n_!("Show a theme's preview image, or generate it (the widget is started for a few seconds if needed)");
 const HELP_PREVIEW_REGENERATE: &str = n_!("Generate a new preview even if one exists");
+const HELP_NEW: &str = n_!("Create a new theme from a template (empty, sidebar, cards, gauges)");
+const HELP_NEW_NAME: &str = n_!("Name of the new theme");
+const HELP_NEW_TEMPLATE: &str = n_!("Template: empty, sidebar, cards or gauges");
 const HELP_CONKY_THEME_MANAGER: &str = n_!("Conky theme manager");
 const HELP_SHOW_THE_DETECTED_GRAPHICAL: &str = n_!("Show the detected graphical environment and the chosen backend");
 const HELP_LIST_INSTALLED_THEMES: &str = n_!("List installed themes");
@@ -112,6 +115,13 @@ enum Cmd {
         theme: String,
         #[arg(long, help = HELP_PREVIEW_REGENERATE)]
         regenerate: bool,
+    },
+    #[command(about = HELP_NEW)]
+    New {
+        #[arg(help = HELP_NEW_NAME)]
+        name: String,
+        #[arg(long, short, default_value = "empty", value_parser = ["empty", "sidebar", "cards", "gauges"], help = HELP_NEW_TEMPLATE)]
+        template: String,
     },
     #[command(about = HELP_LIST_RUNNING_CONKY_INSTANCES)]
     Status,
@@ -360,6 +370,11 @@ fn run(cmd: Cmd) -> Result<()> {
         Cmd::Remove { theme } => remove_theme(&theme),
         Cmd::Preview { theme, regenerate } => preview_theme(&theme, regenerate),
         Cmd::Convert { theme, output } => convert_theme(&theme, output.as_deref()),
+        Cmd::New { name, template } => {
+            let theme = conky_studio_core::templates::create(&name, &template)?;
+            println!("✓ {}", tr!("Theme “{}” created: {}", theme.name, pretty(&theme.path)));
+            Ok(())
+        }
         Cmd::Status => status(),
         Cmd::Autostart { action } => match action {
             AutostartCmd::Enable { method } => autostart_enable(method.map(Into::into)),
@@ -715,6 +730,17 @@ fn import_theme(path: &Path, fonts: bool) -> Result<()> {
                 "{} links or special files ignored",
                 report.skipped,
                 report.skipped
+            )
+        );
+    }
+    if report.paths_fixed > 0 {
+        println!(
+            "  {}",
+            trn!(
+                "{} path pointing to the author's installation redirected to the theme folder.",
+                "{} paths pointing to the author's installation redirected to the theme folder.",
+                report.paths_fixed,
+                report.paths_fixed
             )
         );
     }

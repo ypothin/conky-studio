@@ -76,6 +76,20 @@ pub fn detect_format(content: &str) -> Option<ConfigFormat> {
     }
 }
 
+/// Modèle à remplir par un script (lignes `#{{ CPU }}` ou `--{{ COLOR0 }}`) :
+/// pas un thème utilisable tel quel.
+pub fn is_template(content: &str) -> bool {
+    content.lines().any(|l| {
+        let l = l.trim();
+        let inner = l
+            .strip_prefix("--{{")
+            .or_else(|| l.strip_prefix("#{{"))
+            .and_then(|r| r.strip_suffix("}}"))
+            .map(str::trim);
+        inner.is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_'))
+    })
+}
+
 /// Charge un fichier s'il ressemble à une config conky.
 fn load(path: &Path, name: String) -> Option<Theme> {
     let meta = fs::metadata(path).ok()?;
@@ -84,6 +98,9 @@ fn load(path: &Path, name: String) -> Option<Theme> {
     }
     // Les fichiers non UTF-8 (images, polices…) échouent ici : c'est voulu.
     let content = fs::read_to_string(path).ok()?;
+    if is_template(&content) {
+        return None;
+    }
     let format = detect_format(&content)?;
     Some(Theme {
         name,
@@ -186,6 +203,13 @@ pub fn find(themes: &[Theme], query: &str) -> Result<Theme> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn templates_are_not_themes() {
+        assert!(is_template("conky.config = {\n--{{ COLOR0 }}\n}\nconky.text = [[\n#{{ CPU }}\n]]"));
+        assert!(!is_template("conky.config = {}\nconky.text = [[\n${cpu} {{ not a marker }}\n]]"));
+        assert!(!is_template("#{{ lower }}"));
+    }
 
     #[test]
     fn detects_lua_format() {

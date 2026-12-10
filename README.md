@@ -90,6 +90,13 @@ conky-studio remove Gotham                                 # supprime un thème 
 ```
 
 Dans l'interface : bouton « + », glisser-déposer sur la fenêtre, ou menu « Importer un dossier ».
+Les polices fournies dans un `.zip` à l'intérieur du thème sont extraites ; la fiche d'un
+thème signale ses polices non installées (« Installer »).
+
+Les chemins écrits pour l'installation de l'auteur (`~/.config/conky/<thème>/…`,
+`~/.conky/…`, `~/conky/…`) sont redirigés vers le dossier du thème quand le fichier y
+existe ; pour un thème déjà importé, la fiche propose « Réparer » (copie `.bak`). Les
+modèles à remplir par un script (`#{{ CPU }}`…) ne sont pas listés comme thèmes.
 Les thèmes sont installés dans `~/.local/share/conky-studio/themes/`, leurs polices dans
 `~/.local/share/fonts/conky-studio/`.
 
@@ -105,14 +112,17 @@ conky-studio convert Gotham                 # convertit sur place (sauvegarde *.
 conky-studio convert Gotham -o gotham.conf  # écrit le résultat ailleurs
 ```
 
-Dans l'interface : bouton « Convertir » sur les thèmes à l'ancienne syntaxe. Les règles
+Dans l'interface : bouton « Convertir » sur les thèmes à l'ancienne syntaxe, ou
+« Convertir et éditer ». Les règles
 suivent le script `convert.lua` de conky (types des réglages, couleurs, tailles éclatées,
 `xftfont` → `font`, commentaires conservés) ; le résultat est vérifié avant écriture et un
 widget lancé est relancé avec la version convertie, qui profite alors de tous les réglages.
 
 ## Éditeur de thème
 
-Bouton « Éditer » sur chaque thème Lua (les thèmes 1.9 se convertissent d'abord) :
+Bouton « Éditer » sur chaque thème Lua (les thèmes 1.9 se convertissent d'abord).
+Bouton 📄 « Nouveau thème » : un nom et un modèle (vide, barre latérale, cartes, jauges),
+puis ouverture dans l'éditeur (`conky-studio new "Mon thème" --template cards`).
 
 - **Réglages** : formulaire (rafraîchissement, taille et marges, bordures et effets,
   polices, couleurs). Chaque valeur est réécrite à sa place dans le fichier, commentaires
@@ -133,9 +143,26 @@ Bouton « Éditer » sur chaque thème Lua (les thèmes 1.9 se convertissent d'a
   du haut ; « Plein écran » place aussi le widget dans son coin haut-gauche),
   bloc en fraction du cadre, élément en fraction de son bloc. Réduire le cadre ramène
   les blocs et leurs éléments dedans, avec un avertissement.
+  Éléments libres : **texte libre** (variables conky, `${iface}` pour l'interface réseau
+  de la route par défaut), **barre ou graphique** de n'importe quelle variable, **image** PNG.
+  **Styles** : barres plates, arrondies, en dégradé ou LED ; graphiques en aire, courbe
+  lissée, ligne ou colonnes ; jauges pleines, en dégradé ou segmentées ; halo, reflet
+  brillant, couleur selon le niveau (seuils d'attention et d'alerte). **Effets** de bloc
+  brillant ou verre. **Ambiances** en un clic (élément, bloc ou toute la disposition) :
+  Bleu GNOME, Océan, Coucher de soleil, Menthe, Néon, Monochrome, Verre sombre, Verre
+  clair, Aqua. Ctrl+Z / Ctrl+Maj+Z annulent et rétablissent.
+- **Conversion d'un thème existant** : « Convertir en éléments » transforme le
+  `conky.text` en éléments placés comme conky le ferait (police, couleur, `offset`,
+  `voffset`, `goto`, `alignr`, conditions, commentaires, mesures réelles des polices) ;
+  variables et scripts continuent de marcher, les interfaces réseau écrites en dur
+  deviennent `${iface}`, le dessin Lua du thème (anneaux…) passe sous les éléments et
+  au-dessus des images. La config d'origine est gardée en `.text.bak`.
   La disposition est enregistrée dans `<config>.layout.toml` et dessinée par un script
   Lua/cairo généré (`<config>.layout.lua`, branché via `lua_load` et
   `lua_draw_hook_post` ; un hook existant du thème continue d'être appelé).
+
+Les scripts Lua des thèmes reçoivent le module `cairo_xlib` (chargé avant eux), dont les
+anciens scripts d'anneaux ont besoin avec conky ≥ 1.22.
 
 Prérequis de compilation : `sudo dnf install gtksourceview5-devel`.
 

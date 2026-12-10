@@ -258,6 +258,15 @@ pub enum Item {
     /// Historique ; `max` : `None` pour une échelle automatique.
     Graph { value: String, max: Option<f64> },
     Rule { dotted: bool, thickness: f64 },
+    /// Texte libre évalué par conky ; `anchor` : 0 à gauche, 0,5 centré, 1 à droite.
+    Free {
+        text: String,
+        sample: String,
+        bold: bool,
+        anchor: f64,
+    },
+    /// Image PNG (chemin absolu, ou relatif au dossier du thème) de `height` pixels.
+    Image { path: String, height: f64 },
     /// Jauge circulaire ; son diamètre est la largeur de l'élément.
     Ring(Ring),
     Space,
@@ -561,6 +570,143 @@ fn gen_processes(v: &Values) -> Vec<Item> {
         });
     }
     items
+}
+
+fn gen_text(v: &Values) -> Vec<Item> {
+    let text = self::text(v, "text");
+    vec![Item::Free {
+        sample: sample_text(&text),
+        text,
+        bold: flag(v, "bold"),
+        anchor: match choice(v, "align") {
+            "center" => 0.5,
+            "right" => 1.0,
+            _ => 0.0,
+        },
+    }]
+}
+
+fn gen_meter(v: &Values) -> Vec<Item> {
+    let value = text(v, "value");
+    match choice(v, "kind") {
+        "graph" => vec![Item::Graph {
+            value,
+            max: Some(number(v, "max")).filter(|m| *m > 0).map(|m| m as f64),
+        }],
+        _ => vec![Item::Bar { value }],
+    }
+}
+
+fn gen_image(v: &Values) -> Vec<Item> {
+    vec![Item::Image {
+        path: text(v, "path"),
+        height: number(v, "height").max(1) as f64,
+    }]
+}
+
+/// Valeur d'exemple d'une variable conky, pour l'aperçu.
+fn sample_var(name: &str, args: &str) -> String {
+    match name {
+        "time" | "utime" => {
+            let fmt = if args.trim().is_empty() { "%a %b %d %H:%M:%S %Y" } else { args.trim() };
+            let mut out = String::new();
+            let mut chars = fmt.chars();
+            while let Some(c) = chars.next() {
+                if c != '%' {
+                    out.push(c);
+                    continue;
+                }
+                out.push_str(match chars.next() {
+                    Some('H') => "14",
+                    Some('I') => "02",
+                    Some('M') => "05",
+                    Some('S') => "09",
+                    Some('p') => "PM",
+                    Some('A') => "Thursday",
+                    Some('a') => "Thu",
+                    Some('B') => "December",
+                    Some('b') | Some('h') => "Dec",
+                    Some('d') | Some('e') => "10",
+                    Some('m') => "12",
+                    Some('Y') => "2026",
+                    Some('y') => "26",
+                    Some('j') => "344",
+                    Some('x') | Some('D') => "12/10/26",
+                    Some('X') | Some('T') => "14:05:09",
+                    Some('R') => "14:05",
+                    Some('F') => "2026-12-10",
+                    Some('c') => "Thu Dec 10 14:05:09 2026",
+                    Some('Z') => "CET",
+                    Some('%') => "%",
+                    _ => "",
+                });
+            }
+            out
+        }
+        "cpu" | "memperc" | "swapperc" | "battery_percent" | "fs_used_perc" | "fs_free_perc" | "loadavg" => "12".into(),
+        "acpitemp" | "hwmon" | "platform" | "nvidia" => "42".into(),
+        "mem" | "memmax" | "swap" | "swapmax" | "fs_used" | "fs_size" | "fs_free" | "memeasyfree" => "4.2GiB".into(),
+        "downspeed" | "upspeed" | "diskio" | "diskio_read" | "diskio_write" => "12KiB".into(),
+        "downspeedf" | "upspeedf" => "12.0".into(),
+        "nodename" | "nodename_short" => "fedora".into(),
+        "kernel" => "6.12".into(),
+        "sysname" => "Linux".into(),
+        "uptime" | "uptime_short" => "1d 2h".into(),
+        "freq" | "freq_g" => "2.4".into(),
+        "addr" => "192.168.1.10".into(),
+        "iface" => "wlan0".into(),
+        "processes" | "running_processes" | "threads" => "321".into(),
+        "top" | "top_mem" => "firefox".into(),
+        n if n.starts_with("exec") || n.starts_with("lua") => "…".into(),
+        n => n.into(),
+    }
+}
+
+/// Texte d'aperçu : chaque variable remplacée par un exemple ; les
+/// conditions (`${if_…}`, `${else}`, `${endif}`) et les changements de
+/// police ou de couleur disparaissent.
+pub fn sample_text(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(i) = rest.find('$') {
+        out.push_str(&rest[..i]);
+        rest = &rest[i + 1..];
+        if let Some(r) = rest.strip_prefix('$') {
+            out.push('$');
+            rest = r;
+        } else if rest.starts_with('{') {
+            let mut depth = 0;
+            let mut end = rest.len();
+            for (j, c) in rest.char_indices() {
+                match c {
+                    '{' => depth += 1,
+                    '}' => {
+                        depth -= 1;
+                        if depth == 0 {
+                            end = j;
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            let inner = &rest[1..end.max(1)];
+            let (name, args) = inner.split_once(char::is_whitespace).unwrap_or((inner, ""));
+            let silent = name.starts_with("if_")
+                || matches!(name, "else" | "endif" | "font" | "color" | "voffset" | "offset" | "goto" | "alignr" | "alignc" | "tab")
+                || name.starts_with("color");
+            if !silent {
+                out.push_str(&sample_var(name, args));
+            }
+            rest = rest.get(end + 1..).unwrap_or("");
+        } else {
+            let end = rest.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).unwrap_or(rest.len());
+            out.push_str(&sample_var(&rest[..end], ""));
+            rest = &rest[end..];
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 fn gen_rule(v: &Values) -> Vec<Item> {
@@ -881,6 +1027,86 @@ pub fn catalog() -> Vec<Block> {
         ],
         width: 260,
         items: gen_rule,
+    });
+    blocks.push(Block {
+        id: "text",
+        title: tr!("Free text"),
+        description: tr!("Any text, with conky variables such as ${cpu} or ${time %H:%M}"),
+        icon: "insert-text-symbolic",
+        options: vec![
+            BlockOption {
+                id: "text",
+                label: tr!("Text"),
+                kind: OptKind::Text,
+                default: OptValue::Text("${time %H:%M}".into()),
+            },
+            BlockOption {
+                id: "bold",
+                label: tr!("Bold"),
+                kind: OptKind::Bool,
+                default: OptValue::Bool(false),
+            },
+            choice_option(
+                "align",
+                tr!("Alignment"),
+                vec![
+                    ("left".into(), tr!("Left")),
+                    ("center".into(), tr!("Centered")),
+                    ("right".into(), tr!("Right")),
+                ],
+            ),
+        ],
+        width: 200,
+        items: gen_text,
+    });
+    blocks.push(Block {
+        id: "meter",
+        title: tr!("Custom bar or graph"),
+        description: tr!("A bar (value from 0 to 100) or a graph of any conky variable"),
+        icon: "utilities-system-monitor-symbolic",
+        options: vec![
+            BlockOption {
+                id: "value",
+                label: tr!("Conky variable"),
+                kind: OptKind::Text,
+                default: OptValue::Text("${cpu}".into()),
+            },
+            choice_option(
+                "kind",
+                tr!("Kind"),
+                vec![("bar".into(), tr!("Bar")), ("graph".into(), tr!("Graph"))],
+            ),
+            BlockOption {
+                id: "max",
+                label: tr!("Graph maximum (0: automatic)"),
+                kind: OptKind::Number { min: 0, max: 1_000_000 },
+                default: OptValue::Number(0),
+            },
+        ],
+        width: 200,
+        items: gen_meter,
+    });
+    blocks.push(Block {
+        id: "image",
+        title: tr!("Image"),
+        description: tr!("A PNG picture"),
+        icon: "image-x-generic-symbolic",
+        options: vec![
+            BlockOption {
+                id: "path",
+                label: tr!("PNG file"),
+                kind: OptKind::Text,
+                default: OptValue::Text(String::new()),
+            },
+            BlockOption {
+                id: "height",
+                label: tr!("Height"),
+                kind: OptKind::Number { min: 1, max: 4000 },
+                default: OptValue::Number(100),
+            },
+        ],
+        width: 100,
+        items: gen_image,
     });
     blocks
 }
