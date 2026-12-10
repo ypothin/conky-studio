@@ -18,7 +18,7 @@ use full_moon::tokenizer::TokenType;
 use crate::backend::{self, Layer};
 use crate::blocks::{self, Block};
 use crate::layout::{self, Layout};
-use crate::geometry;
+use crate::geometry::{self, Rect};
 use crate::import;
 use crate::manager;
 use crate::process;
@@ -382,6 +382,8 @@ pub struct Session {
     pub saved_layout: Option<Layout>,
     /// Écran choisi pour le thème (numéro xinerama).
     screen: Option<u32>,
+    /// Position changée dans l'éditeur, à enregistrer avec le thème.
+    placement_changed: bool,
     /// Texte enregistré pour la dernière fois dans le thème.
     pub saved: String,
 }
@@ -432,6 +434,7 @@ impl Session {
             working_lua,
             saved_layout,
             screen: w.screen,
+            placement_changed: false,
             saved,
         };
         process::start_in(&session.working, session.backend, &session.options, false, theme.dir())?;
@@ -453,16 +456,43 @@ impl Session {
         Ok(())
     }
 
-    /// Taille de l'écran du widget : celui où il s'affiche, sinon celui
-    /// choisi pour le thème, sinon le premier.
-    pub fn screen_size(&self) -> Option<(u32, u32)> {
+    /// Écran du widget (celui où il s'affiche, sinon celui choisi pour le
+    /// thème, sinon le premier) et sa zone utilisable (sans la barre du haut…).
+    pub fn screen(&self) -> Option<(Rect, Rect)> {
         let monitors = geometry::monitors();
+        let chosen = self.screen.and_then(|i| monitors.get(i as usize));
         let shown = geometry::widget_rect(&self.working).and_then(|r| {
             let (cx, cy) = r.center();
             monitors.iter().find(|m| m.contains(cx, cy))
         });
-        let chosen = self.screen.and_then(|i| monitors.get(i as usize));
-        shown.or(chosen).or(monitors.first()).map(|m| (m.w, m.h))
+        let monitor = *chosen.or(shown).or(monitors.first())?;
+        Some((monitor, geometry::usable_area(&monitor, &geometry::work_areas())))
+    }
+
+    /// Place le widget dans le coin haut-gauche de la zone utilisable de son
+    /// écran (pour un cadre qui l'occupe entièrement). Appliqué tout de
+    /// suite, enregistré dans les réglages du thème avec [`Session::save`].
+    pub fn place_top_left(&mut self, margin: u32) -> Result<()> {
+        let Some((monitor, usable)) = self.screen() else {
+            return Ok(());
+        };
+        // Sans écran choisi, conky aligne sur tout l'écran X : décalages absolus.
+        let (ox, oy) = if self.screen.is_some() { (monitor.x, monitor.y) } else { (0, 0) };
+        // conky place la fenêtre à « décalage − marge/2 ».
+        let half = (margin / 2) as i32;
+        self.options.alignment = Some(backend::Alignment::TopLeft);
+        self.options.gap_x = Some(usable.x - ox + half);
+        self.options.gap_y = Some(usable.y - oy + half);
+        self.placement_changed = true;
+        if process::is_running(&self.working) {
+            process::refresh(&self.working, self.backend, &self.options)?;
+        }
+        Ok(())
+    }
+
+    /// La position a-t-elle changé depuis le dernier enregistrement ?
+    pub fn placement_changed(&self) -> bool {
+        self.placement_changed
     }
 
     /// Nom du script de la disposition, tel qu'écrit dans `lua_load`.
@@ -489,6 +519,16 @@ impl Session {
         if let Some(layout) = layout {
             layout::save(&self.theme.path, layout, catalog)?;
             self.saved_layout = Some(layout.clone());
+        }
+        if self.placement_changed {
+            let mut settings = Settings::load()?;
+            let mut w = settings.get_or_default(&self.theme.path);
+            w.alignment = self.options.alignment;
+            w.gap_x = self.options.gap_x;
+            w.gap_y = self.options.gap_y;
+            settings.upsert(w);
+            settings.save()?;
+            self.placement_changed = false;
         }
         Ok(())
     }

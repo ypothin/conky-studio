@@ -133,6 +133,42 @@ local function draw_rule(cr, b, it)
   end
 end
 
+-- Jauge circulaire : angles en degrés, 0 en haut, sens horaire.
+local function draw_ring(cr, b, it)
+  local cx, cy = b.x + it.cx, b.y + it.cy
+  local a0, a1 = math.rad(it.a0 - 90), math.rad(it.a1 - 90)
+  cairo_set_line_width(cr, it.th)
+  cairo_set_line_cap(cr, it.round and CAIRO_LINE_CAP_ROUND or CAIRO_LINE_CAP_BUTT)
+  for i, t in ipairs(it.tracks) do
+    local colour = i == 1 and b.ac or b.lc
+    rgba(cr, colour, 0.2)
+    cairo_new_sub_path(cr)
+    cairo_arc(cr, cx, cy, t.r, a0, a1)
+    cairo_stroke(cr)
+    local v = math.max(0, math.min(t.max, number(t.value)))
+    if v > 0 then
+      rgba(cr, colour)
+      cairo_new_sub_path(cr)
+      cairo_arc(cr, cx, cy, t.r, a0, a0 + (a1 - a0) * v / t.max)
+      cairo_stroke(cr)
+    end
+  end
+  cairo_set_line_cap(cr, CAIRO_LINE_CAP_BUTT)
+  if it.text ~= '' then
+    local s = conky_parse(it.text) or ''
+    font(cr, b, it.ts, true)
+    rgba(cr, b.c)
+    cairo_move_to(cr, cx - text_width(cr, s) / 2, cy + it.ty)
+    cairo_show_text(cr, s)
+  end
+  if it.label ~= '' then
+    font(cr, b, it.ls, false)
+    rgba(cr, b.lc)
+    cairo_move_to(cr, cx - text_width(cr, it.label) / 2, cy + it.ly)
+    cairo_show_text(cr, it.label)
+  end
+end
+
 local function rounded(cr, x, y, w, h, r)
   r = math.min(r, w / 2, h / 2)
   if r <= 0 then
@@ -161,7 +197,7 @@ local function draw_panel(cr, p)
   end
 end
 
-local draw = { text = draw_text, bar = draw_bar, graph = draw_graph, rule = draw_rule }
+local draw = { text = draw_text, bar = draw_bar, graph = draw_graph, rule = draw_rule, ring = draw_ring }
 
 function conky_studio_layout()
   -- Hook déjà défini par le thème : il continue d'être appelé.

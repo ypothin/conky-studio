@@ -127,7 +127,10 @@ Bouton « Éditer » sur chaque thème Lua (les thèmes 1.9 se convertissent d'a
   **blocs** (cadres avec fond, bordure, coins arrondis) contenant des **éléments**
   (horloge, système, processeur, cœurs, mémoire, disque, réseau, batterie, processus,
   titre, séparateur), détectés pour la machine (interface réseau, disques, batterie,
-  capteur). Tailles en fractions façon Tailwind : cadre en 1/4 … plein de l'écran,
+  capteur), et **jauges circulaires** (cercle, 270°, demi-cercle, anneau intérieur
+  optionnel). Opacité du fond et de la bordure de chaque bloc. Tailles en fractions
+  façon Tailwind : cadre en 1/4 … plein de la zone utilisable de l'écran (sans la barre
+  du haut ; « Plein écran » place aussi le widget dans son coin haut-gauche),
   bloc en fraction du cadre, élément en fraction de son bloc. Réduire le cadre ramène
   les blocs et leurs éléments dedans, avec un avertissement.
   La disposition est enregistrée dans `<config>.layout.toml` et dessinée par un script

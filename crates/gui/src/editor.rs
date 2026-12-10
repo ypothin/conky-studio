@@ -263,6 +263,7 @@ fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<Stri
     let cell = editor_cell.clone();
     let screen_cell = editor_cell.clone();
     let warn_cell = editor_cell.clone();
+    let place_cell = editor_cell.clone();
     let layout_view = LayoutView::new(
         initial_layout,
         catalog.clone(),
@@ -273,12 +274,17 @@ fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<Stri
         },
         move || {
             let ed = screen_cell.borrow().upgrade()?;
-            let (w, h) = ed.session.borrow().as_ref()?.screen_size()?;
-            Some((w, h, layout::window_margin(&ed.text())))
+            let (_, usable) = ed.session.borrow().as_ref()?.screen()?;
+            Some((usable.w, usable.h, layout::window_margin(&ed.text())))
         },
         move |message| {
             if let Some(ed) = warn_cell.borrow().upgrade() {
                 ed.warn(message);
+            }
+        },
+        move || {
+            if let Some(ed) = place_cell.borrow().upgrade() {
+                ed.place_top_left();
             }
         },
     );
@@ -460,6 +466,18 @@ impl Editor {
         self.update_title();
     }
 
+    /// Widget placé dans le coin haut-gauche de la zone utilisable (plein écran).
+    fn place_top_left(&self) {
+        let margin = layout::window_margin(&self.text());
+        let result = self.session.borrow_mut().as_mut().map(|s| s.place_top_left(margin));
+        match result {
+            Some(Err(e)) => self.toast(&tr!("Error: {}", e)),
+            Some(Ok(())) => self.toast(&tr!("Widget placed in the top-left corner (saved with the theme)")),
+            None => {}
+        }
+        self.update_title();
+    }
+
     /// La disposition diffère-t-elle de celle enregistrée ?
     fn layout_modified(&self) -> bool {
         let layout = self.layout_view.layout.borrow();
@@ -479,7 +497,9 @@ impl Editor {
     }
 
     fn is_modified(&self) -> bool {
-        self.text() != self.saved_text() || self.layout_modified()
+        self.text() != self.saved_text()
+            || self.layout_modified()
+            || self.session.borrow().as_ref().is_some_and(|s| s.placement_changed())
     }
 
     fn theme(&self) -> Option<Theme> {

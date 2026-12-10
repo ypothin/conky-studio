@@ -12,7 +12,7 @@ use adw::prelude::*;
 use conky_studio_core::blocks::{Block, OptKind, OptValue};
 use conky_studio_core::layout::{self, Drawn, Layout, Panel, Placed};
 use conky_studio_core::{tr, trn};
-use gtk::cairo::{Context, FontSlant, FontWeight};
+use gtk::cairo::{Context, FontSlant, FontWeight, LineCap};
 use gtk::{gdk, glib, pango};
 
 /// Pas de la grille d'aimantation, en pixels.
@@ -54,11 +54,28 @@ pub struct LayoutView {
     view: Cell<(f64, f64, f64)>,
     drag: Cell<Option<Drag>>,
     changed: Box<dyn Fn()>,
-    /// Taille de l'écran du widget et marges de conky : (largeur, hauteur, marge).
+    /// Zone utilisable de l'écran du widget et marges de conky : (largeur, hauteur, marge).
     screen: Box<dyn Fn() -> Option<(u32, u32, u32)>>,
+    /// Place le widget dans le coin haut-gauche de cette zone.
+    place_top_left: Box<dyn Fn()>,
     /// Avertissement à afficher (blocs redimensionnés…).
     warn: Box<dyn Fn(&str)>,
     rebuild_pending: Rc<RefCell<Option<glib::SourceId>>>,
+}
+
+/// Ligne avec un curseur d'opacité de 0 à 100 % (`set` reçoit 0 à 1).
+fn opacity_row(title: String, alpha: f64, set: impl Fn(f64) + 'static) -> adw::ActionRow {
+    let row = adw::ActionRow::builder().title(title).build();
+    let scale = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 100.0, 1.0);
+    scale.set_value((alpha * 100.0).round());
+    scale.set_draw_value(true);
+    scale.set_value_pos(gtk::PositionType::Left);
+    scale.set_format_value_func(|_, v| format!("{v:.0} %"));
+    scale.set_width_request(170);
+    scale.set_valign(gtk::Align::Center);
+    scale.connect_value_changed(move |s| set(s.value() / 100.0));
+    row.add_suffix(&scale);
+    row
 }
 
 /// Ligne avec des boutons de fraction (1/4 … full), comme `w-1/2` de Tailwind.
@@ -226,6 +243,36 @@ fn draw_block(cr: &Context, p: &Placed, items: &[Drawn]) {
                 source(cr, &p.accent, 0.4);
                 let _ = cr.fill();
             }
+            Drawn::Ring(g) => {
+                let (cx, cy) = (x + g.cx, y + g.cy);
+                let (a0, a1) = ((g.start - 90.0).to_radians(), (g.end - 90.0).to_radians());
+                cr.set_line_width(g.thickness);
+                cr.set_line_cap(if g.round { LineCap::Round } else { LineCap::Butt });
+                for (i, (track, radius)) in g.tracks.iter().zip(&g.radii).enumerate() {
+                    let colour = if i == 0 { &p.accent } else { &p.label_colour };
+                    source(cr, colour, 0.2);
+                    cr.new_sub_path();
+                    cr.arc(cx, cy, *radius, a0, a1);
+                    let _ = cr.stroke();
+                    source(cr, colour, 1.0);
+                    cr.new_sub_path();
+                    cr.arc(cx, cy, *radius, a0, a0 + (a1 - a0) * track.sample);
+                    let _ = cr.stroke();
+                }
+                cr.set_line_cap(LineCap::Butt);
+                if !g.text_sample.is_empty() {
+                    font(cr, &p.font, g.text_size, true);
+                    source(cr, &p.colour, 1.0);
+                    cr.move_to(cx - advance(cr, &g.text_sample) / 2.0, cy + g.text_y);
+                    let _ = cr.show_text(&g.text_sample);
+                }
+                if !g.label.is_empty() {
+                    font(cr, &p.font, g.label_size, false);
+                    source(cr, &p.label_colour, 1.0);
+                    cr.move_to(cx - advance(cr, &g.label) / 2.0, cy + g.label_y);
+                    let _ = cr.show_text(&g.label);
+                }
+            }
             Drawn::Rule { y: by, thickness, dotted } => {
                 source(cr, &p.accent, 1.0);
                 let mid = y + by - thickness / 2.0;
@@ -251,6 +298,7 @@ impl LayoutView {
         changed: impl Fn() + 'static,
         screen: impl Fn() -> Option<(u32, u32, u32)> + 'static,
         warn: impl Fn(&str) + 'static,
+        place_top_left: impl Fn() + 'static,
     ) -> Rc<LayoutView> {
         let area = gtk::DrawingArea::builder()
             .hexpand(true)
@@ -278,6 +326,7 @@ impl LayoutView {
             changed: Box::new(changed),
             screen: Box::new(screen),
             warn: Box::new(warn),
+            place_top_left: Box::new(place_top_left),
             rebuild_pending: Rc::new(RefCell::new(None)),
         });
 
@@ -830,7 +879,9 @@ impl LayoutView {
         let p = self.layout.borrow().panels.get(pi)?.clone();
         let group = adw::PreferencesGroup::builder()
             .title(tr!("Block"))
-            .description(tr!("Drag the square in its bottom-right corner to resize it."))
+            .description(tr!(
+                "Drag the square in its bottom-right corner to resize it. A transparent block shows the widget's own background: set the widget opacity to 0 in the main window to see the desktop through it."
+            ))
             .build();
         group.set_header_suffix(Some(&self.header_buttons(Sel::Panel(pi), None)));
 
@@ -886,18 +937,45 @@ impl LayoutView {
         num(tr!("Border thickness"), 0.0, 20.0, p.border_width, |p, v| p.border_width = v);
         num(tr!("Corner radius"), 0.0, 100.0, p.radius, |p, v| p.radius = v);
 
-        let weak = Rc::downgrade(self);
-        group.add(&Self::colour_row(tr!("Background"), &p.background, move |c| {
-            if let Some(v) = weak.upgrade() {
-                v.edit_panel(pi, |p| p.background = c);
-            }
-        }));
-        let weak = Rc::downgrade(self);
-        group.add(&Self::colour_row(tr!("Border"), &p.border, move |c| {
-            if let Some(v) = weak.upgrade() {
-                v.edit_panel(pi, |p| p.border = c);
-            }
-        }));
+        // Couleur et opacité séparées : la couleur choisie garde l'opacité réglée.
+        let colour_and_opacity = |title: String, opacity_title: String, current: &str, field: fn(&mut Panel) -> &mut String| {
+            let weak = Rc::downgrade(self);
+            let row = adw::ActionRow::builder().title(title).build();
+            let button = gtk::ColorDialogButton::new(Some(gtk::ColorDialog::builder().with_alpha(false).build()));
+            let mut opaque = hex_rgba(current);
+            opaque.set_alpha(1.0);
+            button.set_rgba(&opaque);
+            button.set_valign(gtk::Align::Center);
+            button.connect_rgba_notify(move |b| {
+                let rgb = b.rgba();
+                if let Some(v) = weak.upgrade() {
+                    v.edit_panel(pi, |p| {
+                        let colour = field(p);
+                        let alpha = layout::parse_rgba(colour)[3] as f32;
+                        let mut c = rgb;
+                        c.set_alpha(alpha);
+                        *colour = rgba_hex(&c);
+                    });
+                }
+            });
+            row.add_suffix(&button);
+            group.add(&row);
+
+            let weak = Rc::downgrade(self);
+            let alpha = layout::parse_rgba(current)[3];
+            group.add(&opacity_row(opacity_title, alpha, move |a| {
+                if let Some(v) = weak.upgrade() {
+                    v.edit_panel(pi, |p| {
+                        let colour = field(p);
+                        let mut c = hex_rgba(colour);
+                        c.set_alpha(a as f32);
+                        *colour = rgba_hex(&c);
+                    });
+                }
+            }));
+        };
+        colour_and_opacity(tr!("Background"), tr!("Background opacity"), &p.background, |p| &mut p.background);
+        colour_and_opacity(tr!("Border"), tr!("Border opacity"), &p.border, |p| &mut p.border);
 
         let fit = gtk::Button::builder().label(tr!("Fit")).valign(gtk::Align::Center).build();
         let row = adw::ActionRow::builder().title(tr!("Fit the block to its elements")).build();
@@ -1164,7 +1242,7 @@ impl LayoutView {
                     (tr!("Screen height"), sh)
                 };
                 let weak = Rc::downgrade(self);
-                group.add(&fractions_row(title, Some(tr!("{} px", size)), move |f| {
+                group.add(&fractions_row(title, Some(tr!("{} px usable", size)), move |f| {
                     let Some(v) = weak.upgrade() else { return };
                     {
                         let mut l = v.layout.borrow_mut();
@@ -1186,7 +1264,7 @@ impl LayoutView {
                 .build();
             let row = adw::ActionRow::builder()
                 .title(tr!("Whole screen"))
-                .subtitle(tr!("Then place the widget in the top-left corner, with no gap, from the main window"))
+                .subtitle(tr!("Fills the usable area of the screen (below the top bar) and places the widget in its top-left corner"))
                 .build();
             row.add_suffix(&full);
             let weak = Rc::downgrade(self);
@@ -1199,6 +1277,7 @@ impl LayoutView {
                 }
                 v.constrain(true);
                 v.changed();
+                (v.place_top_left)();
                 v.rebuild();
             });
             group.add(&row);

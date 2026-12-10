@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::blocks::{Block, Item, OptValue, Values};
+use crate::blocks::{Block, Item, OptValue, Track, Values};
 use crate::editor::{self, ConfigValue};
 use crate::{Error, Result, tr};
 
@@ -44,9 +44,11 @@ pub fn window_margin(src: &str) -> u32 {
     (2.0 * one_side).round() as u32
 }
 
-/// Taille du cadre pour occuper `fraction` de l'écran (marges de conky ôtées).
+/// Taille du cadre pour occuper `fraction` de la zone utilisable de l'écran :
+/// marges de conky ôtées, plus 1 px que conky ajoute parfois (une fenêtre
+/// qui couvrirait tout l'écran passerait en plein écran chez GNOME).
 pub fn frame_size(screen: u32, fraction: f64, margin: u32) -> u32 {
-    ((f64::from(screen) * fraction).floor() as u32).saturating_sub(margin).max(50)
+    ((f64::from(screen) * fraction).floor() as u32).saturating_sub(margin + 1).max(50)
 }
 
 /// Fonction de dessin appelée par conky.
@@ -287,6 +289,30 @@ pub enum Drawn {
     },
     /// `y` : milieu du trait.
     Rule { y: f64, thickness: f64, dotted: bool },
+    Ring(RingGeometry),
+}
+
+/// Jauge placée : centre relatif au bloc, rayons, textes autour du centre.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RingGeometry {
+    pub cx: f64,
+    pub cy: f64,
+    /// Rayon (milieu du trait) de chaque anneau, du plus grand au plus petit.
+    pub radii: Vec<f64>,
+    pub tracks: Vec<Track>,
+    pub thickness: f64,
+    /// Angles en degrés, 0 en haut, sens horaire.
+    pub start: f64,
+    pub end: f64,
+    pub round: bool,
+    pub text: String,
+    pub text_sample: String,
+    pub text_size: f64,
+    /// Lignes de base, relatives au centre.
+    pub text_y: f64,
+    pub label: String,
+    pub label_size: f64,
+    pub label_y: f64,
 }
 
 /// Éléments du bloc placés de haut en bas, et hauteur totale.
@@ -369,6 +395,45 @@ pub fn geometry(placed: &Placed, block: &Block) -> (Vec<Drawn>, f64) {
                 top += s * 1.2;
             }
             Item::Space => top += s,
+            Item::Ring(ring) => {
+                let d = f64::from(placed.width).max(20.0);
+                let th = ring.thickness.clamp(1.0, d / 4.0);
+                let gap = (th * 0.3).max(2.0);
+                let radii: Vec<f64> = (0..ring.tracks.len())
+                    .map(|i| d / 2.0 - th / 2.0 - i as f64 * (th + gap))
+                    .filter(|r| *r > th / 2.0)
+                    .collect();
+                let (text_size, label_size) = (s * 1.4, s * 0.85);
+                let has_text = !ring.text.is_empty();
+                let has_label = !ring.label.is_empty();
+                let (text_y, label_y, height) = if ring.half {
+                    // Valeur juste au-dessus de la ligne du centre, libellé dessous.
+                    (-th * 0.3, label_size * 1.2, d / 2.0 + th / 2.0 + if has_label { label_size * 1.6 } else { 0.0 })
+                } else {
+                    let total = if has_text { text_size } else { 0.0 } + if has_label { label_size * 1.25 } else { 0.0 };
+                    let text_y = -total / 2.0 + text_size * 0.85;
+                    let label_y = if has_text { text_y + label_size * 1.35 } else { label_size * 0.35 };
+                    (text_y, label_y, d)
+                };
+                out.push(Drawn::Ring(RingGeometry {
+                    cx: d / 2.0,
+                    cy: top + d / 2.0,
+                    tracks: ring.tracks.into_iter().take(radii.len()).collect(),
+                    radii,
+                    thickness: th,
+                    start: ring.start,
+                    end: ring.end,
+                    round: ring.round,
+                    text: ring.text,
+                    text_sample: ring.text_sample,
+                    text_size,
+                    text_y,
+                    label: ring.label,
+                    label_size,
+                    label_y,
+                }));
+                top += height;
+            }
         }
     }
     (out, top.ceil())
@@ -458,6 +523,30 @@ fn render_element(out: &mut String, p: &Placed, block: &Block, dx: i32, dy: i32,
             }
             Drawn::Rule { y, thickness, dotted } => {
                 format!("{{ t = 'rule', y = {y:.1}, th = {thickness:.1}, dotted = {dotted} }}")
+            }
+            Drawn::Ring(g) => {
+                let tracks: Vec<String> = g
+                    .tracks
+                    .iter()
+                    .zip(&g.radii)
+                    .map(|(t, r)| format!("{{ value = {}, max = {}, r = {r:.1} }}", lua_quote(&t.value), t.max))
+                    .collect();
+                format!(
+                    "{{ t = 'ring', cx = {:.1}, cy = {:.1}, th = {:.1}, a0 = {:.1}, a1 = {:.1}, round = {}, tracks = {{ {} }}, text = {}, ts = {:.1}, ty = {:.1}, label = {}, ls = {:.1}, ly = {:.1} }}",
+                    g.cx,
+                    g.cy,
+                    g.thickness,
+                    g.start,
+                    g.end,
+                    g.round,
+                    tracks.join(", "),
+                    lua_quote(&g.text),
+                    g.text_size,
+                    g.text_y,
+                    lua_quote(&g.label),
+                    g.label_size,
+                    g.label_y,
+                )
             }
         };
         let _ = writeln!(out, "        {line},");
@@ -666,9 +755,9 @@ mod tests {
     fn frame_fractions() {
         assert_eq!(window_margin("conky.config = {}"), 10);
         assert_eq!(window_margin("conky.config = { border_inner_margin = 0, border_width = 0, border_outer_margin = 0 }"), 0);
-        assert_eq!(frame_size(1920, 1.0, 10), 1910);
-        assert_eq!(frame_size(1920, 0.5, 0), 960);
-        assert_eq!(frame_size(1080, 1.0 / 3.0, 0), 360);
+        assert_eq!(frame_size(1920, 1.0, 10), 1909);
+        assert_eq!(frame_size(1920, 0.5, 0), 959);
+        assert_eq!(frame_size(1042, 1.0, 10), 1031);
     }
 
     #[test]
@@ -689,6 +778,31 @@ mod tests {
         assert_eq!(report.too_tall, 0);
         l.height = 40;
         assert_eq!(l.constrain(&catalog).too_tall, 1);
+    }
+
+    #[test]
+    fn ring_geometry_and_lua() {
+        let catalog = blocks::catalog();
+        let ring = catalog.iter().find(|b| b.id == "ring").unwrap();
+        let mut e = Placed::new(ring, 0, 0);
+        e.set_value("inner", OptValue::Text("mem".into()));
+        let (items, h) = geometry(&e, ring);
+        assert_eq!(h, 120.0);
+        let Drawn::Ring(g) = &items[0] else { panic!() };
+        assert_eq!((g.cx, g.cy), (60.0, 60.0));
+        assert_eq!(g.radii.len(), 2);
+        assert_eq!(g.radii[0], 55.0);
+        assert!(g.radii[1] < 45.0);
+        e.set_value("shape", OptValue::Text("half".into()));
+        assert!(geometry(&e, ring).1 < 100.0);
+
+        let mut l = Layout::default();
+        let mut panel = Panel::new("R".into(), 0, 0);
+        panel.elements.push(e);
+        l.panels.push(panel);
+        let lua = render_lua(&l, &catalog);
+        assert!(lua.contains("t = 'ring'") && lua.contains("value = \"${memperc}\""), "{lua}");
+        assert!(editor::check_syntax(&lua).is_ok());
     }
 
     #[test]
