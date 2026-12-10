@@ -18,7 +18,7 @@ crates/
 |---|---|
 | Sessions X11 (Xfce, Cinnamon, MATE, i3…) | `out_to_x` |
 | KDE, Hyprland, Sway, niri, COSMIC… | `out_to_wayland` (layer-shell) |
-| GNOME Wayland | XWayland, fenêtre `normal` + hints (extension GNOME Shell prévue) |
+| GNOME Wayland | XWayland : fenêtre `normal` + hints sur le bureau, `utility` au premier plan (transparente aux clics) |
 
 Les thèmes ne sont jamais modifiés : au lancement, conky-studio génère un petit wrapper Lua
 dans `$XDG_RUNTIME_DIR/conky-studio/` qui charge le thème (`dofile`) puis ajuste
@@ -138,5 +138,5 @@ Les journaux de conky sont dans `$XDG_RUNTIME_DIR/conky-studio/*.log`.
 2. ~~Position, décalages et transparence (appliqués à chaud)~~ — reste : enregistrer dans le thème lui-même
 3. ~~Interface GTK4 / libadwaita~~ (première version)
 4. ~~Démarrage automatique (service `systemd --user` ou XDG autostart)~~
-5. Extension GNOME Shell
+5. ~~Extension GNOME Shell~~ : inutile, la transparence aux clics passe par le type `utility`
 6. ~~Convertisseur 1.9 → 1.10~~ ; multi-écran, éditeur visuel de position

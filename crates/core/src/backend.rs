@@ -167,7 +167,14 @@ impl Backend {
         let own_window = |o: &mut Vec<(&'static str, String)>| {
             o.push(("own_window", "true".into()));
             // 'desktop' et 'override' se comportent mal sous Mutter/XWayland.
-            o.push(("own_window_type", "'normal'".into()));
+            // Au premier plan, 'utility' : conky rend alors la fenêtre
+            // transparente aux clics (région d'entrée vide), ce qu'il ne fait
+            // plus pour 'normal' + undecorated (vérifié avec conky 1.24).
+            let kind = match opts.layer {
+                Layer::Desktop => "'normal'",
+                Layer::Above => "'utility'",
+            };
+            o.push(("own_window_type", kind.into()));
             o.push(("own_window_hints", window_hints(opts.layer)));
         };
         match self {
@@ -261,7 +268,7 @@ mod tests {
             },
             &ConkyEnv::default(),
         );
-        assert_eq!(get(&o, "own_window_type").as_deref(), Some("'normal'"));
+        assert_eq!(get(&o, "own_window_type").as_deref(), Some("'utility'"), "premier plan : transparent aux clics");
     }
 
     #[test]
