@@ -597,6 +597,30 @@ impl Ui {
             row.add_row(spin);
         }
 
+        // Placement à la souris (X11 / XWayland).
+        if !ignored && self.backend.supports_layer() {
+            let combo = align_row.clone();
+            let theme_alignment = cfg.alignment;
+            let (gx, gy) = (gap_x.clone(), gap_y.clone());
+            let (sx, sy) = (gap_x.clone(), gap_y.clone());
+            row.add_row(&crate::preview::row(
+                theme,
+                move || {
+                    combo
+                        .selected()
+                        .checked_sub(1)
+                        .and_then(|i| Alignment::ALL.get(i as usize).copied())
+                        .or(theme_alignment)
+                        .unwrap_or(Alignment::TopLeft)
+                },
+                move || (gx.value().round() as i32, gy.value().round() as i32),
+                move |(x, y)| {
+                    sx.set_value(f64::from(x));
+                    sy.set_value(f64::from(y));
+                },
+            ));
+        }
+
         // Opacité du fond (le texte reste opaque).
         let scale = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 100.0, 5.0);
         scale.set_value(f64::from(w.opacity.unwrap_or_else(|| cfg.opacity())));

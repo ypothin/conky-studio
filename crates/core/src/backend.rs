@@ -56,6 +56,28 @@ pub enum Alignment {
 }
 
 impl Alignment {
+    /// Sens dans lequel `gap_x` / `gap_y` déplacent le widget à l'écran
+    /// (+1 : vers la droite / le bas). Mesuré avec conky : depuis un bord droit,
+    /// bas ou depuis le centre, augmenter le décalage rapproche du coin haut-gauche.
+    pub fn gap_direction(self) -> (i32, i32) {
+        use Alignment::*;
+        let x = match self {
+            TopLeft | MiddleLeft | BottomLeft => 1,
+            _ => -1,
+        };
+        let y = match self {
+            TopLeft | TopMiddle | TopRight => 1,
+            _ => -1,
+        };
+        (x, y)
+    }
+
+    /// Décalages après avoir déplacé le widget de `delta` pixels à l'écran.
+    pub fn drag_gaps(self, gaps: (i32, i32), delta: (i32, i32)) -> (i32, i32) {
+        let (sx, sy) = self.gap_direction();
+        (gaps.0 + sx * delta.0, gaps.1 + sy * delta.1)
+    }
+
     pub const ALL: [Alignment; 9] = [
         Alignment::TopLeft,
         Alignment::TopMiddle,
@@ -316,6 +338,14 @@ mod tests {
         assert_eq!(get(&o, "own_window_colour").as_deref(), Some("'#801e1e2e'"));
         assert_eq!(get(&o, "own_window_transparent").as_deref(), Some("false"));
         assert_eq!(get(&o, "own_window_argb_value"), None);
+    }
+
+    #[test]
+    fn dragging_adjusts_gaps_by_edge() {
+        assert_eq!(Alignment::TopLeft.drag_gaps((10, 10), (5, -3)), (15, 7));
+        assert_eq!(Alignment::BottomRight.drag_gaps((10, 10), (5, -3)), (5, 13));
+        // Centré : mesuré avec conky, un décalage positif va vers la gauche/le haut.
+        assert_eq!(Alignment::MiddleMiddle.drag_gaps((0, 0), (100, 50)), (-100, -50));
     }
 
     #[test]

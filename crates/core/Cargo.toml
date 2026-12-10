@@ -7,11 +7,14 @@ license.workspace = true
 authors.workspace = true
 
 [features]
-default = ["wayland"]
+default = ["wayland", "x11"]
 # Détection fiable de layer-shell en interrogeant le compositeur Wayland.
 wayland = ["dep:wayland-client"]
+# Lecture des écrans et de la position des widgets (aperçu de placement).
+x11 = ["dep:x11rb"]
 
 [dependencies]
+x11rb = { version = "0.14.0", optional = true, features = ["xinerama"] }
 thiserror.workspace = true
 dirs = "6"
 walkdir = "2"

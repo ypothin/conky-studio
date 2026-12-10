@@ -1,5 +1,6 @@
 //! Interface GTK4 / libadwaita de conky-studio.
 
+mod preview;
 mod window;
 
 use adw::prelude::*;

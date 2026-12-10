@@ -139,4 +139,4 @@ Les journaux de conky sont dans `$XDG_RUNTIME_DIR/conky-studio/*.log`.
 3. ~~Interface GTK4 / libadwaita~~ (première version)
 4. ~~Démarrage automatique (service `systemd --user` ou XDG autostart)~~
 5. ~~Extension GNOME Shell~~ : inutile, la transparence aux clics passe par le type `utility`
-6. ~~Convertisseur 1.9 → 1.10~~ ; multi-écran, éditeur visuel de position
+6. ~~Convertisseur 1.9 → 1.10~~, ~~placement à la souris~~ ; glisser d'un écran à l'autre
