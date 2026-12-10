@@ -1,0 +1,60 @@
+# Paquet Arch Linux de conky-studio.
+# Construction locale : ../build-arch.sh (prépare l'archive des sources ici).
+# Pour l'AUR : remplir url, faire pointer source vers l'archive publiée de la
+# version (et remplacer 'SKIP' par sa somme sha256, avec updpkgsums).
+
+pkgname=conky-studio
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Conky widget manager and theme editor'
+arch=('x86_64' 'aarch64')
+url=''
+license=('GPL-3.0-or-later')
+# conky et fontconfig (fc-match, fc-list) sont lancés à l'exécution : namcap ne
+# les voit pas, mais ils sont nécessaires.
+depends=('conky' 'fontconfig' 'gtk4' 'libadwaita' 'gtksourceview5' 'glib2' 'cairo' 'pango' 'gdk-pixbuf2'
+         'hicolor-icon-theme' 'libgcc' 'glibc')
+makedepends=('cargo' 'gettext')
+optdepends=('iw: name of the Wi-Fi network in the network elements')
+options=('!lto')
+source=("$pkgname-$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+_app_id=io.github.conky_studio.ConkyStudio
+
+prepare() {
+  cd "$pkgname-$pkgver"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/^host: //p')"
+}
+
+build() {
+  cd "$pkgname-$pkgver"
+  export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
+  # Pas de chemin du dossier de construction dans les binaires.
+  export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$srcdir=/build"
+  cargo build --frozen --release -p conky-studio -p conky-studio-gui
+  for lang in $(grep -v '^[[:space:]]*$' po/LINGUAS); do
+    mkdir -p "locale/$lang/LC_MESSAGES"
+    msgfmt --check -o "locale/$lang/LC_MESSAGES/$pkgname.mo" "po/$lang.po"
+  done
+}
+
+check() {
+  cd "$pkgname-$pkgver"
+  export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
+  cargo test --frozen --release -p conky-studio-core
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  install -Dm755 target/release/conky-studio -t "$pkgdir/usr/bin/"
+  install -Dm755 target/release/conky-studio-gui -t "$pkgdir/usr/bin/"
+  install -Dm644 "data/icons/hicolor/scalable/apps/$_app_id.svg" -t "$pkgdir/usr/share/icons/hicolor/scalable/apps/"
+  install -Dm644 "data/icons/hicolor/symbolic/apps/$_app_id-symbolic.svg" -t "$pkgdir/usr/share/icons/hicolor/symbolic/apps/"
+  install -dm755 "$pkgdir/usr/share/applications"
+  sed 's|@BINDIR@|/usr/bin|g' "data/$_app_id.desktop.in" > "$pkgdir/usr/share/applications/$_app_id.desktop"
+  cp -a locale "$pkgdir/usr/share/"
+  install -Dm644 README.md -t "$pkgdir/usr/share/doc/$pkgname/"
+  install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"
+}

@@ -42,8 +42,16 @@ fn locale_dir() -> Option<PathBuf> {
     if has_ours(&installed) {
         return Some(installed);
     }
-    let dev = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/locale");
-    has_ours(&dev).then_some(dev)
+    // Dossier de construction : seulement en développement, pour ne pas
+    // inscrire ce chemin dans les binaires distribués.
+    #[cfg(debug_assertions)]
+    {
+        let dev = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/locale");
+        if has_ours(&dev) {
+            return Some(dev);
+        }
+    }
+    None
 }
 
 pub fn gettext(msgid: &str) -> String {

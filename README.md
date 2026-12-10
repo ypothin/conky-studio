@@ -56,6 +56,31 @@ sudo dnf install target/rpm/RPMS/x86_64/conky-studio-*.rpm
 La compilation se fait hors ligne : les crates sont fournies dans une archive « vendor »
 à côté des sources. Le paquet source (`.src.rpm`) peut être envoyé tel quel sur COPR.
 
+### Paquet Debian / Ubuntu (.deb)
+
+À construire **sur** Debian 13+ ou Ubuntu 24.04+ (le paquet dépend des bibliothèques
+de la machine qui le construit) :
+
+```bash
+sudo apt install build-essential pkg-config gettext libgtk-4-dev libadwaita-1-dev \
+     libgtksourceview-5-dev libwayland-dev
+# Rust ≥ 1.93 avec rustup (https://rustup.rs), puis :
+cargo install cargo-deb
+./packaging/build-deb.sh     # paquet dans target/debian/
+sudo apt install ./target/debian/conky-studio_*.deb
+```
+
+### Paquet Arch Linux
+
+```bash
+sudo pacman -S --needed base-devel cargo gettext
+./packaging/build-arch.sh    # paquet dans target/arch/
+sudo pacman -U target/arch/conky-studio-*.pkg.tar.zst
+```
+
+`packaging/arch/PKGBUILD` sert aussi pour l'AUR, une fois `url` et `source`
+remplis avec l'adresse du dépôt publié.
+
 ## Interface graphique
 
 ```bash
@@ -252,4 +277,4 @@ Les journaux de conky sont dans `$XDG_RUNTIME_DIR/conky-studio/*.log`.
 5. ~~Extension GNOME Shell~~ : inutile, la transparence aux clics passe par le type `utility`
 6. ~~Convertisseur 1.9 → 1.10~~, ~~placement à la souris~~ ; glisser d'un écran à l'autre
 7. ~~Éditeur de thème~~ : réglages, code, disposition, styles, conversion des thèmes existants
-8. ~~Historique des versions et export~~, ~~paquet RPM~~ — reste : publication sur COPR
+8. ~~Historique des versions et export~~, ~~paquets RPM, .deb et Arch~~ — reste : publication (COPR, AUR, OBS)
