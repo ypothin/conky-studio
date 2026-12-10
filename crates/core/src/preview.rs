@@ -70,7 +70,7 @@ pub fn find(theme: &Theme) -> Option<PathBuf> {
 
 /// Une image entièrement transparente n'apprend rien : on ne l'enregistre pas.
 fn is_blank(image: &Image) -> bool {
-    image.rgba.chunks_exact(4).all(|px| px[3] == 0)
+    image.rgba.as_chunks::<4>().0.iter().all(|px| px[3] == 0)
 }
 
 /// Enregistre une capture comme aperçu du thème (écriture atomique).

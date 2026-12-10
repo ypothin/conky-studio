@@ -102,7 +102,7 @@ mod imp {
         }
         let little = conn.setup().image_byte_order == ImageOrder::LSB_FIRST;
         let mut rgba = Vec::with_capacity(pixels * 4);
-        for px in reply.data.chunks_exact(4).take(pixels) {
+        for px in reply.data.as_chunks::<4>().0.iter().take(pixels) {
             let v = if little {
                 u32::from_le_bytes([px[0], px[1], px[2], px[3]])
             } else {

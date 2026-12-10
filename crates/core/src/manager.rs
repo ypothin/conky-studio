@@ -346,7 +346,7 @@ pub fn generate_preview(theme: &Theme) -> Result<PathBuf> {
         w.layer = Layer::Above;
     }
     launch(theme, &w, backend::detect().backend)?;
-    let result = (|| {
+    let result = {
         // Attente de la fenêtre, puis d'un premier dessin complet.
         let deadline = Instant::now() + Duration::from_secs(6);
         while crate::geometry::widget_window(theme).is_none() && Instant::now() < deadline {
@@ -354,7 +354,7 @@ pub fn generate_preview(theme: &Theme) -> Result<PathBuf> {
         }
         std::thread::sleep(Duration::from_millis(2500));
         crate::preview::capture_running(theme)
-    })();
+    };
     process::stop_and_wait(theme, RESTART_TIMEOUT)?;
     result
 }
