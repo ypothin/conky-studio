@@ -706,7 +706,8 @@ impl Editor {
             None => return,
         };
         match result {
-            Ok(()) => self.toast(&tr!("Theme saved")),
+            Ok(None) => self.toast(&tr!("Theme saved")),
+            Ok(Some(e)) => self.toast(&tr!("Theme saved, but the previous version was not kept: {}", e)),
             Err(e) => self.toast(&tr!("Not saved: {}", e)),
         }
         self.update_title();

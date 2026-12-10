@@ -43,6 +43,21 @@ pub enum Error {
 
     Convert(String),
 
+    /// Config Lua illisible ou impossible à modifier.
+    InvalidConfig(String),
+
+    /// Disposition (`.layout.toml`) illisible ou impossible à brancher.
+    Layout(String),
+
+    /// Version absente de l'historique.
+    UnknownVersion(String),
+
+    /// Nom de thème refusé.
+    InvalidName(String),
+
+    /// L'archive d'export serait écrite dans le dossier exporté.
+    ExportInsideTheme,
+
     NotImported(String),
 
     StopTimeout(u32),
@@ -90,6 +105,11 @@ impl Error {
                 script
             ),
             Error::Convert(m) => tr!("conversion failed: {}", m),
+            Error::InvalidConfig(m) => tr!("invalid config: {}", m),
+            Error::Layout(m) => tr!("layout: {}", m),
+            Error::UnknownVersion(id) => tr!("Unknown version: {}", id),
+            Error::InvalidName(n) => tr!("invalid theme name: {}", n),
+            Error::ExportInsideTheme => tr!("Choose a file outside the theme folder"),
             Error::NotImported(m) => tr!("this theme was not imported by conky studio: {}", m),
             Error::StopTimeout(pid) => tr!("conky did not stop in time (PID {})", pid),
             Error::Preview(m) => tr!("preview not generated: {}", m),

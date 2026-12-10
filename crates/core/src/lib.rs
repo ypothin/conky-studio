@@ -10,6 +10,11 @@
 //! - [`manager`] : opérations de haut niveau (start / update / stop / restore)
 //! - [`autostart`] : relance des widgets à l'ouverture de session
 
+// Une bibliothèque n'écrit pas sur la console et ne panique pas sur un `unwrap` :
+// les erreurs et avertissements remontent à l'appelant.
+#![warn(clippy::print_stdout, clippy::print_stderr)]
+#![cfg_attr(not(test), warn(clippy::unwrap_used, clippy::expect_used))]
+
 pub mod autostart;
 pub mod backend;
 pub mod blocks;

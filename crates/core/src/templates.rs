@@ -66,6 +66,7 @@ struct Builder<'a> {
 }
 
 impl Builder<'_> {
+    #[expect(clippy::expect_used, reason = "the templates only use ids of the built-in catalog, checked by the tests")]
     fn element(&self, kind: &str, x: i32, y: i32, width: u32, values: &[(&str, OptValue)]) -> Placed {
         let block = self.catalog.iter().find(|b| b.id == kind).expect("élément du catalogue");
         let mut e = Placed::new(block, x, y);
@@ -220,7 +221,7 @@ fn file_name(name: &str) -> String {
 pub fn create(name: &str, template: &str) -> Result<Theme> {
     let name = name.trim();
     if name.is_empty() || name.contains('/') || name.starts_with('.') {
-        return Err(Error::Convert(tr!("invalid theme name: {}", name)));
+        return Err(Error::InvalidName(name.to_owned()));
     }
     let root = import::themes_root()?;
     fs::create_dir_all(&root)?;

@@ -14,7 +14,7 @@ use walkdir::WalkDir;
 
 use crate::layout;
 use crate::theme::Theme;
-use crate::{Error, Result, tr};
+use crate::{Error, Result};
 
 /// Nombre de versions gardées par thème.
 pub const HISTORY_MAX: usize = 30;
@@ -155,12 +155,12 @@ pub fn restore(config: &Path, id: &str, catalog: &[crate::blocks::Block]) -> Res
 
 fn restore_in(root: &Path, config: &Path, id: &str, catalog: &[crate::blocks::Block]) -> Result<()> {
     if id.is_empty() || !id.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(Error::Convert(tr!("Unknown version: {}", id)));
+        return Err(Error::UnknownVersion(id.to_owned()));
     }
     let version = dir_in(root, config).join(id);
     let saved_config = version.join(file_name(config));
     if !saved_config.is_file() {
-        return Err(Error::Convert(tr!("Unknown version: {}", id)));
+        return Err(Error::UnknownVersion(id.to_owned()));
     }
     snapshot_in(root, config)?;
     crate::editor::write_file(config, &fs::read_to_string(&saved_config)?)?;
@@ -182,8 +182,11 @@ fn restore_in(root: &Path, config: &Path, id: &str, catalog: &[crate::blocks::Bl
 /// Date et heure locales d'un horodatage (« 2026-12-10 14:05 »).
 pub fn local_time(secs: u64) -> String {
     let t = secs as nix::libc::time_t;
-    // SAFETY : `localtime_r` remplit `tm`, qui vit sur la pile.
+    // SAFETY: `tm` is a plain C struct of integers (and a pointer that
+    // localtime_r overwrites): the all-zero value is valid.
     let mut tm: nix::libc::tm = unsafe { std::mem::zeroed() };
+    // SAFETY: both pointers come from live, properly aligned locals;
+    // localtime_r is the thread-safe variant and only writes into `tm`.
     if unsafe { nix::libc::localtime_r(&t, &mut tm) }.is_null() {
         return secs.to_string();
     }
@@ -209,7 +212,7 @@ pub fn export(theme: &Theme, dest: &Path) -> Result<usize> {
     let dir = theme.dir();
     let base = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "theme".into());
     if dest.starts_with(dir) {
-        return Err(Error::Convert(tr!("Choose a file outside the theme folder")));
+        return Err(Error::ExportInsideTheme);
     }
     let tmp = dest.with_file_name(format!(".{}.part", file_name(dest)));
     let result = (|| -> Result<usize> {

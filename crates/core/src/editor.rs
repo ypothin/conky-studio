@@ -236,7 +236,7 @@ fn indent_at(src: &str, at: usize) -> &str {
 /// formé, par exemple `lua_string(..)`), ou le retire avec `None`.
 pub fn set_config(src: &str, key: &str, lua: Option<&str>) -> Result<String> {
     let table = config_table(src)
-        .ok_or_else(|| Error::Convert(tr!("no conky.config table found (or invalid Lua)")))?;
+        .ok_or_else(|| Error::InvalidConfig(tr!("no conky.config table found (or invalid Lua)")))?;
     let existing = table.entries.iter().rev().find(|e| e.key == key);
     let mut out = String::with_capacity(src.len() + 32);
     match (existing, lua) {
@@ -393,7 +393,7 @@ impl Session {
     /// de travail (au premier plan, pour la voir pendant l'édition).
     pub fn open(theme: &Theme) -> Result<Session> {
         if theme.format != ConfigFormat::Lua {
-            return Err(Error::Convert(tr!(
+            return Err(Error::InvalidConfig(tr!(
                 "the editor needs the Lua syntax: convert the theme first"
             )));
         }
@@ -510,14 +510,14 @@ impl Session {
     }
 
     /// Enregistre le texte dans le thème, et la disposition s'il y en a une.
-    pub fn save(&mut self, src: &str, layout: Option<&Layout>, catalog: &[Block]) -> Result<()> {
+    /// Enregistre le thème. `Ok(Some(e))` : enregistré, mais la version
+    /// précédente n'a pas pu être gardée dans l'historique.
+    pub fn save(&mut self, src: &str, layout: Option<&Layout>, catalog: &[Block]) -> Result<Option<Error>> {
         if let Err(e) = check_syntax(src) {
-            return Err(Error::Convert(e.to_string()));
+            return Err(Error::InvalidConfig(e.to_string()));
         }
         // L'état précédent part dans l'historique (sans bloquer l'enregistrement).
-        if let Err(e) = crate::history::snapshot(&self.theme.path) {
-            eprintln!("history: {e}");
-        }
+        let history_error = crate::history::snapshot(&self.theme.path).err();
         write_atomic(&self.theme.path, src)?;
         self.saved = src.to_owned();
         if let Some(layout) = layout {
@@ -534,7 +534,7 @@ impl Session {
             settings.save()?;
             self.placement_changed = false;
         }
-        Ok(())
+        Ok(history_error)
     }
 
     /// Le widget de la copie de travail tourne-t-il encore ?

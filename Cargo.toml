@@ -5,6 +5,8 @@ members = ["crates/core", "crates/cli", "crates/gui"]
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
+# Version minimale de Rust : celle qu'exigent les dépendances (sevenz-rust2).
+rust-version = "1.93"
 license = "GPL-3.0-or-later"
 authors = ["th3_cre4tor"]
 
@@ -12,3 +14,11 @@ authors = ["th3_cre4tor"]
 conky-studio-core = { path = "crates/core" }
 thiserror = "2"
 anyhow = "1"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+undocumented_unsafe_blocks = "warn"

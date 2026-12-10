@@ -694,14 +694,14 @@ pub fn load(config: &Path) -> Result<Option<Layout>> {
     }
     let text = fs::read_to_string(&path)?;
     let mut layout: Layout =
-        toml::from_str(&text).map_err(|e| Error::Convert(tr!("{}: {}", path.display(), e)))?;
+        toml::from_str(&text).map_err(|e| Error::Layout(tr!("{}: {}", path.display(), e)))?;
     layout.migrate();
     Ok(Some(layout))
 }
 
 /// Enregistre la disposition et son script à côté de la config.
 pub fn save(config: &Path, layout: &Layout, catalog: &[Block]) -> Result<()> {
-    let toml = toml::to_string_pretty(layout).map_err(|e| Error::Convert(e.to_string()))?;
+    let toml = toml::to_string_pretty(layout).map_err(|e| Error::Layout(e.to_string()))?;
     editor::write_file(&toml_path(config), &toml)?;
     editor::write_file(&config.with_file_name(lua_file_name(config)), &render_lua(layout, catalog))?;
     Ok(())
@@ -713,7 +713,7 @@ pub fn save(config: &Path, layout: &Layout, catalog: &[Block]) -> Result<()> {
 /// là où il le faut.
 pub fn attach(src: &str, layout: &mut Layout, lua_name: &str) -> Result<String> {
     let mut out = src.to_owned();
-    let computed = || Error::Convert(tr!("lua_load is computed in this theme: add {} to it yourself", lua_name));
+    let computed = || Error::Layout(tr!("lua_load is computed in this theme: add {} to it yourself", lua_name));
     let current = match editor::config_value(&out, "lua_load") {
         Some(ConfigValue::Str(s)) => s,
         Some(ConfigValue::Other(_)) => return Err(computed()),

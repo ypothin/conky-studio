@@ -680,14 +680,19 @@ impl Ui {
         }
 
         row.add_row(&self.editor_row(&theme));
-        if let Some(r) = self.paths_row(&theme) {
-            row.add_row(&r);
-        }
-        if let Some(r) = self.fonts_row(&theme) {
-            row.add_row(&r);
-        }
-        row.add_row(&self.versions_row(&theme));
-        row.add_row(&self.files_row(&theme));
+
+        // Le reste de la fiche (chemins cassés, polices, versions, fichiers)
+        // demande des lectures de fichiers et `fc-list` : il n'est préparé qu'à
+        // la première ouverture, en arrière-plan.
+        let (weak, t, loaded) = (Rc::downgrade(self), theme.clone(), Cell::new(false));
+        row.connect_expanded_notify(move |row| {
+            if !row.is_expanded() || loaded.replace(true) {
+                return;
+            }
+            if let Some(ui) = weak.upgrade() {
+                ui.load_details(row, &t);
+            }
+        });
 
         self.rows.borrow_mut().push(Row {
             theme,
@@ -1003,11 +1008,40 @@ impl Ui {
 
     /// Polices fournies par le thème mais pas installées : le texte serait
     /// dessiné avec une autre police, et décalé.
-    fn fonts_row(self: &Rc<Self>, theme: &Theme) -> Option<adw::ActionRow> {
-        let dir = import::imported_dir(theme)?;
-        // Polices zippées (une seule fois : rien n'est écrasé) : comptées avec les autres.
-        import::unpack_font_zips(&dir);
-        let missing = import::missing_fonts(theme);
+    /// Lignes de la fiche préparées à son ouverture : la recherche se fait en
+    /// arrière-plan, les lignes sont ajoutées ensuite, dans l'ordre.
+    fn load_details(self: &Rc<Self>, row: &adw::ExpanderRow, theme: &Theme) {
+        let (weak, row, t) = (Rc::downgrade(self), row.clone(), theme.clone());
+        let theme = theme.clone();
+        spawn(
+            move || {
+                let broken = paths::broken_in(&theme);
+                let missing = match import::imported_dir(&theme) {
+                    Some(dir) => {
+                        // Polices zippées (une seule fois : rien n'est écrasé).
+                        import::unpack_font_zips(&dir);
+                        import::missing_fonts(&theme)
+                    }
+                    None => Vec::new(),
+                };
+                let versions = history::list(&theme.path).unwrap_or_default();
+                (broken, missing, versions)
+            },
+            move |(broken, missing, versions)| {
+                let Some(ui) = weak.upgrade() else { return };
+                if let Some(r) = ui.paths_row(&t, &broken) {
+                    row.add_row(&r);
+                }
+                if let Some(r) = ui.fonts_row(&t, &missing) {
+                    row.add_row(&r);
+                }
+                row.add_row(&ui.versions_row(&t, &versions));
+                row.add_row(&ui.files_row(&t));
+            },
+        );
+    }
+
+    fn fonts_row(self: &Rc<Self>, theme: &Theme, missing: &[PathBuf]) -> Option<adw::ActionRow> {
         if missing.is_empty() {
             return None;
         }
@@ -1060,8 +1094,7 @@ impl Ui {
     }
 
     /// Chemins de l'installation de l'auteur qui ne mènent nulle part.
-    fn paths_row(self: &Rc<Self>, theme: &Theme) -> Option<adw::ActionRow> {
-        let broken = paths::broken_in(theme);
+    fn paths_row(self: &Rc<Self>, theme: &Theme, broken: &[paths::Broken]) -> Option<adw::ActionRow> {
         let first = broken.first()?;
         let row = adw::ActionRow::builder()
             .title(trn!("{} file not found", "{} files not found", broken.len(), broken.len()))
@@ -1190,8 +1223,7 @@ impl Ui {
     }
 
     /// Versions gardées à chaque enregistrement dans l'éditeur.
-    fn versions_row(self: &Rc<Self>, theme: &Theme) -> adw::ActionRow {
-        let versions = history::list(&theme.path).unwrap_or_default();
+    fn versions_row(self: &Rc<Self>, theme: &Theme, versions: &[history::Version]) -> adw::ActionRow {
         let row = adw::ActionRow::builder()
             .title(tr!("Versions"))
             .subtitle(if versions.is_empty() {
