@@ -1,5 +1,11 @@
 # conky studio
 
+[![CI](https://github.com/ypothin/conky-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/ypothin/conky-studio/actions/workflows/ci.yml)
+[![Release](https://github.com/ypothin/conky-studio/actions/workflows/release.yml/badge.svg)](https://github.com/ypothin/conky-studio/actions/workflows/release.yml)
+[![Latest release](https://img.shields.io/github/v/release/ypothin/conky-studio?display_name=tag&sort=semver)](https://github.com/ypothin/conky-studio/releases/latest)
+[![License: GPL v3](https://img.shields.io/github/license/ypothin/conky-studio)](LICENSE)
+[![Rust 1.93+](https://img.shields.io/badge/rust-1.93%2B-orange?logo=rust)](Cargo.toml)
+
 A modern [Conky](https://github.com/brndnmtthws/conky) theme manager, written in Rust,
 that aims to work in as many environments as possible: X11, Wayland (layer-shell) and GNOME.
 
@@ -76,6 +82,19 @@ sudo apt install ./target/debian/conky-studio_*.deb
 sudo pacman -S --needed base-devel cargo gettext
 ./packaging/build-arch.sh    # package in target/arch/
 sudo pacman -U target/arch/conky-studio-*.pkg.tar.zst
+```
+
+### Releases
+
+Pushing a tag such as `v0.1.0` (the same version as in `Cargo.toml`,
+`packaging/conky-studio.spec` and `packaging/arch/PKGBUILD`) runs the
+`Release` workflow: it builds the `.deb` (Ubuntu 24.04), the RPM (Fedora) and the
+Arch package, and publishes them in a GitHub release. To try the packaging
+without publishing anything, run the workflow by hand (Actions → Release →
+Run workflow): the packages are kept as workflow artifacts.
+
+```bash
+git tag v0.1.0 && git push origin v0.1.0
 ```
 
 `packaging/arch/PKGBUILD` can also be used for the AUR, once `url` and `source`

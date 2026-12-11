@@ -1,0 +1,136 @@
+name: Release
+
+# Push a tag such as v0.1.0 (matching the version in Cargo.toml) to build the
+# .deb, RPM and Arch packages and publish them in a GitHub release.
+# Run it by hand (Actions → Release → Run workflow) for a dry run: the packages
+# are built and kept as workflow artifacts, nothing is published.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    name: Check the version
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Same version in Cargo.toml, the RPM spec, the PKGBUILD (and the tag)
+        run: |
+          cargo=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          spec=$(sed -n 's/^Version: *//p' packaging/conky-studio.spec)
+          arch=$(sed -n 's/^pkgver=//p' packaging/arch/PKGBUILD)
+          echo "Cargo.toml=$cargo spec=$spec PKGBUILD=$arch ref=$GITHUB_REF_TYPE:$GITHUB_REF_NAME"
+          [ "$cargo" = "$spec" ] && [ "$cargo" = "$arch" ]
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+              [ "${GITHUB_REF_NAME#v}" = "$cargo" ]
+          fi
+
+  deb:
+    name: Debian / Ubuntu package
+    needs: version
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkg-config gettext \
+            libgtk-4-dev libadwaita-1-dev libgtksourceview-5-dev libwayland-dev
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: cargo-deb
+        run: cargo install cargo-deb --locked --version 3.8.0
+      - name: Build
+        run: ./packaging/build-deb.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deb
+          path: target/debian/*.deb
+          if-no-files-found: error
+
+  rpm:
+    name: RPM package (Fedora)
+    needs: version
+    runs-on: ubuntu-24.04
+    container: fedora:latest
+    steps:
+      # git first, so that checkout makes a real repository (the build script uses git ls-files).
+      - name: Tools
+        run: dnf -y install git rpm-build rpmdevtools 'dnf-command(builddep)'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build dependencies
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          dnf -y builddep packaging/conky-studio.spec
+      - name: Build
+        run: ./packaging/build-rpm.sh
+      - name: Collect
+        run: |
+          mkdir -p out
+          find target/rpm/RPMS target/rpm/SRPMS -name '*.rpm' ! -name '*-debug*' -exec cp -t out {} +
+          ls -l out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rpm
+          path: out/*.rpm
+          if-no-files-found: error
+
+  arch:
+    name: Arch Linux package
+    needs: version
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    steps:
+      - name: Tools
+        run: pacman -Syu --noconfirm --needed base-devel git
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # makepkg refuses to run as root: build as an ordinary user, with the
+      # dependencies of the PKGBUILD installed beforehand.
+      - name: Build dependencies
+        run: |
+          source packaging/arch/PKGBUILD
+          pacman -S --noconfirm --needed "${depends[@]}" "${makedepends[@]}"
+          useradd -m builder
+          chown -R builder: "$GITHUB_WORKSPACE"
+          git config --system --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Build
+        run: su builder -c ./packaging/build-arch.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: arch
+          path: target/arch/*.pkg.tar.zst
+          if-no-files-found: error
+
+  release:
+    name: Publish the release
+    needs: [deb, rpm, arch]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l dist
+          # A re-run replaces the files of the existing release.
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release upload "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+              gh release create "$GITHUB_REF_NAME" dist/* \
+                  --repo "$GITHUB_REPOSITORY" --title "conky studio $GITHUB_REF_NAME" --generate-notes
+          fi
