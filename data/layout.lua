@@ -468,7 +468,216 @@ local function draw_panel(cr, p)
   end
 end
 
-local draw = { text = draw_text, bar = draw_bar, graph = draw_graph, rule = draw_rule, ring = draw_ring, image = draw_image }
+-- Analog clock. Angles in degrees, 0 at 12 o'clock, clockwise.
+local ROMAN = { [0] = 'XII', [3] = 'III', [6] = 'VI', [9] = 'IX' }
+
+local function polar(cx, cy, r, deg)
+  local a = math.rad(deg)
+  return cx + r * math.sin(a), cy - r * math.cos(a)
+end
+
+-- Straight stroke along the radius at `deg`, from r0 to r1, shifted by dx.
+local function radial(cr, cx, cy, deg, r0, r1, w, dx)
+  cairo_save(cr)
+  cairo_translate(cr, cx, cy)
+  cairo_rotate(cr, math.rad(deg))
+  cairo_set_line_width(cr, w)
+  cairo_move_to(cr, dx or 0, -r0)
+  cairo_line_to(cr, dx or 0, -r1)
+  cairo_stroke(cr)
+  cairo_restore(cr)
+end
+
+-- A hand pointing at `deg`: `len` ahead of the center, `tail` behind it.
+local function hand(cr, cx, cy, deg, len, w, tail, shape, c, shadow)
+  cairo_save(cr)
+  cairo_translate(cr, cx, cy)
+  cairo_rotate(cr, math.rad(deg))
+  if shape == 'baton' then
+    cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND)
+    cairo_set_line_width(cr, w)
+    cairo_move_to(cr, 0, tail)
+    cairo_line_to(cr, 0, -len)
+    rgba(cr, c)
+    cairo_stroke(cr)
+    if not shadow then
+      -- Luminous strip along the hand.
+      cairo_set_line_width(cr, w * 0.38)
+      cairo_move_to(cr, 0, -len * 0.35)
+      cairo_line_to(cr, 0, -len * 0.92)
+      rgba(cr, white, 0.4)
+      cairo_stroke(cr)
+    end
+  else
+    cairo_move_to(cr, 0, tail)
+    cairo_line_to(cr, -w / 2, -len * 0.22)
+    cairo_line_to(cr, 0, -len)
+    cairo_line_to(cr, w / 2, -len * 0.22)
+    cairo_close_path(cr)
+    rgba(cr, c)
+    cairo_fill(cr)
+    if not shadow then
+      -- Two facets: the right half catches less light.
+      cairo_move_to(cr, 0, tail)
+      cairo_line_to(cr, w / 2, -len * 0.22)
+      cairo_line_to(cr, 0, -len)
+      cairo_close_path(cr)
+      cairo_set_source_rgba(cr, 0, 0, 0, 0.25)
+      cairo_fill(cr)
+    end
+  end
+  cairo_restore(cr)
+end
+
+local function draw_dial_at(cr, b, it, cx, cy, hour, minute, second, day)
+  local r = it.r
+  cairo_set_line_cap(cr, CAIRO_LINE_CAP_BUTT)
+  -- Tinted face: radial gradient of the two accent colours.
+  if it.fill then
+    local pat = cairo_pattern_create_radial(cx, cy - r * 0.35, r * 0.05, cx, cy, r)
+    cairo_pattern_add_color_stop_rgba(pat, 0, b.ac[1], b.ac[2], b.ac[3], 0.28 * b.ac[4])
+    cairo_pattern_add_color_stop_rgba(pat, 1, b.ac2[1], b.ac2[2], b.ac2[3], 0.10 * b.ac2[4])
+    cairo_arc(cr, cx, cy, r, 0, 2 * math.pi)
+    fill_with(cr, pat)
+  end
+  -- Bevelled rim: light at the top, darker at the bottom.
+  local rim = linear(0, cy - r, 0, cy + r, { { 0, mix(b.lc, white, 0.6), 0.95 }, { 1, b.lc, 0.3 } })
+  cairo_set_source(cr, rim)
+  cairo_set_line_width(cr, math.max(1, r * 0.035))
+  cairo_new_sub_path(cr)
+  cairo_arc(cr, cx, cy, r * 0.98, 0, 2 * math.pi)
+  cairo_stroke(cr)
+  cairo_pattern_destroy(rim)
+
+  -- Hour and minute marks.
+  local ro = r * 0.9
+  for i = 0, 59 do
+    local deg, is_hour = i * 6, i % 5 == 0
+    if it.face == 'minimal' then
+      if is_hour then
+        local x, y = polar(cx, cy, ro - r * 0.04, deg)
+        rgba(cr, i % 15 == 0 and b.c or b.lc)
+        cairo_new_sub_path(cr)
+        cairo_arc(cr, x, y, i % 15 == 0 and r * 0.04 or r * 0.025, 0, 2 * math.pi)
+        cairo_fill(cr)
+      end
+    elseif is_hour then
+      rgba(cr, b.lc)
+      if it.face == 'modern' then
+        local w = math.max(1.5, r * 0.035)
+        cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND)
+        if i == 0 then
+          radial(cr, cx, cy, deg, ro, ro - r * 0.15, w, -w * 0.9)
+          radial(cr, cx, cy, deg, ro, ro - r * 0.15, w, w * 0.9)
+        else
+          radial(cr, cx, cy, deg, ro, ro - r * 0.12, w)
+        end
+        cairo_set_line_cap(cr, CAIRO_LINE_CAP_BUTT)
+      else
+        radial(cr, cx, cy, deg, ro, ro - r * 0.09, math.max(1.2, r * 0.025))
+      end
+    else
+      rgba(cr, b.lc, 0.55)
+      radial(cr, cx, cy, deg, ro, ro - r * 0.04, math.max(0.6, r * 0.008))
+    end
+  end
+
+  -- Numerals (the date window takes the place of 3).
+  if it.face == 'classic' or it.face == 'roman' then
+    local size = r * (it.face == 'roman' and 0.16 or 0.15)
+    font(cr, b, size, it.face == 'roman')
+    rgba(cr, b.c)
+    for h = 0, 11 do
+      local s = it.face == 'roman' and ROMAN[h] or (it.face == 'classic' and tostring(h == 0 and 12 or h))
+      if s and not (it.date and h == 3) then
+        local x, y = polar(cx, cy, r * 0.68, h * 30)
+        cairo_move_to(cr, x - text_width(cr, s) / 2, y + size * 0.36)
+        cairo_show_text(cr, s)
+      end
+    end
+  end
+
+  if it.date then
+    local w, h = r * 0.27, r * 0.17
+    local x, y = cx + r * 0.52 - w / 2, cy - h / 2
+    rounded(cr, x, y, w, h, r * 0.03)
+    cairo_set_source_rgba(cr, 0, 0, 0, 0.35)
+    cairo_fill_preserve(cr)
+    rgba(cr, b.ac)
+    cairo_set_line_width(cr, math.max(0.8, r * 0.012))
+    cairo_stroke(cr)
+    font(cr, b, h * 0.7, true)
+    rgba(cr, b.c)
+    cairo_move_to(cr, x + (w - text_width(cr, day)) / 2, cy + h * 0.25)
+    cairo_show_text(cr, day)
+  end
+
+  if it.label ~= '' then
+    font(cr, b, it.ls, false)
+    rgba(cr, b.lc)
+    cairo_move_to(cr, cx - text_width(cr, it.label) / 2, cy + r * 0.38)
+    cairo_show_text(cr, it.label)
+  end
+
+  -- Hands, each with its shadow slightly below and to the right.
+  local sx, sy = r * 0.012, r * 0.025
+  local shade = { 0, 0, 0, 0.35 }
+  local function hands(dx, dy, shadow)
+    hand(cr, cx + dx, cy + dy, hour, r * 0.5, r * 0.085, r * 0.1, it.hands, shadow and shade or b.c, shadow)
+    hand(cr, cx + dx, cy + dy, minute, r * 0.76, r * 0.06, r * 0.12, it.hands, shadow and shade or b.c, shadow)
+  end
+  hands(sx, sy, true)
+  hands(0, 0, false)
+  if it.sec then
+    local w = math.max(1, r * 0.014)
+    cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND)
+    if b.glow then
+      rgba(cr, b.ac, 0.15)
+      radial(cr, cx, cy, second, -r * 0.2, r * 0.86, w + 5)
+    end
+    rgba(cr, shade)
+    radial(cr, cx + sx, cy + sy, second, -r * 0.2, r * 0.86, w)
+    rgba(cr, b.ac)
+    radial(cr, cx, cy, second, -r * 0.2, r * 0.86, w)
+    -- Counterweight.
+    local x, y = polar(cx, cy, -r * 0.15, second)
+    cairo_new_sub_path(cr)
+    cairo_arc(cr, x, y, r * 0.035, 0, 2 * math.pi)
+    cairo_fill(cr)
+    cairo_set_line_cap(cr, CAIRO_LINE_CAP_BUTT)
+  end
+  -- Center cap.
+  rgba(cr, b.c)
+  cairo_new_sub_path(cr)
+  cairo_arc(cr, cx, cy, r * 0.055, 0, 2 * math.pi)
+  cairo_fill(cr)
+  rgba(cr, b.ac)
+  cairo_new_sub_path(cr)
+  cairo_arc(cr, cx, cy, r * 0.032, 0, 2 * math.pi)
+  cairo_fill(cr)
+
+  if b.gloss then
+    -- Glass over the dial: light on the top half.
+    cairo_save(cr)
+    cairo_new_sub_path(cr)
+    cairo_arc(cr, cx, cy, r * 0.95, 0, 2 * math.pi)
+    cairo_clip(cr)
+    cairo_rectangle(cr, cx - r, cy - r, 2 * r, r)
+    fill_with(cr, linear(0, cy - r, 0, cy, { { 0, white, 0.3 }, { 1, white, 0 } }))
+    cairo_restore(cr)
+  end
+end
+
+local function draw_dial(cr, b, it)
+  local now = os.date('*t')
+  draw_dial_at(cr, b, it, b.x + it.cx, b.y + it.cy,
+    (now.hour % 12 + now.min / 60 + now.sec / 3600) * 30,
+    (now.min + now.sec / 60) * 6,
+    now.sec * 6,
+    tostring(now.day))
+end
+
+local draw = { text = draw_text, bar = draw_bar, graph = draw_graph, rule = draw_rule, ring = draw_ring, image = draw_image, dial = draw_dial }
 
 -- Drawing function of a theme ("ring_stats" or "conky_ring_stats").
 local function call_hook(name)

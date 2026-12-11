@@ -45,6 +45,32 @@ pub(super) fn fractions_row(title: String, subtitle: Option<String>, pick: impl 
     row
 }
 
+/// "Size" row: buttons that shrink or enlarge, keeping the proportions
+/// (`step` receives the factor).
+pub(super) fn scale_row(subtitle: String, step: impl Fn(f64) + 'static) -> adw::ActionRow {
+    let row = adw::ActionRow::builder()
+        .title(tr!("Size, keeping proportions"))
+        .subtitle(subtitle)
+        .build();
+    let buttons = gtk::Box::builder()
+        .orientation(gtk::Orientation::Horizontal)
+        .valign(gtk::Align::Center)
+        .css_classes(["linked"])
+        .build();
+    let step = Rc::new(step);
+    for (icon, tooltip, factor) in [
+        ("zoom-out-symbolic", tr!("Smaller (−)"), 1.0 / SCALE_STEP),
+        ("zoom-in-symbolic", tr!("Larger (+)"), SCALE_STEP),
+    ] {
+        let button = gtk::Button::builder().icon_name(icon).tooltip_text(tooltip).build();
+        let step = step.clone();
+        button.connect_clicked(move |_| step(factor));
+        buttons.append(&button);
+    }
+    row.add_suffix(&buttons);
+    row
+}
+
 pub(super) fn rgba_hex(c: &gdk::RGBA) -> String {
     let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
     format!(

@@ -295,7 +295,25 @@ pub enum Item {
     },
     /// Circular gauge; its diameter is the element's width.
     Ring(Ring),
+    /// Analog clock; its diameter is the element's width.
+    Dial(Dial),
     Space,
+}
+
+/// Analog clock face and hands.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Dial {
+    /// "classic" (numerals), "roman", "modern" (bars) or "minimal" (dots).
+    pub face: String,
+    /// "sword" (tapered, two facets) or "baton" (rounded).
+    pub hands: String,
+    pub seconds: bool,
+    /// Day of the month in a window at 3 o'clock.
+    pub date: bool,
+    /// Tinted face (radial gradient of the accent colours).
+    pub fill: bool,
+    /// Small text under the center (a city…), shown as is.
+    pub label: String,
 }
 
 /// Ring of a gauge: value from 0 to `max`.
@@ -466,6 +484,17 @@ fn gen_clock(v: &Values) -> Vec<Item> {
         items.push(item_line("", "${time %A %d %B %Y}", "Thursday 10 December 2026"));
     }
     items
+}
+
+fn gen_dial(v: &Values) -> Vec<Item> {
+    vec![Item::Dial(Dial {
+        face: choice(v, "face").to_owned(),
+        hands: choice(v, "hands").to_owned(),
+        seconds: flag(v, "seconds"),
+        date: flag(v, "date"),
+        fill: flag(v, "fill"),
+        label: text(v, "label"),
+    })]
 }
 
 fn gen_system(v: &Values) -> Vec<Item> {
@@ -845,6 +874,58 @@ pub fn catalog() -> Vec<Block> {
             ],
             width: 260,
             items: gen_clock,
+        },
+        Block {
+            id: "dial",
+            title: tr!("Analog clock"),
+            description: tr!("A watch face with hands, at the current time"),
+            icon: "preferences-system-time-symbolic",
+            options: vec![
+                choice_option(
+                    "face",
+                    tr!("Dial"),
+                    vec![
+                        ("classic".into(), tr!("Classic (numerals)")),
+                        ("roman".into(), tr!("Roman (XII, III, VI, IX)")),
+                        ("modern".into(), tr!("Modern (bars)")),
+                        ("minimal".into(), tr!("Minimal (dots)")),
+                    ],
+                ),
+                choice_option(
+                    "hands",
+                    tr!("Hands"),
+                    vec![
+                        ("sword".into(), tr!("Sword (faceted)")),
+                        ("baton".into(), tr!("Baton (rounded)")),
+                    ],
+                ),
+                BlockOption {
+                    id: "seconds",
+                    label: tr!("Seconds hand"),
+                    kind: OptKind::Bool,
+                    default: OptValue::Bool(true),
+                },
+                BlockOption {
+                    id: "date",
+                    label: tr!("Date window"),
+                    kind: OptKind::Bool,
+                    default: OptValue::Bool(false),
+                },
+                BlockOption {
+                    id: "fill",
+                    label: tr!("Tinted dial"),
+                    kind: OptKind::Bool,
+                    default: OptValue::Bool(true),
+                },
+                BlockOption {
+                    id: "label",
+                    label: tr!("Text under the center"),
+                    kind: OptKind::Text,
+                    default: OptValue::Text(String::new()),
+                },
+            ],
+            width: 180,
+            items: gen_dial,
         },
         Block {
             id: "system",

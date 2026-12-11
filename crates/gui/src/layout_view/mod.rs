@@ -44,9 +44,22 @@ impl Sel {
 
 #[derive(Clone, Copy)]
 enum Drag {
-    Move { x: i32, y: i32 },
-    ResizePanel { width: u32, height: u32 },
-    ResizeElement { width: u32 },
+    Move {
+        x: i32,
+        y: i32,
+    },
+    ResizePanel {
+        width: u32,
+        height: u32,
+    },
+    ResizeElement {
+        width: u32,
+    },
+    /// Corner handle: the element grows or shrinks keeping its proportions.
+    ScaleElement {
+        width: u32,
+        height: f64,
+    },
 }
 
 pub struct LayoutView {
@@ -60,6 +73,8 @@ pub struct LayoutView {
     /// Origin and scale of the frame in the drawing area.
     view: Cell<(f64, f64, f64)>,
     drag: Cell<Option<Drag>>,
+    /// Element as it was when a proportional resize started.
+    scale_from: RefCell<Option<Placed>>,
     changed: Box<dyn Fn()>,
     /// Usable area of the widget's screen and conky's margins: (width, height, margin).
     screen: Box<dyn Fn() -> Option<(u32, u32, u32)>>,
@@ -91,6 +106,9 @@ struct History {
 /// Changes grouped into one history step (a drag, an input).
 const HISTORY_DELAY: std::time::Duration = std::time::Duration::from_millis(400);
 const HISTORY_MAX: usize = 100;
+
+/// Factor of one step of the "smaller / larger" buttons and keys.
+const SCALE_STEP: f64 = 1.1;
 
 fn snap(v: f64) -> f64 {
     (v / SNAP).round() * SNAP
@@ -150,6 +168,7 @@ impl LayoutView {
             selected: Cell::new(None),
             view: Cell::new((0.0, 0.0, 1.0)),
             drag: Cell::new(None),
+            scale_from: RefCell::new(None),
             changed: Box::new(changed),
             screen: Box::new(screen),
             warn: Box::new(warn),
@@ -185,6 +204,7 @@ impl LayoutView {
             if let Some(v) = weak.upgrade()
                 && let Some(drag) = v.drag.take()
             {
+                v.scale_from.take();
                 if matches!(drag, Drag::ResizePanel { .. }) {
                     v.constrain(false);
                 }
@@ -357,6 +377,62 @@ impl LayoutView {
         self.changed();
     }
 
+    fn element(&self, pi: usize, ei: usize) -> Option<Placed> {
+        self.layout.borrow().panels.get(pi)?.elements.get(ei).cloned()
+    }
+
+    /// Largest factor for which the element still fits in its block.
+    fn fit_factor(&self, pi: usize, ei: usize) -> Option<f64> {
+        let l = self.layout.borrow();
+        let p = l.panels.get(pi)?;
+        let e = p.elements.get(ei)?;
+        let (w, h) = (f64::from(e.width), self.height(e).max(1.0));
+        let fit = ((f64::from(p.width) - f64::from(e.x)) / w).min((f64::from(p.height) - f64::from(e.y)) / h);
+        // An element that already overflows may not grow, but is not shrunk either.
+        Some(fit.max(1.0))
+    }
+
+    /// Enlarges (`factor` > 1) or shrinks the selection keeping its
+    /// proportions: an element within its block, a block with its elements
+    /// within the frame.
+    fn scale(self: &Rc<Self>, sel: Sel, factor: f64) {
+        match sel {
+            Sel::Element(pi, ei) => {
+                let Some(e) = self.element(pi, ei) else { return };
+                let Some(block) = self.block(&e.kind) else { return };
+                let f = if factor > 1.0 {
+                    factor.min(self.fit_factor(pi, ei).unwrap_or(factor))
+                } else {
+                    factor
+                };
+                if (f - 1.0).abs() < 1e-3 {
+                    (self.warn)(&tr!("The element already fills its block"));
+                    return;
+                }
+                let scaled = e.scaled(block, f);
+                self.edit_element(pi, ei, |e| *e = scaled);
+            }
+            Sel::Panel(pi) => {
+                let fit = {
+                    let l = self.layout.borrow();
+                    let Some(p) = l.panels.get(pi) else { return };
+                    ((f64::from(l.width) - f64::from(p.x)) / f64::from(p.width))
+                        .min((f64::from(l.height) - f64::from(p.y)) / f64::from(p.height))
+                };
+                let f = if factor > 1.0 { factor.min(fit.max(1.0)) } else { factor };
+                if (f - 1.0).abs() < 1e-3 {
+                    (self.warn)(&tr!("The block already fills the frame"));
+                    return;
+                }
+                let catalog = self.catalog.clone();
+                self.edit_panel(pi, |p| *p = p.scaled(&catalog, f));
+            }
+        }
+        // Called from a button of the panel: rebuilt once the click is over.
+        self.constrain(false);
+        self.rebuild_soon();
+    }
+
     /// After a size change: blocks brought back inside the frame, elements
     /// inside their block, with a warning. The panel is rebuilt right
     /// away or a little later (so as not to destroy the row being
@@ -500,7 +576,10 @@ impl LayoutView {
                 cr.rectangle(ex - 2.0, ey - 2.0, ew + 4.0, eh + 4.0);
                 let _ = cr.stroke();
                 let s = 8.0 / z;
+                // Width only (right edge) and proportional (corner).
                 cr.rectangle(ex + ew + 2.0 - s / 2.0, ey + eh / 2.0 - s, s, 2.0 * s);
+                let c = 10.0 / z;
+                cr.rectangle(ex + ew + 2.0 - c / 2.0, ey + eh + 2.0 - c / 2.0, c, c);
                 let _ = cr.fill();
             }
         }
@@ -523,7 +602,17 @@ impl LayoutView {
                     && let Some(e) = p.elements.get(ei)
                 {
                     let (ex, ey) = (f64::from(p.x + e.x), f64::from(p.y + e.y));
-                    if near(fx, ex + f64::from(e.width), 8.0) && fy >= ey && fy <= ey + self.height(e) {
+                    let (ew, eh) = (f64::from(e.width), self.height(e));
+                    if near(fx, ex + ew + 2.0, 8.0) && near(fy, ey + eh + 2.0, 8.0) {
+                        return Some((
+                            Sel::Element(pi, ei),
+                            Drag::ScaleElement {
+                                width: e.width,
+                                height: eh,
+                            },
+                        ));
+                    }
+                    if near(fx, ex + ew, 8.0) && fy >= ey && fy <= ey + eh {
                         return Some((Sel::Element(pi, ei), Drag::ResizeElement { width: e.width }));
                     }
                 }
@@ -567,6 +656,10 @@ impl LayoutView {
         let previous = self.selected.get();
         self.selected.set(hit.map(|(s, _)| s));
         self.drag.set(hit.map(|(_, d)| d));
+        *self.scale_from.borrow_mut() = match hit {
+            Some((Sel::Element(pi, ei), Drag::ScaleElement { .. })) => self.element(pi, ei),
+            _ => None,
+        };
         self.area.queue_draw();
         if previous != self.selected.get() {
             self.rebuild();
@@ -598,6 +691,25 @@ impl LayoutView {
                 }) else {
                     return;
                 };
+                if let Drag::ScaleElement { width, height } = drag {
+                    // Drag projected on the diagonal of the element.
+                    let (w, h) = (f64::from(width), height.max(1.0));
+                    let f = 1.0 + (dx / z * w + dy / z * h) / (w * w + h * h);
+                    let fit = self.fit_factor(pi, ei).unwrap_or(f);
+                    let f = f.min(fit);
+                    // Snapped width, never past what fits.
+                    let nw = snap(w * f).min(w * fit).max(layout::MIN_ELEMENT_WIDTH);
+                    let f = nw / w;
+                    let scaled = self
+                        .scale_from
+                        .borrow()
+                        .as_ref()
+                        .and_then(|o| Some(o.scaled(self.block(&o.kind)?, f)));
+                    if let Some(scaled) = scaled {
+                        self.edit_element(pi, ei, |e| *e = scaled);
+                    }
+                    return;
+                }
                 self.edit_element(pi, ei, |e| match drag {
                     Drag::Move { x, y } => {
                         e.x = snap(f64::from(x) + dx / z).clamp(0.0, (pw - f64::from(e.width)).max(0.0)) as i32;
@@ -606,7 +718,7 @@ impl LayoutView {
                     Drag::ResizeElement { width } => {
                         e.width = snap(f64::from(width) + dx / z).clamp(40.0, (pw - f64::from(e.x)).max(40.0)) as u32;
                     }
-                    Drag::ResizePanel { .. } => {}
+                    Drag::ResizePanel { .. } | Drag::ScaleElement { .. } => {}
                 });
             }
             _ => {}
@@ -624,6 +736,14 @@ impl LayoutView {
             gdk::Key::Down => (0, 1),
             gdk::Key::Delete | gdk::Key::KP_Delete => {
                 self.remove(sel);
+                return glib::Propagation::Stop;
+            }
+            gdk::Key::plus | gdk::Key::KP_Add | gdk::Key::equal => {
+                self.scale(sel, SCALE_STEP);
+                return glib::Propagation::Stop;
+            }
+            gdk::Key::minus | gdk::Key::KP_Subtract => {
+                self.scale(sel, 1.0 / SCALE_STEP);
                 return glib::Propagation::Stop;
             }
             _ => return glib::Propagation::Proceed,

@@ -120,6 +120,15 @@ impl LayoutView {
         num(tr!("Height"), 30.0, 8000.0, f64::from(p.height), |p, v| {
             p.height = v as u32
         });
+        let weak = Rc::downgrade(self);
+        group.add(&scale_row(
+            tr!("The block and everything in it; keys + and −"),
+            move |f| {
+                if let Some(v) = weak.upgrade() {
+                    v.scale(Sel::Panel(pi), f);
+                }
+            },
+        ));
         for is_width in [true, false] {
             let weak = Rc::downgrade(self);
             let title = if is_width {
@@ -325,6 +334,15 @@ impl LayoutView {
                 v.rebuild();
             },
         ));
+        let weak = Rc::downgrade(self);
+        group.add(&scale_row(
+            tr!("Text, bars and gauges together; keys + and −, or drag the corner handle"),
+            move |f| {
+                if let Some(v) = weak.upgrade() {
+                    v.scale(Sel::Element(pi, ei), f);
+                }
+            },
+        ));
         num(tr!("Text size (pixels)"), 6.0, 200.0, p.size, |p, v| p.size = v);
 
         let font_row = adw::ActionRow::builder().title(tr!("Font")).build();
@@ -470,6 +488,7 @@ impl LayoutView {
         let has_bar = items.iter().any(|i| matches!(i, blocks::Item::Bar { .. }));
         let has_graph = items.iter().any(|i| matches!(i, blocks::Item::Graph { .. }));
         let has_ring = items.iter().any(|i| matches!(i, blocks::Item::Ring(_)));
+        let has_dial = items.iter().any(|i| matches!(i, blocks::Item::Dial(_)));
         let group = adw::PreferencesGroup::builder().title(tr!("Style")).build();
 
         let weak = Rc::downgrade(self);
@@ -484,7 +503,7 @@ impl LayoutView {
                 }
             },
         ));
-        if !(has_bar || has_graph || has_ring) {
+        if !(has_bar || has_graph || has_ring || has_dial) {
             return Some(group);
         }
 
@@ -595,7 +614,7 @@ impl LayoutView {
             |e, on| e.style.glow = on,
             false,
         );
-        if has_bar || has_ring {
+        if has_bar || has_ring || has_dial {
             switch(
                 tr!("Glossy highlight"),
                 tr!("A light reflection on bars and gauges"),
@@ -603,6 +622,9 @@ impl LayoutView {
                 |e, on| e.style.gloss = on,
                 false,
             );
+        }
+        if !(has_bar || has_graph || has_ring) {
+            return Some(group);
         }
         switch(
             tr!("Color by level"),

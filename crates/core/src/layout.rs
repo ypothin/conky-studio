@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::blocks::{Block, Item, OptValue, Track, Values};
+use crate::blocks::{Block, Dial, Item, OptKind, OptValue, Track, Values};
 use crate::editor::{self, ConfigValue};
 use crate::style::{Effect, Style};
 use crate::{Error, Result, tr};
@@ -286,7 +286,68 @@ impl Placed {
     pub fn set_value(&mut self, id: &str, value: OptValue) {
         self.values.insert(id.to_owned(), value);
     }
+
+    /// Copy enlarged or shrunk by `factor`, keeping its proportions: width,
+    /// text size, bar and graph heights and the options that are pixel sizes
+    /// (large value, ring thickness, image height, line thickness). The
+    /// position does not change.
+    pub fn scaled(&self, block: &Block, factor: f64) -> Placed {
+        let f = factor.max(0.01);
+        let half_px = |v: f64| (v * 2.0).round() / 2.0;
+        let mut e = self.clone();
+        e.width = (f64::from(self.width) * f).round().max(MIN_ELEMENT_WIDTH) as u32;
+        e.size = half_px(self.size * f).clamp(MIN_TEXT_SIZE, MAX_TEXT_SIZE);
+        for h in [&mut e.style.bar_height, &mut e.style.graph_height] {
+            // 0 means "based on the text size", which already follows.
+            if *h > 0.0 {
+                *h = half_px(*h * f).max(1.0);
+            }
+        }
+        let mut values = block.defaults();
+        values.extend(self.values(block));
+        for o in &block.options {
+            if let (true, OptKind::Number { min, max }, Some(OptValue::Number(n))) =
+                (PIXEL_OPTIONS.contains(&o.id), &o.kind, values.get(o.id))
+            {
+                let n = ((*n as f64) * f).round() as i64;
+                e.values.insert(o.id.to_owned(), OptValue::Number(n.clamp(*min, *max)));
+            }
+        }
+        e
+    }
 }
+
+impl Panel {
+    /// Copy enlarged or shrunk by `factor` with all its elements (positions
+    /// inside the block, sizes, border and corners). The block keeps its place
+    /// in the frame; [`Layout::constrain`] brings it back inside if needed.
+    pub fn scaled(&self, catalog: &[Block], factor: f64) -> Panel {
+        let f = factor.max(0.01);
+        let px = |v: u32, min: f64| (f64::from(v) * f).round().max(min) as u32;
+        let mut p = self.clone();
+        p.width = px(self.width, 40.0);
+        p.height = px(self.height, 30.0);
+        p.radius = (self.radius * f).round();
+        p.border_width = ((self.border_width * f) * 2.0).round() / 2.0;
+        for e in &mut p.elements {
+            let x = (f64::from(e.x) * f).round() as i32;
+            let y = (f64::from(e.y) * f).round() as i32;
+            if let Some(block) = catalog.iter().find(|b| b.id == e.kind) {
+                *e = e.scaled(block, f);
+            }
+            (e.x, e.y) = (x, y);
+        }
+        p
+    }
+}
+
+/// Number options that are sizes in pixels: they follow [`Placed::scaled`].
+const PIXEL_OPTIONS: [&str; 3] = ["size", "thickness", "height"];
+/// Smallest element width, in pixels.
+pub const MIN_ELEMENT_WIDTH: f64 = 40.0;
+/// Text size limits, in pixels.
+pub const MIN_TEXT_SIZE: f64 = 6.0;
+pub const MAX_TEXT_SIZE: f64 = 200.0;
 
 /// Positioned element, relative to the top-left corner of the block.
 #[derive(Debug, Clone, PartialEq)]
@@ -329,6 +390,22 @@ pub enum Drawn {
         dotted: bool,
     },
     Ring(RingGeometry),
+    Dial(DialGeometry),
+}
+
+/// Placed analog clock: center relative to the block, radius.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DialGeometry {
+    pub cx: f64,
+    pub cy: f64,
+    pub r: f64,
+    pub face: String,
+    pub hands: String,
+    pub seconds: bool,
+    pub date: bool,
+    pub fill: bool,
+    pub label: String,
+    pub label_size: f64,
 }
 
 /// Placed gauge: center relative to the block, radii, texts around the center.
@@ -520,6 +597,29 @@ pub fn geometry(placed: &Placed, block: &Block) -> (Vec<Drawn>, f64) {
                 }));
                 top += height;
             }
+            Item::Dial(Dial {
+                face,
+                hands,
+                seconds,
+                date,
+                fill,
+                label,
+            }) => {
+                let d = f64::from(placed.width).max(40.0);
+                out.push(Drawn::Dial(DialGeometry {
+                    cx: d / 2.0,
+                    cy: top + d / 2.0,
+                    r: d / 2.0,
+                    face,
+                    hands,
+                    seconds,
+                    date,
+                    fill,
+                    label,
+                    label_size: (s * 0.85).min(d * 0.07).max(6.0),
+                }));
+                top += d;
+            }
         }
     }
     (out, top.ceil())
@@ -656,6 +756,19 @@ fn render_element(out: &mut String, p: &Placed, block: &Block, dx: i32, dy: i32,
                     g.label_y,
                 )
             }
+            Drawn::Dial(g) => format!(
+                "{{ t = 'dial', cx = {:.1}, cy = {:.1}, r = {:.1}, face = {}, hands = {}, sec = {}, date = {}, fill = {}, label = {}, ls = {:.1} }}",
+                g.cx,
+                g.cy,
+                g.r,
+                lua_quote(&g.face),
+                lua_quote(&g.hands),
+                g.seconds,
+                g.date,
+                g.fill,
+                lua_quote(&g.label),
+                g.label_size,
+            ),
         };
         let _ = writeln!(out, "        {line},");
     }
@@ -800,6 +913,74 @@ pub fn attach(src: &str, layout: &mut Layout, lua_name: &str) -> Result<String> 
 mod tests {
     use super::*;
     use crate::blocks;
+
+    #[test]
+    fn analog_clock_is_square_and_drawn_by_the_script() {
+        let catalog = blocks::catalog();
+        let block = catalog.iter().find(|b| b.id == "dial").unwrap();
+        let mut e = Placed::new(block, 0, 0);
+        e.width = 180;
+        e.set_value("label", OptValue::Text("Paris \"night\"".into()));
+        let (items, height) = geometry(&e, block);
+        assert_eq!(height, 180.0, "as tall as it is wide");
+        let Drawn::Dial(g) = &items[0] else { panic!() };
+        assert_eq!((g.cx, g.cy, g.r), (90.0, 90.0, 90.0));
+        assert_eq!(
+            (g.face.as_str(), g.hands.as_str(), g.seconds),
+            ("classic", "sword", true)
+        );
+
+        let mut panel = Panel::new(String::new(), 0, 0);
+        panel.elements.push(e);
+        let mut l = Layout::default();
+        l.panels.push(panel);
+        let lua = render_lua(&l, &catalog);
+        assert!(lua.contains("t = 'dial'"));
+        assert!(lua.contains(r#"label = "Paris \"night\"""#), "label quoted");
+        assert!(lua.contains("dial = draw_dial"), "the renderer knows the element");
+    }
+
+    #[test]
+    fn scaling_keeps_proportions() {
+        let catalog = blocks::catalog();
+        let block = |id: &str| catalog.iter().find(|b| b.id == id).unwrap();
+        let cpu = Placed::new(block("cpu"), 7, 9);
+        let big = cpu.scaled(block("cpu"), 2.0);
+        assert_eq!((big.x, big.y), (7, 9), "position unchanged");
+        assert_eq!(big.width, cpu.width * 2);
+        assert_eq!(big.size, cpu.size * 2.0);
+        let ratio = element_height(&big, &catalog) / element_height(&cpu, &catalog);
+        assert!((ratio - 2.0).abs() < 0.05, "height follows: {ratio}");
+
+        // Pixel options follow, defaults included; other numbers do not.
+        let mut ring = Placed::new(block("ring"), 0, 0);
+        ring.set_value("rotation", OptValue::Number(30));
+        let half = ring.scaled(block("ring"), 0.5);
+        assert_eq!(half.values.get("thickness"), Some(&OptValue::Number(5)));
+        assert_eq!(half.values.get("rotation"), Some(&OptValue::Number(30)));
+
+        let mut image = Placed::new(block("image"), 0, 0);
+        image.style.bar_height = 8.0;
+        let image = image.scaled(block("image"), 1.5);
+        assert_eq!(image.values.get("height"), Some(&OptValue::Number(150)));
+        assert_eq!(image.style.bar_height, 12.0);
+        assert_eq!(image.style.graph_height, 0.0, "automatic height stays automatic");
+
+        // A whole block: positions inside it follow too.
+        let mut panel = sample().panels[0].clone();
+        panel.elements[0].x = 10;
+        panel.elements[0].y = 20;
+        let double = panel.scaled(&catalog, 2.0);
+        assert_eq!((double.x, double.y), (panel.x, panel.y), "the block stays in place");
+        assert_eq!((double.width, double.height), (panel.width * 2, panel.height * 2));
+        assert_eq!((double.elements[0].x, double.elements[0].y), (20, 40));
+        assert_eq!(double.elements[0].width, panel.elements[0].width * 2);
+
+        // Limits: never narrower than the minimum, text size clamped.
+        let tiny = cpu.scaled(block("cpu"), 0.01);
+        assert_eq!(tiny.width, MIN_ELEMENT_WIDTH as u32);
+        assert_eq!(tiny.size, MIN_TEXT_SIZE);
+    }
 
     fn sample() -> Layout {
         let catalog = blocks::catalog();
