@@ -1,18 +1,18 @@
-//! Mesures d'une police, lues dans son fichier (tables OpenType `head`,
-//! `hhea` et `OS/2`) : de quoi placer le texte comme conky, qui laisse à
-//! chaque ligne la hauteur de sa police. Le fichier est celui que
-//! fontconfig choisit, police de remplacement comprise.
+//! Font metrics, read from the font file (OpenType `head`, `hhea` and
+//! `OS/2` tables): enough to place text like conky, which gives each
+//! line the height of its font. The file is the one fontconfig
+//! chooses, fallback font included.
 
 use std::collections::HashMap;
 use std::process::Command;
 use std::sync::Mutex;
 
-/// Proportions d'une police, en fractions de sa taille en pixels.
+/// Proportions of a font, as fractions of its size in pixels.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Metrics {
     pub ascent: f64,
     pub descent: f64,
-    /// Largeur moyenne d'un caractère.
+    /// Average character width.
     pub average: f64,
 }
 
@@ -38,8 +38,8 @@ fn u32_at(b: &[u8], i: usize) -> Option<u32> {
     Some(u32::from_be_bytes(b.get(i..i + 4)?.try_into().ok()?))
 }
 
-/// Mesures lues dans les octets d'un fichier TrueType/OpenType (ou de la
-/// première police d'une collection).
+/// Metrics read from the bytes of a TrueType/OpenType file (or of the
+/// first font of a collection).
 pub fn parse(bytes: &[u8]) -> Option<Metrics> {
     let base = if bytes.get(..4) == Some(b"ttcf") {
         u32_at(bytes, 12)? as usize
@@ -60,7 +60,7 @@ pub fn parse(bytes: &[u8]) -> Option<Metrics> {
     let mut descent = -f64::from(i16_at(bytes, hhea + 6)?);
     let os2 = tables.get(b"OS/2".as_slice()).copied();
     if ascent == 0.0 && descent == 0.0 {
-        // Comme FreeType : valeurs Windows de la table OS/2.
+        // Like FreeType: Windows values from the OS/2 table.
         let os2 = os2?;
         ascent = f64::from(u16_at(bytes, os2 + 74)?);
         descent = f64::from(u16_at(bytes, os2 + 76)?);
@@ -79,8 +79,8 @@ pub fn parse(bytes: &[u8]) -> Option<Metrics> {
 
 static CACHE: Mutex<Option<HashMap<String, Metrics>>> = Mutex::new(None);
 
-/// Mesures de la police que fontconfig choisit pour `family` (valeurs
-/// moyennes si elle est introuvable).
+/// Metrics of the font fontconfig chooses for `family` (average
+/// values if it cannot be found).
 pub fn metrics(family: &str, bold: bool) -> Metrics {
     let key = format!("{family}{}", if bold { ":bold" } else { "" });
     if let Some(m) = CACHE
@@ -111,7 +111,7 @@ mod tests {
 
     #[test]
     fn reads_a_system_font() {
-        // Police toujours présente sous Fedora ; sinon valeurs par défaut.
+        // Font always present on Fedora; otherwise default values.
         let m = metrics("DejaVu Sans", false);
         assert!(m.ascent > 0.6 && m.ascent < 1.3, "{m:?}");
         assert!(m.descent > 0.1 && m.descent < 0.5, "{m:?}");

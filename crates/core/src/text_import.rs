@@ -1,20 +1,20 @@
-//! Conversion du `conky.text` d'un thème en éléments de disposition.
+//! Conversion of a theme's `conky.text` into layout elements.
 //!
-//! Le texte est lu comme conky le dessine : police et couleur courantes,
+//! The text is read the way conky draws it: current font and colour,
 //! `${offset}`, `${voffset}`, `${goto}`, `${alignr}`, `${alignc}`, conditions,
-//! barres, graphiques, traits et images. Chaque morceau devient un élément
-//! placé librement dans un bloc transparent de la taille du widget :
+//! bars, graphs, lines and images. Each piece becomes an element
+//! placed freely in a transparent block the size of the widget:
 //!
-//! - le texte, variables comprises, devient un « texte libre » évalué par
-//!   conky (`conky_parse`) : scripts et variables continuent de marcher ;
-//! - les barres et graphiques deviennent des barres ou graphiques
-//!   personnalisés de la même taille et des mêmes couleurs ;
-//! - les images PNG deviennent des éléments image.
+//! - text, variables included, becomes a "free text" evaluated by
+//!   conky (`conky_parse`): scripts and variables keep working;
+//! - bars and graphs become custom bars or graphs
+//!   of the same size and colours;
+//! - PNG images become image elements.
 //!
-//! Les positions sont estimées (conky ne dit pas la taille de ses polices) :
-//! elles se retouchent ensuite à la souris. Ce qui ne se convertit pas (images
-//! non PNG) reste dans `conky.text`. Les dessins Lua du thème ne sont pas
-//! touchés.
+//! Positions are estimated (conky does not report its font sizes):
+//! they can then be adjusted with the mouse. What cannot be converted (non-PNG
+//! images) stays in `conky.text`. The theme's Lua drawings are not
+//! touched.
 
 use std::fs;
 use std::path::Path;
@@ -26,17 +26,17 @@ use crate::layout::{Layout, Panel, Placed};
 use crate::style::{BarStyle, GraphStyle};
 use crate::{Error, Result, tr};
 
-/// Ce que la conversion a produit.
+/// What the conversion produced.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Converted {
     pub source: String,
     pub layout: Layout,
     pub elements: usize,
-    /// Morceaux laissés dans `conky.text`.
+    /// Pieces left in `conky.text`.
     pub kept: usize,
 }
 
-/// Emplacement du contenu de `conky.text = [[…]]` (crochets exclus).
+/// Location of the content of `conky.text = [[…]]` (brackets excluded).
 fn text_span(src: &str) -> Option<(usize, usize)> {
     let start = src.find("conky.text")?;
     let after = &src[start..];
@@ -53,7 +53,7 @@ fn text_span(src: &str) -> Option<(usize, usize)> {
     Some((content, end))
 }
 
-/// Morceau d'une ligne : texte brut ou variable `${nom args}`.
+/// Piece of a line: raw text or a `${name args}` variable.
 #[derive(Debug, Clone, PartialEq)]
 enum Token {
     Text(String),
@@ -122,7 +122,7 @@ fn tokenize(line: &str) -> Vec<Token> {
     out
 }
 
-/// Variables dont le premier argument est une interface réseau.
+/// Variables whose first argument is a network interface.
 const NET_VARS: &[&str] = &[
     "downspeed",
     "downspeedf",
@@ -149,8 +149,8 @@ const NET_VARS: &[&str] = &[
     "wireless_link_bar",
 ];
 
-/// Interface écrite en dur (`${downspeed wlp9s0}`) remplacée par `${iface}`,
-/// l'interface de la route par défaut au moment du dessin.
+/// Hard-coded interface (`${downspeed wlp9s0}`) replaced with `${iface}`,
+/// the interface of the default route at drawing time.
 fn generalize_iface(token: Token) -> Token {
     let Token::Var { name, args, raw } = token else {
         return token;
@@ -171,10 +171,10 @@ fn generalize_iface(token: Token) -> Token {
     }
 }
 
-/// Script d'affichage du nom du Wi-Fi (`iwgetid -r`, souvent absent des
-/// distributions récentes) remplacé par `iw`, sur l'interface en cours.
-/// (`${wireless_essid}` n'existe que si conky est compilé avec le Wi-Fi, ce
-/// qui n'est pas le cas sous Fedora.)
+/// Script showing the Wi-Fi name (`iwgetid -r`, often missing from
+/// recent distributions) replaced with `iw`, on the current interface.
+/// (`${wireless_essid}` only exists if conky is built with Wi-Fi, which
+/// is not the case on Fedora.)
 const SSID_COMMAND: &str = "${execi 10 iw dev ${iface} link 2>/dev/null | sed -n 's/^.*SSID: //p'}";
 fn replace_ssid_script(token: Token, dir: &Path) -> Token {
     let Token::Var { name, args, raw } = &token else {
@@ -185,7 +185,7 @@ fn replace_ssid_script(token: Token, dir: &Path) -> Token {
     }
     let mut words = args.split_whitespace();
     if name.ends_with('i') {
-        words.next(); // intervalle
+        words.next(); // interval
     }
     let Some(command) = words.next() else { return token };
     let uses_iwgetid = command.contains("iwgetid")
@@ -205,7 +205,7 @@ fn replace_ssid_script(token: Token, dir: &Path) -> Token {
     }
 }
 
-/// Police conky : famille, taille en pixels, gras.
+/// Conky font: family, size in pixels, bold.
 #[derive(Debug, Clone, PartialEq)]
 struct Font {
     family: String,
@@ -224,7 +224,7 @@ impl Font {
         let pixel = spec.to_lowercase().contains("pixelsize=");
         let px = match size {
             Some(s) if pixel => s,
-            // Taille en points, écran à 96 ppp.
+            // Size in points, screen at 96 dpi.
             Some(s) => s * 96.0 / 72.0,
             None => 12.0 * 96.0 / 72.0,
         };
@@ -250,8 +250,8 @@ impl Font {
         }
     }
 
-    /// Comme Xft : hauteur au-dessus et au-dessous de la ligne de base,
-    /// arrondies au pixel supérieur.
+    /// Like Xft: height above and below the baseline,
+    /// rounded up to the pixel.
     fn ascent(&self) -> f64 {
         (self.metrics.ascent * self.px).ceil()
     }
@@ -260,13 +260,13 @@ impl Font {
         self.ascent() + (self.metrics.descent * self.px).ceil()
     }
 
-    /// Largeur estimée d'un texte.
+    /// Estimated width of a text.
     fn width(&self, s: &str) -> f64 {
         s.chars().count() as f64 * self.px * self.metrics.average * if self.bold { 1.05 } else { 1.0 }
     }
 }
 
-/// Couleurs nommées les plus courantes dans les thèmes.
+/// Named colours most common in themes.
 fn named_colour(name: &str) -> Option<&'static str> {
     Some(match name.to_lowercase().as_str() {
         "white" => "ffffff",
@@ -292,7 +292,7 @@ fn named_colour(name: &str) -> Option<&'static str> {
     })
 }
 
-/// Couleur conky (« ffffff », « #ffffff », « white ») en « #rrggbbff ».
+/// Conky colour ("ffffff", "#ffffff", "white") as "#rrggbbff".
 fn parse_colour(s: &str) -> Option<String> {
     let s = s.trim().trim_start_matches('#');
     let hex = if s.len() == 6 && s.chars().all(|c| c.is_ascii_hexdigit()) {
@@ -303,7 +303,7 @@ fn parse_colour(s: &str) -> Option<String> {
     Some(format!("#{hex}ff"))
 }
 
-/// Réglages de la config utiles à la conversion.
+/// Config settings useful for the conversion.
 struct Config {
     font: Font,
     colour: String,
@@ -344,26 +344,26 @@ impl Config {
     }
 }
 
-/// Condition ouverte : son code (`${if_up eth0}`) et si l'on est dans le `${else}`.
+/// Open condition: its code (`${if_up eth0}`) and whether we are in the `${else}`.
 #[derive(Debug, Clone)]
 struct Cond {
     raw: String,
     in_else: bool,
-    /// Position au début de la condition : le `${else}` y revient.
+    /// Position at the start of the condition: the `${else}` goes back to it.
     x: f64,
 }
 
-/// Texte en cours de construction.
+/// Text being built.
 #[derive(Debug, Default)]
 struct Run {
     raw: String,
     sample: String,
     x: f64,
-    /// Ligne de base au début du morceau.
+    /// Baseline at the start of the piece.
     base: f64,
 }
 
-/// Morceau placé, avant d'en faire un élément.
+/// Placed piece, before turning it into an element.
 #[derive(Debug)]
 enum Piece {
     Text {
@@ -402,7 +402,7 @@ enum Piece {
     },
 }
 
-/// Taille d'une image PNG (lue dans son en-tête).
+/// Size of a PNG image (read from its header).
 fn png_size(path: &Path) -> Option<(f64, f64)> {
     let bytes = fs::read(path).ok()?;
     if bytes.len() < 24 || &bytes[..8] != b"\x89PNG\r\n\x1a\n" {
@@ -413,7 +413,7 @@ fn png_size(path: &Path) -> Option<(f64, f64)> {
     Some((f64::from(w), f64::from(h)))
 }
 
-/// Chemin d'image : `~` développé, relatif au dossier du thème.
+/// Image path: `~` expanded, relative to the theme folder.
 fn resolve(path: &str, dir: &Path) -> std::path::PathBuf {
     if let Some(rest) = path.strip_prefix("~/") {
         dirs::home_dir().unwrap_or_default().join(rest)
@@ -424,7 +424,7 @@ fn resolve(path: &str, dir: &Path) -> std::path::PathBuf {
     }
 }
 
-/// Variable dont une barre affiche la valeur (de 0 à 100).
+/// Variable whose value a bar shows (from 0 to 100).
 fn bar_value(name: &str, args: &[&str]) -> Option<String> {
     let base = match name {
         "fs_bar" => "fs_used_perc",
@@ -451,7 +451,7 @@ fn bar_value(name: &str, args: &[&str]) -> Option<String> {
     })
 }
 
-/// Variable d'un graphique, et son maximum (0 : automatique).
+/// Variable of a graph, and its maximum (0: automatic).
 fn graph_value(name: &str, args: &[&str]) -> Option<(String, f64)> {
     let (base, max) = match name {
         "cpugraph" => ("cpu", 100.0),
@@ -479,14 +479,14 @@ fn graph_value(name: &str, args: &[&str]) -> Option<(String, f64)> {
     ))
 }
 
-/// Arguments d'une barre ou d'un graphique : taille (hauteur, largeur),
-/// couleurs, et le reste (périphérique, commande…).
+/// Arguments of a bar or graph: size (height, width),
+/// colours, and the rest (device, command…).
 fn special_args(args: &str, graph: bool) -> (Option<f64>, Option<f64>, Vec<String>, Vec<String>) {
     let (mut h, mut w) = (None, None);
     let mut colours = Vec::new();
     let mut rest = Vec::new();
     let mut words: Vec<&str> = args.split_whitespace().collect();
-    // Les commandes (exec…) gardent leurs espaces : seul le début est analysé.
+    // Commands (exec…) keep their spaces: only the start is parsed.
     let mut i = 0;
     while i < words.len() {
         let word = words[i];
@@ -500,9 +500,9 @@ fn special_args(args: &str, graph: bool) -> (Option<f64>, Option<f64>, Vec<Strin
         } else if graph && parse_colour(word).is_some() && word.len() >= 6 && colours.len() < 2 {
             colours.push(word.to_owned());
         } else if word.starts_with('-') && word.len() == 2 {
-            // Options de graphique (-t, -l).
+            // Graph options (-t, -l).
         } else if graph && !colours.is_empty() && numeric(word).is_some() {
-            // Échelle d'un graphique.
+            // Scale of a graph.
         } else {
             rest.push(word.to_owned());
         }
@@ -512,7 +512,7 @@ fn special_args(args: &str, graph: bool) -> (Option<f64>, Option<f64>, Vec<Strin
     (h, w, colours, rest)
 }
 
-/// Lecteur du texte : position, police, couleur et conditions en cours.
+/// Text reader: current position, font, colour and conditions.
 struct Reader<'a> {
     cfg: &'a Config,
     dir: &'a Path,
@@ -548,10 +548,10 @@ impl Reader<'_> {
         parse_colour(arg).unwrap_or_else(|| self.cfg.colour.clone())
     }
 
-    /// Une ligne, placée comme conky le fait (`draw_line`) : la ligne de base
-    /// descend à la plus grande police rencontrée, une barre ou un graphique
-    /// plus haut que la police allonge la ligne, qui finit par la descente de
-    /// la dernière police.
+    /// A line, placed the way conky does it (`draw_line`): the baseline
+    /// goes down to the largest font met, a bar or graph
+    /// taller than the font makes the line taller, and the line ends with the descent of
+    /// the last font.
     #[allow(unused_assignments)]
     fn line(&mut self, line: &str) {
         let tokens: Vec<Token> = tokenize(line)
@@ -563,11 +563,11 @@ impl Reader<'_> {
         let mut extra: f64 = 0.0;
         let mut x = 0.0;
         let mut anchor = 0.0;
-        // Bord droit pour `${alignr N}` (N pixels avant le bord).
+        // Right edge for `${alignr N}` (N pixels before the edge).
         let mut right = self.width;
         let mut run = Run::default();
-        // Morceaux alignés à droite depuis le dernier `${alignr}` (indice,
-        // largeur avec espaces) : conky aligne le reste de la ligne d'un bloc.
+        // Pieces aligned right since the last `${alignr}` (index,
+        // width with spaces): conky aligns the rest of the line as one block.
         let mut group: Vec<(usize, f64)> = Vec::new();
 
         macro_rules! close_group {
@@ -646,7 +646,7 @@ impl Reader<'_> {
                 }
                 Token::Var { name, args, raw } => match name.as_str() {
                     "font" => {
-                        // Même police : le texte continue d'un seul tenant.
+                        // Same font: the text continues in one piece.
                         let font = Font::parse(&args, &self.cfg.font);
                         if font != self.font {
                             flush!();
@@ -664,7 +664,7 @@ impl Reader<'_> {
                             let i: usize = n[5..].parse().unwrap_or(0);
                             self.cfg.colours[i].clone().unwrap_or_else(|| self.cfg.colour.clone())
                         };
-                        // Même couleur : le texte continue d'un seul tenant.
+                        // Same colour: the text continues in one piece.
                         if colour != self.colour {
                             flush!();
                             self.colour = colour;
@@ -742,7 +742,7 @@ impl Reader<'_> {
                         let rest: Vec<&str> = rest.iter().map(String::as_str).collect();
                         let h = h.unwrap_or(if graph { 25.0 } else { 6.0 });
                         let w = w.unwrap_or((self.width - x - 1.0).max(20.0));
-                        // Haut du dessin, comme conky.
+                        // Top of the drawing, like conky.
                         let font_h = self.font.height();
                         let mut by = base - (self.font.ascent() / 2.0).floor() - 1.0;
                         if h < font_h {
@@ -810,7 +810,7 @@ impl Reader<'_> {
         }
         let full = resolve(path, self.dir);
         let Some(natural) = png_size(&full) else {
-            // Pas une image PNG lisible : laissée dans conky.text.
+            // Not a readable PNG image: left in conky.text.
             self.kept.push(raw.to_owned());
             return;
         };
@@ -830,14 +830,14 @@ fn element(catalog: &[Block], kind: &str) -> Option<Placed> {
     catalog.iter().find(|b| b.id == kind).map(|b| Placed::new(b, 0, 0))
 }
 
-/// Convertit le `conky.text` de `src` en disposition. `dir` : dossier du
-/// thème (images relatives).
+/// Converts the `conky.text` of `src` into a layout. `dir`: theme
+/// folder (relative images).
 pub fn convert(src: &str, dir: &Path, catalog: &[Block]) -> Result<Converted> {
     let (start, end) = text_span(src).ok_or_else(|| Error::Convert(tr!("no conky.text = [[ … ]] in this theme")))?;
     let cfg = Config::read(src);
     let body = &src[start..end];
-    // Une ligne finissant par « \ » continue sur la suivante ; Lua ignore le
-    // saut de ligne qui suit « [[ ».
+    // A line ending with "\" continues on the next one; Lua ignores the
+    // line break following "[[".
     let body = remove_comments(&body.strip_prefix('\n').unwrap_or(body).replace("\\\n", ""));
     let width = cfg.width.unwrap_or(300.0).max(50.0);
     let mut reader = Reader {
@@ -924,7 +924,7 @@ pub fn convert(src: &str, dir: &Path, catalog: &[Block]) -> Result<Converted> {
                     e.style.bar_height = *h;
                     e.style.bar = BarStyle::Flat;
                 }
-                // Taille minimale : seul le dessin compte dans la hauteur.
+                // Minimum size: only the drawing counts in the height.
                 e.size = 4.0;
                 e.accent = colours.0.clone();
                 if let Some(c2) = &colours.1 {
@@ -975,7 +975,7 @@ pub fn convert(src: &str, dir: &Path, catalog: &[Block]) -> Result<Converted> {
         elements.push(e);
     }
 
-    // Bloc transparent couvrant tout le widget.
+    // Transparent block covering the whole widget.
     let w = elements
         .iter()
         .map(|e| e.x.max(0) as u32 + e.width)
@@ -998,8 +998,8 @@ pub fn convert(src: &str, dir: &Path, catalog: &[Block]) -> Result<Converted> {
     panel.elements = elements;
 
     let mut layout = Layout::default();
-    // Le dessin Lua du thème passe entre les images et le reste (avant, conky
-    // posait les images par-dessus).
+    // The theme's Lua drawing goes between the images and the rest (before, conky
+    // put the images on top).
     if let Some(ConfigValue::Str(hook)) = editor::config_value(src, "lua_draw_hook_pre")
         && !hook.trim().is_empty()
     {
@@ -1009,7 +1009,7 @@ pub fn convert(src: &str, dir: &Path, catalog: &[Block]) -> Result<Converted> {
     layout.height = h;
     layout.panels = vec![panel];
 
-    // conky.text ne garde que ce qui n'a pas été converti.
+    // conky.text only keeps what was not converted.
     let kept = reader.kept.len();
     let mut new_text = String::from("\n");
     for k in &reader.kept {
@@ -1020,7 +1020,7 @@ pub fn convert(src: &str, dir: &Path, catalog: &[Block]) -> Result<Converted> {
     if layout.under_hook.is_some() {
         source = editor::set_config(&source, "lua_draw_hook_pre", None)?;
     }
-    // La largeur est désormais celle de la disposition.
+    // The width is now the layout's.
     if editor::config_value(&source, "maximum_width").is_some() {
         source = editor::set_config(&source, "maximum_width", None)?;
     }
@@ -1032,8 +1032,8 @@ pub fn convert(src: &str, dir: &Path, catalog: &[Block]) -> Result<Converted> {
     })
 }
 
-/// Copie de sauvegarde de la config avant conversion :
-/// `<fichier>.text.bak`, puis `.text-2.bak`… (jamais à travers un lien).
+/// Backup copy of the config before conversion:
+/// `<file>.text.bak`, then `.text-2.bak`… (never through a link).
 pub fn backup(path: &Path) -> Result<std::path::PathBuf> {
     use std::io::Write;
     let name = path
@@ -1055,8 +1055,8 @@ pub fn backup(path: &Path) -> Result<std::path::PathBuf> {
     Ok(candidate)
 }
 
-/// Comme conky (`remove_comments`) : un `#` retire la fin de la ligne, saut
-/// de ligne compris ; `\#` donne un `#`.
+/// Like conky (`remove_comments`): a `#` removes the end of the line, line
+/// break included; `\#` gives a `#`.
 fn remove_comments(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut chars = text.chars().peekable();
@@ -1079,7 +1079,7 @@ fn remove_comments(text: &str) -> String {
     out
 }
 
-/// Le thème a-t-il du contenu texte à convertir ?
+/// Does the theme have text content to convert?
 pub fn has_text(src: &str) -> bool {
     text_span(src).is_some_and(|(a, b)| !src[a..b].trim().is_empty())
 }
@@ -1157,12 +1157,12 @@ ${color1}A ${color1}B
         let catalog = blocks::catalog();
         let c = convert(THEME, Path::new("/nonexistent"), &catalog).unwrap();
         let t = texts(&c);
-        // Le script sans affichage reste un élément : conky continue de le lancer.
+        // The script with no output stays an element: conky keeps running it.
         assert!(t.contains(&"${execi 600 ./weather.sh}".to_owned()), "{t:?}");
         assert!(t.contains(&"${time %H:%M}".to_owned()), "{t:?}");
         assert!(t.contains(&"CPU ${cpu}%".to_owned()), "{t:?}");
         assert!(t.contains(&"${mem}".to_owned()), "{t:?}");
-        // Couleur répétée sans changement : un seul morceau.
+        // Colour repeated without change: a single piece.
         assert!(t.contains(&"A B".to_owned()), "{t:?}");
         assert!(t.contains(&"Down ${downspeed ${iface}}".to_owned()), "{t:?}");
         assert!(t.contains(&"${if_up ${iface}}up${endif}".to_owned()), "{t:?}");
@@ -1189,7 +1189,7 @@ ${color1}A ${color1}B
         assert_eq!(mem.colour, "#ff0000ff");
         assert_eq!(mem.values.get("align"), Some(&OptValue::Choice("right".into())));
         assert_eq!(mem.x as u32 + mem.width, 300);
-        // Plusieurs morceaux après ${alignr} : à la suite, le dernier au bord.
+        // Several pieces after ${alignr}: one after another, the last at the edge.
         let date = els
             .iter()
             .find(|e| e.values.get("text") == Some(&OptValue::Text("${time %x}".into())))
@@ -1226,13 +1226,13 @@ ${color1}A ${color1}B
         );
         assert!(els.iter().any(|e| e.kind == "rule"));
 
-        // Le texte est vidé, la largeur maximale retirée, la config reste valide.
+        // The text is emptied, the maximum width removed, the config stays valid.
         assert!(c.source.contains("conky.text = [[\n]]"));
         assert!(editor::config_value(&c.source, "maximum_width").is_none());
         assert!(editor::config_value(&c.source, "lua_draw_hook_pre").is_none());
         assert_eq!(c.layout.under_hook.as_deref(), Some("ring_stats"));
         assert!(editor::check_syntax(&c.source).is_ok());
-        // Rien ne déborde du bloc.
+        // Nothing overflows the block.
         let mut l = c.layout.clone();
         let r = l.constrain(&catalog);
         assert_eq!(r.panels, 0);
@@ -1255,7 +1255,7 @@ ${color1}A ${color1}B
     #[test]
     fn images_png_become_elements() {
         let tmp = tempfile::tempdir().unwrap();
-        // PNG 2×3 minimal (en-tête seulement : la taille suffit).
+        // Minimal 2×3 PNG (header only: the size is enough).
         let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
         png.extend(2u32.to_be_bytes());
         png.extend(3u32.to_be_bytes());

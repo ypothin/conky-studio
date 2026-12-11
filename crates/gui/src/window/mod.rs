@@ -1,8 +1,8 @@
-//! Fenêtre principale : démarrage automatique + liste des thèmes.
+//! Main window: autostart + theme list.
 //!
-//! Les opérations qui lancent ou arrêtent conky peuvent bloquer quelques
-//! centaines de millisecondes : elles tournent dans un thread (`spawn`) et
-//! l'interface est mise à jour au retour, sur le thread principal.
+//! Operations that start or stop conky can block for a few hundred
+//! milliseconds: they run in a thread (`spawn`) and the
+//! interface is updated on return, on the main thread.
 
 mod dialogs;
 mod theme_card;
@@ -31,21 +31,21 @@ use gtk::{gio, glib};
 
 use thumbnails::PreviewWidgets;
 
-/// Intervalle de synchronisation de l'état des widgets avec les processus.
+/// Interval for syncing the widget state with the processes.
 const SYNC_INTERVAL_SECS: u32 = 2;
 
-/// Attente après le dernier changement d'un curseur ou d'un champ numérique
-/// avant d'appliquer la valeur (évite de recharger conky à chaque cran).
+/// Wait after the last change of a slider or numeric field
+/// before applying the value (avoids reloading conky at every step).
 const DEBOUNCE: Duration = Duration::from_millis(400);
 
-/// Planifie `f` après `delay`, en annulant l'appel précédent encore en attente.
+/// Schedules `f` after `delay`, cancelling the previous call still pending.
 pub(crate) fn debounce(slot: &Rc<RefCell<Option<glib::SourceId>>>, delay: Duration, f: impl FnOnce() + 'static) {
     if let Some(id) = slot.borrow_mut().take() {
         id.remove();
     }
     let pending = slot.clone();
     let id = glib::timeout_add_local_once(delay, move || {
-        // Le délai est écoulé : l'identifiant ne doit plus être annulé.
+        // The delay has elapsed: the identifier must no longer be cancelled.
         pending.borrow_mut().take();
         f();
     });
@@ -57,18 +57,18 @@ const LAYERS: [(Layer, &str); 2] = [
     (Layer::Above, n_!("Above windows")),
 ];
 
-/// Une ligne de thème, gardée pour synchroniser son interrupteur et son aperçu.
+/// A theme row, kept to sync its switch and its preview.
 struct Row {
     theme: Theme,
     expander: adw::ExpanderRow,
     switch: gtk::Switch,
     handler: glib::SignalHandlerId,
     preview: PreviewWidgets,
-    /// Captures automatiques déjà tentées (widget lancé sans aperçu).
+    /// Automatic captures already attempted (widget running without a preview).
     auto_captures: Cell<u8>,
 }
 
-/// Captures automatiques au plus, par thème et par session.
+/// Maximum automatic captures, per theme and per session.
 const MAX_AUTO_CAPTURES: u8 = 3;
 
 struct Ui {
@@ -80,11 +80,11 @@ struct Ui {
     backend: Backend,
 }
 
-/// Exécute `work` dans un thread, puis `done` sur le thread principal.
+/// Runs `work` in a thread, then `done` on the main thread.
 pub(crate) fn spawn<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static, done: impl FnOnce(T) + 'static) {
-    // Contexte principal explicite : pendant certains signaux (dépôt d'un
-    // glisser-déposer), GTK installe un contexte temporaire comme contexte
-    // courant, et une tâche qui s'y attache ne s'exécuterait jamais.
+    // Explicit main context: during some signals (a drag-and-drop
+    // drop), GTK installs a temporary context as the current context,
+    // and a task attached to it would never run.
     glib::MainContext::default().spawn_local(async move {
         match gio::spawn_blocking(work).await {
             Ok(value) => done(value),
@@ -93,7 +93,7 @@ pub(crate) fn spawn<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static
     });
 }
 
-/// Raccourcit le dossier personnel en `~`.
+/// Shortens the home folder to `~`.
 fn pretty(path: &Path) -> String {
     if let Some(home) = std::env::var_os("HOME")
         && let Ok(rest) = path.strip_prefix(&home)
@@ -187,13 +187,13 @@ pub fn build(app: &adw::Application) {
         }
     });
 
-    // Glisser-déposer d'archives, de dossiers ou de configs sur la fenêtre.
-    // Les gestionnaires de fichiers fournissent une liste de fichiers ; certaines
-    // applications un seul fichier. CONKY_STUDIO_DEBUG=1 affiche ce qui est reçu.
+    // Drag and drop of archives, folders or configs onto the window.
+    // File managers provide a file list; some
+    // applications a single file. CONKY_STUDIO_DEBUG=1 prints what is received.
     let debug = std::env::var_os("CONKY_STUDIO_DEBUG").is_some();
     let drop = gtk::DropTarget::new(glib::Type::INVALID, gtk::gdk::DragAction::COPY);
-    // Le texte (liste d'URI) passe en premier : la liste de fichiers GTK peut
-    // passer par le portail de transfert de fichiers et arriver vide.
+    // Text (URI list) comes first: the GTK file list can
+    // go through the file transfer portal and arrive empty.
     drop.set_types(&[
         String::static_type(),
         gtk::gdk::FileList::static_type(),
@@ -249,8 +249,8 @@ pub fn build(app: &adw::Application) {
         None => glib::ControlFlow::Break,
     });
 
-    // Les rappels de l'interface ne gardent que des références faibles vers
-    // `Ui` : c'est la fenêtre qui la maintient en vie, jusqu'à sa fermeture.
+    // The interface callbacks only keep weak references to
+    // `Ui`: the window keeps it alive until it is closed.
     let keep_alive = RefCell::new(Some(ui.clone()));
     window.connect_close_request(move |_| {
         keep_alive.borrow_mut().take();
@@ -334,7 +334,7 @@ fn add_actions(ui: &Rc<Ui>) {
     ui.window.add_action_entries([about, stop_all, restore, import_folder]);
 }
 
-/// Groupe « Démarrage automatique ».
+/// "Autostart" group.
 fn autostart_group(ui: &Rc<Ui>) -> adw::PreferencesGroup {
     let status = autostart::status().ok();
     let enabled = status.as_ref().is_some_and(|s| s.is_enabled());
@@ -350,7 +350,7 @@ fn autostart_group(ui: &Rc<Ui>) -> adw::PreferencesGroup {
         .active(enabled)
         .build();
 
-    // Évite de relancer l'action quand on remet l'interrupteur après une erreur.
+    // Avoids running the action again when the switch is reset after an error.
     let reverting = Rc::new(Cell::new(false));
     let weak = Rc::downgrade(ui);
     row.connect_active_notify(move |row| {
@@ -412,7 +412,7 @@ impl Ui {
         }
     }
 
-    /// Recrée la liste des thèmes.
+    /// Rebuilds the theme list.
     fn reload_themes(self: &Rc<Self>) {
         if let Some(old) = self.themes_group.borrow_mut().take() {
             self.page.remove(&old);
@@ -458,7 +458,7 @@ impl Ui {
         *self.themes_group.borrow_mut() = Some(group);
     }
 
-    /// Déplie la ligne d'un thème.
+    /// Expands a theme's row.
     fn expand(&self, theme: &Theme) {
         if let Some(r) = self.rows.borrow().iter().find(|r| r.theme.path == theme.path) {
             r.expander.set_expanded(true);
@@ -475,15 +475,15 @@ impl Ui {
         });
     }
 
-    /// Aligne les interrupteurs sur les processus réellement en cours
-    /// (un conky peut être lancé ou arrêté en dehors de l'interface).
+    /// Aligns the switches with the processes actually running
+    /// (a conky can be started or stopped outside the interface).
     fn sync_switches(&self) {
         let running = process::running();
         for row in self.rows.borrow().iter() {
             let on = running
                 .iter()
                 .any(|r| r.config.as_deref() == Some(row.theme.path.as_path()));
-            // Widget lancé sans aperçu : capture discrète (rien n'est lancé).
+            // Widget running without a preview: quiet capture (nothing is started).
             if on
                 && self.backend.supports_layer()
                 && row.auto_captures.get() < MAX_AUTO_CAPTURES
@@ -501,7 +501,7 @@ impl Ui {
                     },
                 );
             }
-            // Une opération est en cours sur cette ligne : on n'y touche pas.
+            // An operation is in progress on this row: leave it alone.
             if !row.switch.is_sensitive() || (row.switch.state() == on && row.switch.is_active() == on) {
                 continue;
             }
@@ -513,8 +513,8 @@ impl Ui {
     }
 }
 
-/// Chemins locaux contenus dans un dépôt : texte (URI ou chemins, une par
-/// ligne), liste de fichiers ou fichier seul.
+/// Local paths contained in a drop: text (URIs or paths, one per
+/// line), file list or single file.
 fn dropped_paths(value: &glib::Value) -> Vec<PathBuf> {
     if let Ok(text) = value.get::<String>() {
         return text
@@ -542,7 +542,7 @@ fn dropped_paths(value: &glib::Value) -> Vec<PathBuf> {
     files.iter().filter_map(|f| f.path()).collect()
 }
 
-/// Lance ou arrête un widget depuis son interrupteur.
+/// Starts or stops a widget from its switch.
 fn on_switch(weak: &Weak<Ui>, theme: &Theme, sw: &gtk::Switch, want: bool) {
     sw.set_sensitive(false);
     let (weak, sw, t) = (weak.clone(), sw.clone(), theme.clone());
@@ -567,7 +567,7 @@ fn on_switch(weak: &Weak<Ui>, theme: &Theme, sw: &gtk::Switch, want: bool) {
     );
 }
 
-/// Modifie les réglages d'un widget (et le relance s'il tourne).
+/// Changes a widget's settings (and restarts it if it is running).
 fn apply(weak: &Weak<Ui>, theme: &Theme, edit: impl FnOnce(&mut WidgetSettings) + Send + 'static) {
     let (weak, t) = (weak.clone(), theme.clone());
     spawn(
@@ -579,7 +579,7 @@ fn apply(weak: &Weak<Ui>, theme: &Theme, edit: impl FnOnce(&mut WidgetSettings) 
                     ui.show_warnings(&launched);
                     ui.toast(&tr!("Widget restarted with the new settings"));
                 }
-                // Appliqué à chaud ou simplement enregistré : rien à signaler.
+                // Applied live or just saved: nothing to report.
                 Ok((_, Applied::Reloaded | Applied::Saved)) => {}
                 Err(e) => ui.toast(&tr!("Error: {}", e)),
             }

@@ -1,9 +1,9 @@
-//! Onglet « Disposition » de l'éditeur : le cadre du widget avec ses blocs
-//! (cadres avec fond et bordure) et leurs éléments, que l'on glisse à la
-//! souris, et les propriétés de la sélection.
+//! "Layout" tab of the editor: the widget frame with its blocks
+//! (frames with a background and border) and their elements, dragged with the
+//! mouse, and the properties of the selection.
 //!
-//! L'aperçu reprend la géométrie de `core::layout` (la même que le script
-//! dessiné par conky), avec des valeurs d'exemple.
+//! The preview uses the geometry of `core::layout` (the same as the script
+//! drawn by conky), with sample values.
 
 mod properties;
 mod render;
@@ -22,12 +22,12 @@ use gtk::{gdk, glib, pango};
 
 use render::*;
 use widgets::*;
-/// Pas de la grille d'aimantation, en pixels.
+/// Snapping grid step, in pixels.
 const SNAP: f64 = 5.0;
-/// Marge autour du cadre dans l'aperçu.
+/// Margin around the frame in the preview.
 const PAD: f64 = 24.0;
 
-/// Sélection : un bloc, ou un élément d'un bloc.
+/// Selection: a block, or an element of a block.
 #[derive(Clone, Copy, PartialEq)]
 enum Sel {
     Panel(usize),
@@ -57,38 +57,38 @@ pub struct LayoutView {
     page: adw::PreferencesPage,
     groups: RefCell<Vec<adw::PreferencesGroup>>,
     selected: Cell<Option<Sel>>,
-    /// Origine et échelle du cadre dans la zone de dessin.
+    /// Origin and scale of the frame in the drawing area.
     view: Cell<(f64, f64, f64)>,
     drag: Cell<Option<Drag>>,
     changed: Box<dyn Fn()>,
-    /// Zone utilisable de l'écran du widget et marges de conky : (largeur, hauteur, marge).
+    /// Usable area of the widget's screen and conky's margins: (width, height, margin).
     screen: Box<dyn Fn() -> Option<(u32, u32, u32)>>,
-    /// Place le widget dans le coin haut-gauche de cette zone.
+    /// Places the widget in the top-left corner of that area.
     place_top_left: Box<dyn Fn()>,
-    /// Avertissement à afficher (blocs redimensionnés…).
+    /// Warning to show (blocks resized…).
     warn: Box<dyn Fn(&str)>,
     rebuild_pending: Rc<RefCell<Option<glib::SourceId>>>,
-    /// Conversion du texte du thème en éléments (proposée tant qu'il n'y a
-    /// pas de disposition).
+    /// Conversion of the theme's text into elements (offered as long as there is
+    /// no layout).
     convert: RefCell<Option<Rc<dyn Fn()>>>,
-    /// Annuler / rétablir (Ctrl+Z, Ctrl+Maj+Z), placés par l'éditeur dans sa barre.
+    /// Undo / redo (Ctrl+Z, Ctrl+Shift+Z), placed by the editor in its bar.
     pub undo_button: gtk::Button,
     pub redo_button: gtk::Button,
     history: RefCell<History>,
     history_pending: Rc<RefCell<Option<glib::SourceId>>>,
-    /// Lien vers soi, pour les rappels différés.
+    /// Link to self, for deferred callbacks.
     me: RefCell<std::rc::Weak<LayoutView>>,
 }
 
-/// Historique de la disposition : états précédents et annulés, et le
-/// dernier état enregistré (celui affiché quand rien n'est en cours).
+/// Layout history: previous and undone states, and the
+/// last recorded state (the one shown when nothing is in progress).
 struct History {
     undo: Vec<Layout>,
     redo: Vec<Layout>,
     last: Layout,
 }
 
-/// Modifications regroupées en une étape d'historique (un glisser, une saisie).
+/// Changes grouped into one history step (a drag, an input).
 const HISTORY_DELAY: std::time::Duration = std::time::Duration::from_millis(400);
 const HISTORY_MAX: usize = 100;
 
@@ -96,7 +96,7 @@ fn snap(v: f64) -> f64 {
     (v / SNAP).round() * SNAP
 }
 
-/// Applique le choix n° `usize` d'une liste à un élément.
+/// Applies choice number `usize` of a list to an element.
 type SetIndex = Box<dyn Fn(&mut Placed, usize)>;
 
 impl LayoutView {
@@ -215,8 +215,8 @@ impl LayoutView {
                 v.redo();
             }
         });
-        // Raccourcis actifs partout dans l'onglet (une zone de saisie garde
-        // son propre Ctrl+Z).
+        // Shortcuts active everywhere in the tab (an entry keeps
+        // its own Ctrl+Z).
         let shortcuts = gtk::ShortcutController::new();
         for (trigger, redo) in [("<Control>z", false), ("<Control><Shift>z", true), ("<Control>y", true)] {
             let weak = Rc::downgrade(&view);
@@ -236,7 +236,7 @@ impl LayoutView {
         view
     }
 
-    /// Enregistre l'état courant comme une étape (s'il a changé).
+    /// Records the current state as a step (if it changed).
     fn commit(&self) {
         let current = self.layout.borrow().clone();
         let mut h = self.history.borrow_mut();
@@ -259,7 +259,7 @@ impl LayoutView {
         self.redo_button.set_sensitive(!pending && !h.redo.is_empty());
     }
 
-    /// Oublie l'historique : l'état courant devient le point de départ.
+    /// Forgets the history: the current state becomes the starting point.
     pub fn reset_history(&self) {
         let mut h = self.history.borrow_mut();
         h.undo.clear();
@@ -293,10 +293,10 @@ impl LayoutView {
         self.restore(restored);
     }
 
-    /// Affiche un état de l'historique et l'envoie au widget.
+    /// Shows a state from the history and sends it to the widget.
     fn restore(self: &Rc<Self>, layout: Layout) {
         *self.layout.borrow_mut() = layout;
-        // La sélection peut ne plus exister.
+        // The selection may no longer exist.
         let valid = {
             let l = self.layout.borrow();
             match self.selected.get() {
@@ -323,12 +323,12 @@ impl LayoutView {
         layout::element_height(e, &self.catalog)
     }
 
-    /// Redessine et prévient l'éditeur.
+    /// Redraws and notifies the editor.
     fn changed(&self) {
         self.area.queue_draw();
         (self.changed)();
         self.update_history_buttons();
-        // Étape d'historique une fois la modification terminée.
+        // History step once the change is finished.
         let weak = self.me.borrow().clone();
         crate::window::debounce(&self.history_pending, HISTORY_DELAY, move || {
             if let Some(v) = weak.upgrade() {
@@ -357,10 +357,10 @@ impl LayoutView {
         self.changed();
     }
 
-    /// Après un changement de taille : blocs ramenés dans le cadre, éléments
-    /// dans leur bloc, avec un avertissement. Le panneau est reconstruit tout
-    /// de suite ou un peu plus tard (pour ne pas détruire la ligne en cours
-    /// de saisie).
+    /// After a size change: blocks brought back inside the frame, elements
+    /// inside their block, with a warning. The panel is rebuilt right
+    /// away or a little later (so as not to destroy the row being
+    /// edited).
     fn constrain(self: &Rc<Self>, rebuild_now: bool) {
         let report = self.layout.borrow_mut().constrain(&self.catalog);
         if report.is_empty() {
@@ -425,7 +425,7 @@ impl LayoutView {
         let _ = cr.save();
         cr.translate(ox, oy);
         cr.scale(z, z);
-        // Cadre du widget, avec une grille légère.
+        // Widget frame, with a light grid.
         cr.set_source_rgba(0.08, 0.08, 0.09, 1.0);
         cr.rectangle(0.0, 0.0, fw, fh);
         let _ = cr.fill();
@@ -468,7 +468,7 @@ impl LayoutView {
                 f64::from(panel.width),
                 f64::from(panel.height),
             );
-            // Contour du bloc : plein et avec poignée s'il est sélectionné.
+            // Block outline: solid and with a handle if it is selected.
             if sel == Some(Sel::Panel(pi)) {
                 blue(cr);
                 cr.set_line_width(2.0 / z);
@@ -511,12 +511,12 @@ impl LayoutView {
         let _ = cr.restore();
     }
 
-    /// Ce qui se trouve sous le point (coordonnées du cadre), poignées comprises.
+    /// What lies under the point (frame coordinates), handles included.
     fn hit(&self, fx: f64, fy: f64) -> Option<(Sel, Drag)> {
         let z = self.view.get().2;
         let layout = self.layout.borrow();
         let near = |a: f64, b: f64, tol: f64| (a - b).abs() <= tol / z;
-        // Poignées de la sélection.
+        // Handles of the selection.
         match self.selected.get() {
             Some(Sel::Element(pi, ei)) => {
                 if let Some(p) = layout.panels.get(pi)
@@ -546,7 +546,7 @@ impl LayoutView {
         }
         let inside =
             |x: f64, y: f64, w: f64, h: f64| fx >= x - 2.0 && fx <= x + w + 2.0 && fy >= y - 2.0 && fy <= y + h + 2.0;
-        // Éléments d'abord (au-dessus), puis les blocs ; le dernier dessiné gagne.
+        // Elements first (on top), then the blocks; the last one drawn wins.
         for (pi, p) in layout.panels.iter().enumerate().rev() {
             for (ei, e) in p.elements.iter().enumerate().rev() {
                 let (ex, ey) = (f64::from(p.x + e.x), f64::from(p.y + e.y));
@@ -694,7 +694,7 @@ impl LayoutView {
         self.select(Some(new));
     }
 
-    /// Le cadre grandit pour contenir le bloc `pi` s'il dépasse.
+    /// The frame grows to contain block `pi` if it overflows.
     fn grow_frame(l: &mut Layout, pi: usize) {
         if let Some(p) = l.panels.get(pi) {
             l.width = l.width.max((p.x.max(0) as u32) + p.width);
@@ -719,7 +719,7 @@ impl LayoutView {
         pi
     }
 
-    /// Ajoute un élément au bloc sélectionné (ou au dernier, ou à un nouveau).
+    /// Adds an element to the selected block (or to the last one, or to a new one).
     fn add_element(self: &Rc<Self>, block: &Block) {
         let pi = match self.selected.get() {
             Some(sel) => sel.panel(),
@@ -744,7 +744,7 @@ impl LayoutView {
             } else {
                 snap(bottom + 8.0) as i32
             };
-            // Le bloc grandit pour accueillir l'élément.
+            // The block grows to fit the element.
             let need = (f64::from(e.y) + self.height(&e) + 10.0).ceil() as u32;
             panel.height = panel.height.max(need);
             panel.elements.push(e);
@@ -756,7 +756,7 @@ impl LayoutView {
         self.select(Some(Sel::Element(pi, ei)));
     }
 
-    /// Cadre ajusté aux blocs (avec une marge de 10 px).
+    /// Frame fitted to the blocks (with a 10 px margin).
     fn fit_frame(self: &Rc<Self>) {
         {
             let mut l = self.layout.borrow_mut();
@@ -772,8 +772,8 @@ impl LayoutView {
         self.rebuild();
     }
 
-    /// Reconstruit le panneau de droite (une fois l'éditeur prêt : la taille
-    /// de l'écran passe par sa session).
+    /// Rebuilds the right-hand panel (once the editor is ready: the screen
+    /// size comes through its session).
     pub fn refresh(self: &Rc<Self>) {
         self.rebuild();
     }
@@ -801,7 +801,7 @@ impl LayoutView {
         *self.groups.borrow_mut() = groups;
     }
 
-    /// Propose (ou retire, avec `None`) la conversion du texte du thème.
+    /// Offers (or withdraws, with `None`) the conversion of the theme's text.
     pub fn set_convert(self: &Rc<Self>, convert: Option<Rc<dyn Fn()>>) {
         *self.convert.borrow_mut() = convert;
         self.rebuild();

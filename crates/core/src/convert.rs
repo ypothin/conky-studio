@@ -1,8 +1,8 @@
-//! Conversion d'une config conky à l'ancienne syntaxe (1.9) vers la syntaxe
-//! Lua (1.10+), d'après les règles du script `convert.lua` fourni avec conky,
-//! avec en plus : fins de ligne Windows gérées, valeurs numériques invalides
-//! mises entre guillemets plutôt que de produire du Lua cassé, et vérification
-//! que le résultat est du Lua valide.
+//! Conversion of a conky config in the old syntax (1.9) to the Lua
+//! syntax (1.10+), following the rules of the `convert.lua` script shipped with conky,
+//! plus: Windows line endings handled, invalid numeric values
+//! quoted rather than producing broken Lua, and a check
+//! that the result is valid Lua.
 
 use crate::tr;
 
@@ -68,7 +68,7 @@ const NUM_SETTINGS: &[&str] = &[
     "xinerama_head",
 ];
 
-/// Réglages « largeur hauteur » éclatés en deux clés.
+/// "width height" settings split into two keys.
 const SPLIT_SETTINGS: &[&str] = &[
     "default_bar_size",
     "default_gauge_size",
@@ -93,17 +93,17 @@ const COLOUR_SETTINGS: &[&str] = &[
     "own_window_colour",
 ];
 
-/// Résultat d'une conversion.
+/// Result of a conversion.
 #[derive(Debug, Clone)]
 pub struct Conversion {
-    /// Nouvelle config, syntaxe Lua.
+    /// New config, Lua syntax.
     pub lua: String,
-    /// Nombre de réglages convertis.
+    /// Number of settings converted.
     pub settings: usize,
 }
 
-/// Chaîne Lua : entre apostrophes si possible, sinon chaîne longue
-/// (`[[…]]`, `[=[…]=]`…) qui ne peut pas être fermée par son contenu.
+/// Lua string: in single quotes if possible, otherwise a long string
+/// (`[[…]]`, `[=[…]=]`…) that its content cannot close.
 fn quote(s: &str) -> String {
     if !s.contains(['\n', '\'', '\\']) {
         return format!("'{s}'");
@@ -112,7 +112,7 @@ fn quote(s: &str) -> String {
     while s.contains(&format!("]{level}]")) {
         level.push('=');
     }
-    // Le saut de ligne après `[[` est ignoré par Lua : le contenu est conservé tel quel.
+    // Lua ignores the line break after `[[`: the content is kept as is.
     format!("[{level}[\n{s}]{level}]")
 }
 
@@ -136,8 +136,8 @@ fn alignment(value: &str) -> String {
     }
 }
 
-/// Convertit une ligne de réglage (sans commentaire) en entrée(s) de table Lua.
-/// Renvoie `None` pour une ligne vide.
+/// Converts a setting line (without comment) into Lua table entry(ies).
+/// Returns `None` for an empty line.
 fn convert_setting(key: &str, value: &str) -> Option<String> {
     let key = key.to_lowercase();
     if key.is_empty() {
@@ -177,15 +177,15 @@ fn convert_setting(key: &str, value: &str) -> Option<String> {
     Some(format!("{key} = {},", quote(&value)))
 }
 
-/// Convertit le contenu d'une config 1.9. `origin` est cité en commentaire.
+/// Converts the content of a 1.9 config. `origin` is quoted in a comment.
 pub fn convert_legacy(src: &str, origin: &str) -> Result<Conversion> {
-    // Les configs téléchargées viennent parfois de Windows.
+    // Downloaded configs sometimes come from Windows.
     let src = src.replace("\r\n", "\n");
     let (settings_part, text) = split_at_text(&src).ok_or_else(|| Error::Convert(tr!("TEXT line not found")))?;
 
     let mut lua = String::new();
     lua.push_str("-- Converted from the old syntax (conky 1.9) by conky-studio.\n");
-    // Lua termine aussi un commentaire sur `\r` : aucun caractère de contrôle.
+    // Lua also ends a comment on `\r`: no control characters.
     let origin: String = origin.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
     lua.push_str(&format!("-- Original: {origin}\n\n"));
     lua.push_str("conky.config = {\n");
@@ -223,7 +223,7 @@ pub fn convert_legacy(src: &str, origin: &str) -> Result<Conversion> {
     Ok(Conversion { lua, settings: count })
 }
 
-/// Sépare les réglages et le texte affiché (après la ligne `TEXT`).
+/// Splits the settings and the displayed text (after the `TEXT` line).
 fn split_at_text(src: &str) -> Option<(&str, &str)> {
     let mut offset = 0;
     for line in src.split_inclusive('\n') {
@@ -242,7 +242,7 @@ mod tests {
     use crate::theme_config;
 
     const LEGACY: &str = "\
-# Mon thème
+# My theme
 background yes
 alignment tr
 gap_x 25
@@ -250,13 +250,13 @@ gap_y abc
 own_window_argb_value 120
 own_window_hints undecorated,below,sticky
 double_buffer
-default_color 00ff00   # vert
+default_color 00ff00   # green
 xftfont DejaVu Sans:size=9
 minimum_size 200 5
 template0 ${font Mono:size=8}\\1 ${color}
 TEXT
 ${color grey}Uptime:$color $uptime
-Mémoire : ${memperc}% ]] fin
+Memory: ${memperc}% ]] end
 ";
 
     fn converted() -> Conversion {
@@ -275,12 +275,12 @@ Mémoire : ${memperc}% ]] fin
         );
         assert!(
             lua.contains("    double_buffer = true,\n"),
-            "réglage sans valeur = vrai"
+            "setting without value = true"
         );
-        assert!(lua.contains("    default_color = '#00ff00', -- vert\n"));
+        assert!(lua.contains("    default_color = '#00ff00', -- green\n"));
         assert!(lua.contains("    font = 'DejaVu Sans:size=9',\n"));
         assert!(lua.contains("    minimum_width = 200, minimum_height = 5,\n"));
-        assert!(lua.contains("    -- Mon thème\n"));
+        assert!(lua.contains("    -- My theme\n"));
     }
 
     #[test]
@@ -292,9 +292,7 @@ Mémoire : ${memperc}% ]] fin
     #[test]
     fn text_is_kept_verbatim_even_with_closing_brackets() {
         let lua = converted().lua;
-        assert!(
-            lua.contains("conky.text = [=[\n${color grey}Uptime:$color $uptime\nMémoire : ${memperc}% ]] fin\n]=]")
-        );
+        assert!(lua.contains("conky.text = [=[\n${color grey}Uptime:$color $uptime\nMemory: ${memperc}% ]] end\n]=]"));
     }
 
     #[test]

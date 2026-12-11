@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: conky-studio\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 21:29+0100\n"
+"POT-Creation-Date: 2026-12-11 22:26+0100\n"
 "PO-Revision-Date: 2026-12-10 09:09+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: French\n"
@@ -17,11 +17,11 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
-#: crates/cli/src/main.rs:20
+#: crates/cli/src/main.rs:19
 msgid "Name, part of a name or path of the file"
 msgstr "Nom, morceau de nom ou chemin du fichier"
 
-#: crates/cli/src/main.rs:22
+#: crates/cli/src/main.rs:21
 msgid ""
 "Show a theme's preview image, or generate it (the widget is started for a "
 "few seconds if needed)"
@@ -29,70 +29,70 @@ msgstr ""
 "Affiche l'aperçu d'un thème, ou le génère (le widget est lancé quelques "
 "secondes si besoin)"
 
-#: crates/cli/src/main.rs:23
+#: crates/cli/src/main.rs:22
 msgid "Generate a new preview even if one exists"
 msgstr "Génère un nouvel aperçu même s'il en existe un"
 
-#: crates/cli/src/main.rs:24
+#: crates/cli/src/main.rs:23
 msgid "Create a new theme from a template (empty, sidebar, cards, gauges)"
 msgstr ""
 "Crée un nouveau thème à partir d'un modèle (empty, sidebar, cards, gauges)"
 
-#: crates/cli/src/main.rs:25
+#: crates/cli/src/main.rs:24
 msgid "Name of the new theme"
 msgstr "Nom du nouveau thème"
 
-#: crates/cli/src/main.rs:26
+#: crates/cli/src/main.rs:25
 msgid "Template: empty, sidebar, cards or gauges"
 msgstr ""
 "Modèle : empty (vide), sidebar (barre latérale), cards (cartes) ou gauges "
 "(jauges)"
 
-#: crates/cli/src/main.rs:27
+#: crates/cli/src/main.rs:26
 msgid "List the saved versions of a theme, or go back to one"
 msgstr "Liste les versions enregistrées d'un thème, ou revient à l'une d'elles"
 
-#: crates/cli/src/main.rs:28
+#: crates/cli/src/main.rs:27
 msgid "Version to go back to (the current state is kept in the history)"
 msgstr "Version à retrouver (l'état actuel est gardé dans l'historique)"
 
-#: crates/cli/src/main.rs:29
+#: crates/cli/src/main.rs:28
 msgid "Export a theme folder to a zip archive, ready to share"
 msgstr "Exporte le dossier d'un thème dans une archive zip, prête à partager"
 
-#: crates/cli/src/main.rs:30
+#: crates/cli/src/main.rs:29
 msgid "Archive to create (.zip)"
 msgstr "Archive à créer (.zip)"
 
-#: crates/cli/src/main.rs:31
+#: crates/cli/src/main.rs:30
 msgid "Conky theme manager"
 msgstr "Gestionnaire de thèmes Conky"
 
-#: crates/cli/src/main.rs:32
+#: crates/cli/src/main.rs:31
 msgid "Show the detected graphical environment and the chosen backend"
 msgstr "Affiche l'environnement graphique détecté et le backend choisi"
 
-#: crates/cli/src/main.rs:33
+#: crates/cli/src/main.rs:32
 msgid "List installed themes"
 msgstr "Liste les thèmes installés"
 
-#: crates/cli/src/main.rs:34
+#: crates/cli/src/main.rs:33
 msgid "Start a theme with its saved settings (and add it to `restore`)"
 msgstr "Lance un thème avec ses réglages mémorisés (et l'ajoute à `restore`)"
 
-#: crates/cli/src/main.rs:35
+#: crates/cli/src/main.rs:34
 msgid "Show or change a theme's settings (applied if it is running)"
 msgstr "Affiche ou modifie les réglages d'un thème (appliqués s'il tourne)"
 
-#: crates/cli/src/main.rs:36
+#: crates/cli/src/main.rs:35
 msgid "Stop a theme (and remove it from `restore`), or all with --all"
 msgstr "Arrête un thème (et le retire de `restore`), ou tous avec --all"
 
-#: crates/cli/src/main.rs:37
+#: crates/cli/src/main.rs:36
 msgid "Stop every running conky"
 msgstr "Arrête tous les conky en cours"
 
-#: crates/cli/src/main.rs:38
+#: crates/cli/src/main.rs:37
 msgid "Start all enabled widgets with their settings"
 msgstr "Relance tous les widgets actifs avec leurs réglages"
 
@@ -135,7 +135,7 @@ msgstr "Gère le démarrage automatique des widgets à l'ouverture de session"
 msgid "Enable autostart (runs `restore` at every login)"
 msgstr "Active le démarrage automatique (lance `restore` à chaque session)"
 
-#: crates/cli/src/main.rs:48
+#: crates/cli/src/main.rs:49
 msgid ""
 "Method: systemd (user service: GNOME, KDE…) or xdg (.desktop file: Xfce, "
 "MATE, Cinnamon…); detected by default"
@@ -143,15 +143,15 @@ msgstr ""
 "Méthode : systemd (service utilisateur : GNOME, KDE…) ou xdg "
 "(fichier .desktop : Xfce, MATE, Cinnamon…) ; détectée par défaut"
 
-#: crates/cli/src/main.rs:49
+#: crates/cli/src/main.rs:51
 msgid "Disable autostart (running widgets keep running)"
 msgstr "Désactive le démarrage automatique (les widgets en cours continuent)"
 
-#: crates/cli/src/main.rs:50
+#: crates/cli/src/main.rs:52
 msgid "Show the autostart status"
 msgstr "Affiche l'état du démarrage automatique"
 
-#: crates/cli/src/main.rs:51
+#: crates/cli/src/main.rs:54
 msgid ""
 "Display layer: desktop (below windows) or above (always visible, clicks pass "
 "through)"
@@ -159,7 +159,7 @@ msgstr ""
 "Couche d'affichage : desktop (sous les fenêtres) ou above (toujours visible, "
 "les clics passent au travers)"
 
-#: crates/cli/src/main.rs:52
+#: crates/cli/src/main.rs:56
 msgid ""
 "Screen to show the widget on, numbered from 0 (same order as `xrandr --"
 "listmonitors`)"
@@ -167,134 +167,134 @@ msgstr ""
 "Écran où afficher le widget, numéroté à partir de 0 (même ordre que `xrandr "
 "--listmonitors`)"
 
-#: crates/cli/src/main.rs:53
+#: crates/cli/src/main.rs:57
 msgid "Let conky choose the screen (forget --screen)"
 msgstr "Laisse conky choisir l'écran (oublie --screen)"
 
-#: crates/cli/src/main.rs:54
+#: crates/cli/src/main.rs:59
 msgid ""
 "Start the config as is, without adapting it (ignores --layer and --screen)"
 msgstr ""
 "Lance la config telle quelle, sans l'adapter (ignore --layer et --screen)"
 
-#: crates/cli/src/main.rs:55
+#: crates/cli/src/main.rs:60
 msgid "Cancel --raw"
 msgstr "Annule --raw"
 
-#: crates/cli/src/main.rs:56
+#: crates/cli/src/main.rs:61
 msgid "Position of the widget on the screen"
 msgstr "Position du widget à l'écran"
 
-#: crates/cli/src/main.rs:57
+#: crates/cli/src/main.rs:62
 msgid "Horizontal offset from the edge, in pixels"
 msgstr "Décalage horizontal depuis le bord, en pixels"
 
-#: crates/cli/src/main.rs:58
+#: crates/cli/src/main.rs:63
 msgid "Vertical offset from the edge, in pixels"
 msgstr "Décalage vertical depuis le bord, en pixels"
 
-#: crates/cli/src/main.rs:59
+#: crates/cli/src/main.rs:65
 msgid ""
 "Background opacity, from 0 (transparent) to 100 (opaque); text stays opaque"
 msgstr ""
 "Opacité du fond, de 0 (transparent) à 100 (opaque) ; le texte reste opaque"
 
-#: crates/cli/src/main.rs:60
+#: crates/cli/src/main.rs:66
 msgid "Go back to the theme's position and transparency"
 msgstr "Revient à la position et à la transparence du thème"
 
-#: crates/cli/src/main.rs:338
+#: crates/cli/src/main.rs:344
 msgid "Print help"
 msgstr "Affiche l'aide"
 
-#: crates/cli/src/main.rs:339
+#: crates/cli/src/main.rs:345
 msgid "Print version"
 msgstr "Affiche la version"
 
-#: crates/cli/src/main.rs:340
+#: crates/cli/src/main.rs:346
 msgid "Print this message or the help of the given subcommand(s)"
 msgstr "Affiche ce message ou l'aide de la ou des sous-commandes indiquées"
 
-#: crates/cli/src/main.rs:352
+#: crates/cli/src/main.rs:358
 msgid "Commands"
 msgstr "Commandes"
 
-#: crates/cli/src/main.rs:374 crates/gui/src/editor.rs:480
-#: crates/gui/src/editor.rs:496 crates/gui/src/editor.rs:501
-#: crates/gui/src/editor.rs:536 crates/gui/src/editor.rs:677
-#: crates/gui/src/editor.rs:755 crates/gui/src/window/dialogs.rs:70
-#: crates/gui/src/window/mod.rs:291 crates/gui/src/window/mod.rs:316
-#: crates/gui/src/window/mod.rs:392 crates/gui/src/window/mod.rs:578
-#: crates/gui/src/window/mod.rs:599 crates/gui/src/window/theme_card.rs:301
+#: crates/cli/src/main.rs:380 crates/gui/src/editor.rs:512
+#: crates/gui/src/editor.rs:528 crates/gui/src/editor.rs:533
+#: crates/gui/src/editor.rs:568 crates/gui/src/editor.rs:714
+#: crates/gui/src/editor.rs:794 crates/gui/src/window/dialogs.rs:74
+#: crates/gui/src/window/mod.rs:284 crates/gui/src/window/mod.rs:309
+#: crates/gui/src/window/mod.rs:382 crates/gui/src/window/mod.rs:563
+#: crates/gui/src/window/mod.rs:584 crates/gui/src/window/theme_card.rs:301
 #: crates/gui/src/window/theme_card.rs:410
-#: crates/gui/src/window/theme_card.rs:497
-#: crates/gui/src/window/theme_card.rs:533
-#: crates/gui/src/window/theme_card.rs:604
-#: crates/gui/src/window/theme_card.rs:642
+#: crates/gui/src/window/theme_card.rs:486
+#: crates/gui/src/window/theme_card.rs:530
+#: crates/gui/src/window/theme_card.rs:613
+#: crates/gui/src/window/theme_card.rs:662
 #, rust-format
 msgid "Error: {}"
 msgstr "Erreur : {}"
 
-#: crates/cli/src/main.rs:396
+#: crates/cli/src/main.rs:402
 #, rust-format
 msgid "Theme “{}” created: {}"
 msgstr "Thème « {} » créé : {}"
 
-#: crates/cli/src/main.rs:419
+#: crates/cli/src/main.rs:425
 msgid "yes"
 msgstr "oui"
 
-#: crates/cli/src/main.rs:419
+#: crates/cli/src/main.rs:425
 msgid "no"
 msgstr "non"
 
-#: crates/cli/src/main.rs:425
+#: crates/cli/src/main.rs:431
 msgid "raw config"
 msgstr "config brute"
 
-#: crates/cli/src/main.rs:428
+#: crates/cli/src/main.rs:434
 msgid "desktop"
 msgstr "bureau"
 
-#: crates/cli/src/main.rs:429
+#: crates/cli/src/main.rs:435
 msgid "above windows"
 msgstr "premier plan"
 
-#: crates/cli/src/main.rs:433
+#: crates/cli/src/main.rs:439
 #, rust-format
 msgid "screen {}"
 msgstr "écran {}"
 
-#: crates/cli/src/main.rs:442 crates/cli/src/main.rs:443
+#: crates/cli/src/main.rs:448 crates/cli/src/main.rs:449
 msgid "theme"
 msgstr "thème"
 
-#: crates/cli/src/main.rs:441
+#: crates/cli/src/main.rs:447
 #, rust-format
 msgid "offset {}×{}"
 msgstr "décalage {}×{}"
 
-#: crates/cli/src/main.rs:447
+#: crates/cli/src/main.rs:453
 #, rust-format
 msgid "background {} %"
 msgstr "fond {} %"
 
-#: crates/cli/src/main.rs:462
+#: crates/cli/src/main.rs:468
 #, rust-format
 msgid "Session: {}"
 msgstr "Session : {}"
 
-#: crates/cli/src/main.rs:463
+#: crates/cli/src/main.rs:469
 #, rust-format
 msgid "Desktop: {}"
 msgstr "Bureau : {}"
 
-#: crates/cli/src/main.rs:469
+#: crates/cli/src/main.rs:475
 #, rust-format
 msgid "Chosen backend: {}"
 msgstr "Backend choisi : {}"
 
-#: crates/cli/src/main.rs:476
+#: crates/cli/src/main.rs:482
 msgid ""
 "XWayland does not seem to be available (DISPLAY is empty): conky will not be "
 "able to show up."
@@ -302,7 +302,7 @@ msgstr ""
 "XWayland ne semble pas disponible (DISPLAY vide) : conky ne pourra pas "
 "s'afficher."
 
-#: crates/cli/src/main.rs:482
+#: crates/cli/src/main.rs:489
 msgid ""
 "GNOME: with the “desktop” layer, widgets are hidden as soon as a window "
 "covers them. Use `--layer above` to keep them visible."
@@ -310,15 +310,15 @@ msgstr ""
 "GNOME : avec la couche « bureau », les widgets sont cachés dès qu'une "
 "fenêtre les recouvre. Utilise `--layer above` pour les garder visibles."
 
-#: crates/cli/src/main.rs:492
+#: crates/cli/src/main.rs:500
 msgid "No theme found. Folders searched:"
 msgstr "Aucun thème trouvé. Dossiers parcourus :"
 
-#: crates/cli/src/main.rs:513
+#: crates/cli/src/main.rs:521
 msgid "● running   ↻ started by `restore`"
 msgstr "● lancé   ↻ relancé par `restore`"
 
-#: crates/cli/src/main.rs:521
+#: crates/cli/src/main.rs:529
 #, rust-format
 msgid ""
 "“{}” is already running: use `conky-studio set {} ...` to change its settings"
@@ -326,135 +326,135 @@ msgstr ""
 "« {} » est déjà lancé : utilise `conky-studio set {} ...` pour changer ses "
 "réglages"
 
-#: crates/cli/src/main.rs:531
+#: crates/cli/src/main.rs:539
 #, rust-format
 msgid "“{}” started (PID {}, {}, {} backend)"
 msgstr "« {} » lancé (PID {}, {}, backend {})"
 
-#: crates/cli/src/main.rs:538
+#: crates/cli/src/main.rs:546
 #, rust-format
 msgid "log: {}"
 msgstr "journal : {}"
 
-#: crates/cli/src/main.rs:548
+#: crates/cli/src/main.rs:556
 #, rust-format
 msgid "“{}”"
 msgstr "« {} »"
 
-#: crates/cli/src/main.rs:549
+#: crates/cli/src/main.rs:557
 #, rust-format
 msgid "settings: {}"
 msgstr "réglages : {}"
 
-#: crates/cli/src/main.rs:555
+#: crates/cli/src/main.rs:563
 msgid "default position"
 msgstr "position par défaut"
 
-#: crates/cli/src/main.rs:553
+#: crates/cli/src/main.rs:561
 #, rust-format
 msgid "theme: {}, offset {}×{}, background {} %"
 msgstr "thème : {}, décalage {}×{}, fond {} %"
 
-#: crates/cli/src/main.rs:562
+#: crates/cli/src/main.rs:570
 #, rust-format
 msgid "restore: {}"
 msgstr "restore : {}"
 
-#: crates/cli/src/main.rs:563
+#: crates/cli/src/main.rs:571
 #, rust-format
 msgid "running: {}"
 msgstr "lancé : {}"
 
-#: crates/cli/src/main.rs:568
+#: crates/cli/src/main.rs:576
 #, rust-format
 msgid "Settings of “{}”: {}"
 msgstr "Réglages de « {} » : {}"
 
-#: crates/cli/src/main.rs:571
+#: crates/cli/src/main.rs:579
 msgid "applied live (conky reloads its config)"
 msgstr "appliqués à chaud (conky recharge sa config)"
 
-#: crates/cli/src/main.rs:574
+#: crates/cli/src/main.rs:582
 #, rust-format
 msgid "restarted (PID {})"
 msgstr "relancé (PID {})"
 
-#: crates/cli/src/main.rs:583 crates/gui/src/window/mod.rs:290
+#: crates/cli/src/main.rs:591 crates/gui/src/window/mod.rs:283
 #, rust-format
 msgid "{} conky stopped"
 msgid_plural "{} conky stopped"
 msgstr[0] "{} conky arrêté"
 msgstr[1] "{} conky arrêtés"
 
-#: crates/cli/src/main.rs:587
+#: crates/cli/src/main.rs:595
 msgid "give a theme or --all"
 msgstr "indique un thème ou --all"
 
-#: crates/cli/src/main.rs:592
+#: crates/cli/src/main.rs:600
 #, rust-format
 msgid "“{}” was not running"
 msgstr "« {} » n'était pas lancé"
 
-#: crates/cli/src/main.rs:595
+#: crates/cli/src/main.rs:604
 #, rust-format
 msgid "“{}” stopped ({} instance)"
 msgid_plural "“{}” stopped ({} instances)"
 msgstr[0] "« {} » arrêté ({} instance)"
 msgstr[1] "« {} » arrêté ({} instances)"
 
-#: crates/cli/src/main.rs:599
+#: crates/cli/src/main.rs:613
 msgid "it will no longer be started by `restore`"
 msgstr "il ne sera plus relancé par `restore`"
 
-#: crates/cli/src/main.rs:607
+#: crates/cli/src/main.rs:621
 msgid "No widget to start (start one with `conky-studio start`)."
 msgstr "Aucun widget à relancer (lance-en un avec `conky-studio start`)."
 
-#: crates/cli/src/main.rs:612
+#: crates/cli/src/main.rs:628
 #, rust-format
 msgid "“{}” started (PID {}, {})"
 msgstr "« {} » lancé (PID {}, {})"
 
-#: crates/cli/src/main.rs:621
+#: crates/cli/src/main.rs:638
 #, rust-format
 msgid "{} started, {} already running, {} failed"
 msgstr "{} lancé(s), {} déjà en cours, {} en échec"
 
-#: crates/cli/src/main.rs:629
+#: crates/cli/src/main.rs:646
 #, rust-format
 msgid "{} widget could not be started"
 msgid_plural "{} widgets could not be started"
 msgstr[0] "{} widget n'a pas pu être relancé"
 msgstr[1] "{} widgets n'ont pas pu être relancés"
 
-#: crates/cli/src/main.rs:641
+#: crates/cli/src/main.rs:658
 msgid "No conky running."
 msgstr "Aucun conky en cours."
 
-#: crates/cli/src/main.rs:650
+#: crates/cli/src/main.rs:667
 msgid "(default config)"
 msgstr "(config par défaut)"
 
-#: crates/cli/src/main.rs:651
+#: crates/cli/src/main.rs:671
 msgid "external"
 msgstr "externe"
 
-#: crates/cli/src/main.rs:675
+#: crates/cli/src/main.rs:696
 #, rust-format
 msgid "Autostart enabled: {}"
 msgstr "Démarrage automatique activé : {}"
 
-#: crates/cli/src/main.rs:676
+#: crates/cli/src/main.rs:697
 #, rust-format
 msgid "file: {}"
 msgstr "fichier : {}"
 
-#: crates/cli/src/main.rs:677 crates/cli/src/main.rs:727
+#: crates/cli/src/main.rs:698 crates/cli/src/main.rs:753
 #, rust-format
 msgid "program: {}"
 msgstr "programme : {}"
 
-#: crates/cli/src/main.rs:681
+#: crates/cli/src/main.rs:703
 msgid ""
 "This program is a build output (target/ folder): it can disappear with "
 "`cargo clean`. Install conky-studio (./install.sh), then run `conky-studio "
@@ -464,69 +464,69 @@ msgstr ""
 "disparaître avec `cargo clean`. Installe conky-studio (./install.sh), puis "
 "relance `conky-studio autostart enable`."
 
-#: crates/cli/src/main.rs:688
+#: crates/cli/src/main.rs:711
 msgid "No enabled widget yet: start one with `conky-studio start`."
 msgstr ""
 "Aucun widget actif pour l'instant : lance-en un avec `conky-studio start`."
 
-#: crates/cli/src/main.rs:697
+#: crates/cli/src/main.rs:720
 msgid "Autostart was not enabled."
 msgstr "Le démarrage automatique n'était pas activé."
 
-#: crates/cli/src/main.rs:699
+#: crates/cli/src/main.rs:722
 msgid "Autostart disabled"
 msgstr "Démarrage automatique désactivé"
 
-#: crates/cli/src/main.rs:701
+#: crates/cli/src/main.rs:724
 #, rust-format
 msgid "removed: {}"
 msgstr "supprimé : {}"
 
-#: crates/cli/src/main.rs:710 crates/cli/src/main.rs:717
+#: crates/cli/src/main.rs:733 crates/cli/src/main.rs:743
 msgid "Autostart: disabled"
 msgstr "Démarrage automatique : désactivé"
 
-#: crates/cli/src/main.rs:711
+#: crates/cli/src/main.rs:736
 #, rust-format
 msgid "recommended method here: {}"
 msgstr "méthode conseillée ici : {}"
 
-#: crates/cli/src/main.rs:715
+#: crates/cli/src/main.rs:741
 msgid "Autostart: enabled"
 msgstr "Démarrage automatique : activé"
 
-#: crates/cli/src/main.rs:720
+#: crates/cli/src/main.rs:746
 msgid "unknown"
 msgstr "inconnu"
 
-#: crates/cli/src/main.rs:731
+#: crates/cli/src/main.rs:757
 msgid ""
 "This program no longer exists: run `conky-studio autostart enable` again."
 msgstr "Ce programme n'existe plus : relance `conky-studio autostart enable`."
 
-#: crates/cli/src/main.rs:736
+#: crates/cli/src/main.rs:762
 #, rust-format
 msgid "widgets started: {}"
 msgstr "widgets relancés : {}"
 
-#: crates/cli/src/main.rs:742
+#: crates/cli/src/main.rs:770
 #, rust-format
 msgid "Theme “{}” imported into {}"
 msgstr "Thème « {} » importé dans {}"
 
-#: crates/cli/src/main.rs:744
+#: crates/cli/src/main.rs:773
 #, rust-format
 msgid "config: {}"
 msgstr "config : {}"
 
-#: crates/cli/src/main.rs:750
+#: crates/cli/src/main.rs:779
 #, rust-format
 msgid "{} link or special file ignored"
 msgid_plural "{} links or special files ignored"
 msgstr[0] "{} lien ou fichier spécial ignoré"
 msgstr[1] "{} liens ou fichiers spéciaux ignorés"
 
-#: crates/cli/src/main.rs:761 crates/gui/src/window/dialogs.rs:171
+#: crates/cli/src/main.rs:790 crates/gui/src/window/dialogs.rs:178
 #, rust-format
 msgid ""
 "{} path pointing to the author's installation redirected to the theme folder."
@@ -539,45 +539,45 @@ msgstr[1] ""
 "{} chemins vers l'installation de l'auteur redirigés vers le dossier du "
 "thème."
 
-#: crates/cli/src/main.rs:771 crates/gui/src/window/dialogs.rs:229
-#: crates/gui/src/window/theme_card.rs:491
+#: crates/cli/src/main.rs:800 crates/gui/src/window/dialogs.rs:238
+#: crates/gui/src/window/theme_card.rs:480
 #, rust-format
 msgid "{} font installed"
 msgid_plural "{} fonts installed"
 msgstr[0] "{} police installée"
 msgstr[1] "{} polices installées"
 
-#: crates/cli/src/main.rs:777
+#: crates/cli/src/main.rs:806
 #, rust-format
 msgid "{} font provided: run again with --fonts to install it"
 msgid_plural "{} fonts provided: run again with --fonts to install them"
 msgstr[0] "{} police fournie : relance avec --fonts pour l'installer"
 msgstr[1] "{} polices fournies : relance avec --fonts pour les installer"
 
-#: crates/cli/src/main.rs:789 crates/gui/src/window/dialogs.rs:180
+#: crates/cli/src/main.rs:818 crates/gui/src/window/dialogs.rs:187
 msgid ""
 "This theme will run commands once started. Check them before enabling it:"
 msgstr ""
 "Ce thème exécutera des commandes une fois lancé. Vérifie-les avant de "
 "l'activer :"
 
-#: crates/cli/src/main.rs:801 crates/gui/src/window/dialogs.rs:192
+#: crates/cli/src/main.rs:830 crates/gui/src/window/dialogs.rs:204
 #, rust-format
 msgid "… and {} more"
 msgid_plural "… and {} more"
 msgstr[0] "… et {} autre"
 msgstr[1] "… et {} autres"
 
-#: crates/cli/src/main.rs:811
+#: crates/cli/src/main.rs:840
 #, rust-format
 msgid "{} is back to the version of {}"
 msgstr "{} est revenu à la version du {}"
 
-#: crates/cli/src/main.rs:813
+#: crates/cli/src/main.rs:842
 msgid "Widget restarted"
 msgstr "Widget relancé"
 
-#: crates/cli/src/main.rs:819
+#: crates/cli/src/main.rs:850
 msgid ""
 "No saved version yet: versions are kept each time the theme is saved in the "
 "editor."
@@ -585,62 +585,62 @@ msgstr ""
 "Aucune version enregistrée : une version est gardée à chaque enregistrement "
 "du thème dans l'éditeur."
 
-#: crates/cli/src/main.rs:823
+#: crates/cli/src/main.rs:856
 msgid "with layout"
 msgstr "avec disposition"
 
-#: crates/cli/src/main.rs:836 crates/cli/src/main.rs:854
+#: crates/cli/src/main.rs:873 crates/cli/src/main.rs:894
 #, rust-format
 msgid "{} already exists: choose another file"
 msgstr "{} existe déjà : choisis un autre fichier"
 
-#: crates/cli/src/main.rs:839 crates/gui/src/window/theme_card.rs:641
+#: crates/cli/src/main.rs:878 crates/gui/src/window/theme_card.rs:656
 #, rust-format
 msgid "{} file exported to {}"
 msgid_plural "{} files exported to {}"
 msgstr[0] "{} fichier exporté dans {}"
 msgstr[1] "{} fichiers exportés dans {}"
 
-#: crates/cli/src/main.rs:846 crates/gui/src/window/theme_card.rs:748
+#: crates/cli/src/main.rs:886 crates/gui/src/window/theme_card.rs:766
 #, rust-format
 msgid "Theme deleted: {}"
 msgstr "Thème supprimé : {}"
 
-#: crates/cli/src/main.rs:862
+#: crates/cli/src/main.rs:902
 #, rust-format
 msgid "“{}” converted ({} setting) into {}"
 msgid_plural "“{}” converted ({} settings) into {}"
 msgstr[0] "« {} » converti ({} réglage) dans {}"
 msgstr[1] "« {} » converti ({} réglages) dans {}"
 
-#: crates/cli/src/main.rs:876
+#: crates/cli/src/main.rs:916
 #, rust-format
 msgid "“{}” converted to the Lua syntax ({} setting)"
 msgid_plural "“{}” converted to the Lua syntax ({} settings)"
 msgstr[0] "« {} » converti en syntaxe Lua ({} réglage)"
 msgstr[1] "« {} » converti en syntaxe Lua ({} réglages)"
 
-#: crates/cli/src/main.rs:883
+#: crates/cli/src/main.rs:923
 #, rust-format
 msgid "original saved as: {}"
 msgstr "original sauvegardé : {}"
 
-#: crates/cli/src/main.rs:886
+#: crates/cli/src/main.rs:928
 #, rust-format
 msgid "widget restarted with the new config (PID {})"
 msgstr "widget relancé avec la nouvelle config (PID {})"
 
-#: crates/cli/src/main.rs:895
+#: crates/cli/src/main.rs:938
 #, rust-format
 msgid "Preview shipped with the theme: {}"
 msgstr "Aperçu fourni avec le thème : {}"
 
-#: crates/cli/src/main.rs:899
+#: crates/cli/src/main.rs:942
 #, rust-format
 msgid "Generated preview: {}"
 msgstr "Aperçu généré : {}"
 
-#: crates/cli/src/main.rs:904
+#: crates/cli/src/main.rs:947
 #, rust-format
 msgid "Preview generated: {}"
 msgstr "Aperçu généré : {}"
@@ -685,436 +685,436 @@ msgstr "En bas au centre"
 msgid "Bottom right"
 msgstr "En bas à droite"
 
-#: crates/core/src/blocks.rs:118
+#: crates/core/src/blocks.rs:121
 msgid "Label"
 msgstr "Libellé"
 
-#: crates/core/src/blocks.rs:126 crates/core/src/blocks.rs:884
+#: crates/core/src/blocks.rs:129 crates/core/src/blocks.rs:953
 msgid "Text only"
 msgstr "Texte seul"
 
-#: crates/core/src/blocks.rs:127
+#: crates/core/src/blocks.rs:130
 msgid "Text and bar"
 msgstr "Texte et barre"
 
-#: crates/core/src/blocks.rs:130 crates/core/src/blocks.rs:884
+#: crates/core/src/blocks.rs:133 crates/core/src/blocks.rs:954
 msgid "Text and graph"
 msgstr "Texte et graphique"
 
-#: crates/core/src/blocks.rs:134 crates/core/src/blocks.rs:883
-#: crates/gui/src/layout_view/properties.rs:431
+#: crates/core/src/blocks.rs:137 crates/core/src/blocks.rs:951
+#: crates/gui/src/layout_view/properties.rs:473
 msgid "Style"
 msgstr "Style"
 
-#: crates/core/src/blocks.rs:305 crates/core/src/blocks.rs:804
-#: crates/core/src/blocks.rs:1157
+#: crates/core/src/blocks.rs:331 crates/core/src/blocks.rs:872
+#: crates/core/src/blocks.rs:1230
 msgid "CPU"
 msgstr "CPU"
 
-#: crates/core/src/blocks.rs:309 crates/core/src/blocks.rs:333
-#: crates/core/src/blocks.rs:463
+#: crates/core/src/blocks.rs:335 crates/core/src/blocks.rs:359
+#: crates/core/src/blocks.rs:501
 #, rust-format
 msgid "Core {}"
 msgstr "Cœur {}"
 
-#: crates/core/src/blocks.rs:312 crates/core/src/blocks.rs:840
+#: crates/core/src/blocks.rs:338 crates/core/src/blocks.rs:908
 msgid "RAM"
 msgstr "RAM"
 
-#: crates/core/src/blocks.rs:315 crates/core/src/blocks.rs:335
-#: crates/core/src/blocks.rs:479
+#: crates/core/src/blocks.rs:341 crates/core/src/blocks.rs:361
+#: crates/core/src/blocks.rs:513
 msgid "Swap"
 msgstr "Swap"
 
-#: crates/core/src/blocks.rs:321 crates/core/src/blocks.rs:906
-#: crates/core/src/blocks.rs:910 crates/core/src/blocks.rs:911
+#: crates/core/src/blocks.rs:347 crates/core/src/blocks.rs:977
+#: crates/core/src/blocks.rs:981 crates/core/src/blocks.rs:982
 msgid "Battery"
 msgstr "Batterie"
 
-#: crates/core/src/blocks.rs:325 crates/core/src/blocks.rs:451
+#: crates/core/src/blocks.rs:351 crates/core/src/blocks.rs:489
 msgid "Temperature"
 msgstr "Température"
 
-#: crates/core/src/blocks.rs:332 crates/core/src/blocks.rs:800
-#: crates/core/src/blocks.rs:994 crates/core/src/templates.rs:156
+#: crates/core/src/blocks.rs:358 crates/core/src/blocks.rs:868
+#: crates/core/src/blocks.rs:1065 crates/core/src/templates.rs:181
 msgid "Processor"
 msgstr "Processeur"
 
-#: crates/core/src/blocks.rs:334 crates/core/src/blocks.rs:836
-#: crates/core/src/blocks.rs:994 crates/core/src/templates.rs:134
-#: crates/core/src/templates.rs:157
+#: crates/core/src/blocks.rs:360 crates/core/src/blocks.rs:904
+#: crates/core/src/blocks.rs:1065 crates/core/src/templates.rs:149
+#: crates/core/src/templates.rs:187
 msgid "Memory"
 msgstr "Mémoire"
 
-#: crates/core/src/blocks.rs:336
+#: crates/core/src/blocks.rs:365
 #, rust-format
 msgid "Disk {}"
 msgstr "Disque {}"
 
-#: crates/core/src/blocks.rs:337
+#: crates/core/src/blocks.rs:370
 #, rust-format
 msgid "Battery {}"
 msgstr "Batterie {}"
 
-#: crates/core/src/blocks.rs:339
+#: crates/core/src/blocks.rs:373
 msgid "Processor temperature"
 msgstr "Température du processeur"
 
-#: crates/core/src/blocks.rs:436
+#: crates/core/src/blocks.rs:474
 msgid "Kernel"
 msgstr "Noyau"
 
-#: crates/core/src/blocks.rs:438
+#: crates/core/src/blocks.rs:476
 msgid "Uptime"
 msgstr "Allumé depuis"
 
-#: crates/core/src/blocks.rs:446
+#: crates/core/src/blocks.rs:484
 msgid "Frequency"
 msgstr "Fréquence"
 
-#: crates/core/src/blocks.rs:502
+#: crates/core/src/blocks.rs:537
 msgid "Read / write"
 msgstr "Lecture / écriture"
 
-#: crates/core/src/blocks.rs:516
+#: crates/core/src/blocks.rs:557
 msgid "Address"
 msgstr "Adresse"
 
-#: crates/core/src/blocks.rs:518
+#: crates/core/src/blocks.rs:559
 msgid "Down"
 msgstr "Réception"
 
-#: crates/core/src/blocks.rs:522
+#: crates/core/src/blocks.rs:563
 msgid "Up"
 msgstr "Envoi"
 
-#: crates/core/src/blocks.rs:528
+#: crates/core/src/blocks.rs:569
 msgid "Total"
 msgstr "Total"
 
-#: crates/core/src/blocks.rs:547
+#: crates/core/src/blocks.rs:589
 msgid "Remaining"
 msgstr "Restant"
 
-#: crates/core/src/blocks.rs:727
+#: crates/core/src/blocks.rs:795
 msgid "Do not show"
 msgstr "Ne pas afficher"
 
-#: crates/core/src/blocks.rs:735
+#: crates/core/src/blocks.rs:803
 msgid "Section title"
 msgstr "Titre de section"
 
-#: crates/core/src/blocks.rs:736
+#: crates/core/src/blocks.rs:804
 msgid "A colored heading with a line"
 msgstr "Un titre en couleur avec une ligne"
 
-#: crates/core/src/blocks.rs:739 crates/core/src/templates.rs:128
+#: crates/core/src/blocks.rs:807 crates/core/src/templates.rs:143
 msgid "SYSTEM"
 msgstr "SYSTÈME"
 
-#: crates/core/src/blocks.rs:742
+#: crates/core/src/blocks.rs:810
 msgid "Line after the title"
 msgstr "Ligne après le titre"
 
-#: crates/core/src/blocks.rs:752 crates/core/src/templates.rs:121
+#: crates/core/src/blocks.rs:820 crates/core/src/templates.rs:131
 msgid "Clock"
 msgstr "Horloge"
 
-#: crates/core/src/blocks.rs:753
+#: crates/core/src/blocks.rs:821
 msgid "Time in a large font, with the date"
 msgstr "L'heure en grand, avec la date"
 
-#: crates/core/src/blocks.rs:758
+#: crates/core/src/blocks.rs:826
 msgid "Format"
 msgstr "Format"
 
-#: crates/core/src/blocks.rs:767
+#: crates/core/src/blocks.rs:835
 msgid "Size"
 msgstr "Taille"
 
-#: crates/core/src/blocks.rs:773
+#: crates/core/src/blocks.rs:841
 msgid "Show the date"
 msgstr "Afficher la date"
 
-#: crates/core/src/blocks.rs:783 crates/core/src/templates.rs:123
+#: crates/core/src/blocks.rs:851 crates/core/src/templates.rs:138
 msgid "System"
 msgstr "Système"
 
-#: crates/core/src/blocks.rs:784
+#: crates/core/src/blocks.rs:852
 msgid "Computer name, kernel and uptime"
 msgstr "Nom de l'ordinateur, noyau et durée d'allumage"
 
-#: crates/core/src/blocks.rs:787
+#: crates/core/src/blocks.rs:855
 msgid "Host"
 msgstr "Machine"
 
-#: crates/core/src/blocks.rs:790
+#: crates/core/src/blocks.rs:858
 msgid "Show the kernel"
 msgstr "Afficher le noyau"
 
-#: crates/core/src/blocks.rs:801
+#: crates/core/src/blocks.rs:869
 msgid "Total CPU usage, frequency and temperature"
 msgstr "Utilisation totale du processeur, fréquence et température"
 
-#: crates/core/src/blocks.rs:808
+#: crates/core/src/blocks.rs:876
 msgid "Show the frequency"
 msgstr "Afficher la fréquence"
 
-#: crates/core/src/blocks.rs:812
+#: crates/core/src/blocks.rs:880
 msgid "Temperature sensor"
 msgstr "Capteur de température"
 
-#: crates/core/src/blocks.rs:819
+#: crates/core/src/blocks.rs:887
 msgid "Processor cores"
 msgstr "Cœurs du processeur"
 
-#: crates/core/src/blocks.rs:820
+#: crates/core/src/blocks.rs:888
 msgid "Usage of each core"
 msgstr "Utilisation de chaque cœur"
 
-#: crates/core/src/blocks.rs:825
+#: crates/core/src/blocks.rs:893
 msgid "Number of cores"
 msgstr "Nombre de cœurs"
 
-#: crates/core/src/blocks.rs:837
+#: crates/core/src/blocks.rs:905
 msgid "RAM used, and swap"
 msgstr "Mémoire vive utilisée, et swap"
 
-#: crates/core/src/blocks.rs:844
+#: crates/core/src/blocks.rs:912
 msgid "Show the swap"
 msgstr "Afficher le swap"
 
-#: crates/core/src/blocks.rs:854 crates/core/src/blocks.rs:858
-#: crates/core/src/templates.rs:158
+#: crates/core/src/blocks.rs:922 crates/core/src/blocks.rs:926
+#: crates/core/src/templates.rs:189
 msgid "Disk"
 msgstr "Disque"
 
-#: crates/core/src/blocks.rs:855
+#: crates/core/src/blocks.rs:923
 msgid "Space used on a disk, and activity"
 msgstr "Espace utilisé sur un disque, et activité"
 
-#: crates/core/src/blocks.rs:863
+#: crates/core/src/blocks.rs:931
 msgid "Show the disk activity"
 msgstr "Afficher l'activité du disque"
 
-#: crates/core/src/blocks.rs:875 crates/core/src/templates.rs:143
-#: crates/core/src/templates.rs:159
+#: crates/core/src/blocks.rs:943 crates/core/src/templates.rs:159
+#: crates/core/src/templates.rs:196
 msgid "Network"
 msgstr "Réseau"
 
-#: crates/core/src/blocks.rs:876
+#: crates/core/src/blocks.rs:944
 msgid "Download and upload speed of an interface"
 msgstr "Débit de réception et d'envoi d'une interface"
 
-#: crates/core/src/blocks.rs:879
+#: crates/core/src/blocks.rs:947
 msgid "Interface"
 msgstr "Interface"
 
-#: crates/core/src/blocks.rs:880
+#: crates/core/src/blocks.rs:948
 msgid "NETWORK"
 msgstr "RÉSEAU"
 
-#: crates/core/src/blocks.rs:888
+#: crates/core/src/blocks.rs:959
 msgid "Show the IP address"
 msgstr "Afficher l'adresse IP"
 
-#: crates/core/src/blocks.rs:894
+#: crates/core/src/blocks.rs:965
 msgid "Show the totals"
 msgstr "Afficher les totaux"
 
-#: crates/core/src/blocks.rs:907
+#: crates/core/src/blocks.rs:978
 msgid "Charge level and remaining time"
 msgstr "Niveau de charge et autonomie restante"
 
-#: crates/core/src/blocks.rs:915
+#: crates/core/src/blocks.rs:986
 msgid "Show the remaining time"
 msgstr "Afficher l'autonomie restante"
 
-#: crates/core/src/blocks.rs:924 crates/core/src/style.rs:64
+#: crates/core/src/blocks.rs:995 crates/core/src/style.rs:64
 msgid "None"
 msgstr "Aucun"
 
-#: crates/core/src/blocks.rs:929
+#: crates/core/src/blocks.rs:1000
 msgid "Ring gauge"
 msgstr "Jauge circulaire"
 
-#: crates/core/src/blocks.rs:930
+#: crates/core/src/blocks.rs:1001
 msgid "A circular gauge, with an optional inner ring"
 msgstr "Une jauge circulaire, avec un anneau intérieur optionnel"
 
-#: crates/core/src/blocks.rs:933
+#: crates/core/src/blocks.rs:1004
 msgid "Value"
 msgstr "Valeur"
 
-#: crates/core/src/blocks.rs:934
+#: crates/core/src/blocks.rs:1005
 msgid "Inner ring"
 msgstr "Anneau intérieur"
 
-#: crates/core/src/blocks.rs:937
+#: crates/core/src/blocks.rs:1008
 msgid "Shape"
 msgstr "Forme"
 
-#: crates/core/src/blocks.rs:939
+#: crates/core/src/blocks.rs:1010
 msgid "Gauge (270°)"
 msgstr "Jauge (270°)"
 
-#: crates/core/src/blocks.rs:940
+#: crates/core/src/blocks.rs:1011
 msgid "Full circle"
 msgstr "Cercle complet"
 
-#: crates/core/src/blocks.rs:941
+#: crates/core/src/blocks.rs:1012
 msgid "Half circle"
 msgstr "Demi-cercle"
 
-#: crates/core/src/blocks.rs:946 crates/core/src/blocks.rs:1023
+#: crates/core/src/blocks.rs:1017 crates/core/src/blocks.rs:1094
 msgid "Thickness"
 msgstr "Épaisseur"
 
-#: crates/core/src/blocks.rs:952
+#: crates/core/src/blocks.rs:1023
 msgid "Rotation (degrees)"
 msgstr "Rotation (degrés)"
 
-#: crates/core/src/blocks.rs:958
+#: crates/core/src/blocks.rs:1029
 msgid "Rounded ends"
 msgstr "Extrémités arrondies"
 
-#: crates/core/src/blocks.rs:964
+#: crates/core/src/blocks.rs:1035
 msgid "Value in the center"
 msgstr "Valeur au centre"
 
-#: crates/core/src/blocks.rs:970
+#: crates/core/src/blocks.rs:1041
 msgid "Label in the center"
 msgstr "Libellé au centre"
 
-#: crates/core/src/blocks.rs:976
+#: crates/core/src/blocks.rs:1047
 msgid "Label (empty: name of the value)"
 msgstr "Libellé (vide : nom de la valeur)"
 
-#: crates/core/src/blocks.rs:986
+#: crates/core/src/blocks.rs:1057
 msgid "Top processes"
 msgstr "Processus les plus actifs"
 
-#: crates/core/src/blocks.rs:987
+#: crates/core/src/blocks.rs:1058
 msgid "The programs using the most CPU or memory"
 msgstr "Les programmes qui utilisent le plus le processeur ou la mémoire"
 
-#: crates/core/src/blocks.rs:990
+#: crates/core/src/blocks.rs:1061
 msgid "PROCESSES"
 msgstr "PROCESSUS"
 
-#: crates/core/src/blocks.rs:993
+#: crates/core/src/blocks.rs:1064
 msgid "Sort by"
 msgstr "Trier par"
 
-#: crates/core/src/blocks.rs:998
+#: crates/core/src/blocks.rs:1069
 msgid "Number of processes"
 msgstr "Nombre de processus"
 
-#: crates/core/src/blocks.rs:1008
+#: crates/core/src/blocks.rs:1079
 msgid "Separator"
 msgstr "Séparateur"
 
-#: crates/core/src/blocks.rs:1009
+#: crates/core/src/blocks.rs:1080
 msgid "A line or an empty line between two blocks"
 msgstr "Une ligne ou une ligne vide entre deux blocs"
 
-#: crates/core/src/blocks.rs:1014 crates/core/src/blocks.rs:1076
+#: crates/core/src/blocks.rs:1085 crates/core/src/blocks.rs:1147
 msgid "Kind"
 msgstr "Type"
 
-#: crates/core/src/blocks.rs:1016 crates/core/src/style.rs:104
+#: crates/core/src/blocks.rs:1087 crates/core/src/style.rs:114
 msgid "Line"
 msgstr "Ligne"
 
-#: crates/core/src/blocks.rs:1017
+#: crates/core/src/blocks.rs:1088
 msgid "Dotted line"
 msgstr "Ligne pointillée"
 
-#: crates/core/src/blocks.rs:1018
+#: crates/core/src/blocks.rs:1089
 msgid "Empty line"
 msgstr "Ligne vide"
 
-#: crates/core/src/blocks.rs:1033
+#: crates/core/src/blocks.rs:1104
 msgid "Free text"
 msgstr "Texte libre"
 
-#: crates/core/src/blocks.rs:1034
+#: crates/core/src/blocks.rs:1105
 msgid "Any text, with conky variables such as ${cpu} or ${time %H:%M}"
 msgstr ""
 "N'importe quel texte, avec des variables conky comme ${cpu} ou ${time %H:%M}"
 
-#: crates/core/src/blocks.rs:1039
+#: crates/core/src/blocks.rs:1110
 msgid "Text"
 msgstr "Texte"
 
-#: crates/core/src/blocks.rs:1045
+#: crates/core/src/blocks.rs:1116
 msgid "Bold"
 msgstr "Gras"
 
-#: crates/core/src/blocks.rs:1051
+#: crates/core/src/blocks.rs:1122
 msgid "Alignment"
 msgstr "Alignement"
 
-#: crates/core/src/blocks.rs:1053
+#: crates/core/src/blocks.rs:1124
 msgid "Left"
 msgstr "À gauche"
 
-#: crates/core/src/blocks.rs:1054
+#: crates/core/src/blocks.rs:1125
 msgid "Centered"
 msgstr "Centré"
 
-#: crates/core/src/blocks.rs:1055
+#: crates/core/src/blocks.rs:1126
 msgid "Right"
 msgstr "À droite"
 
-#: crates/core/src/blocks.rs:1064
+#: crates/core/src/blocks.rs:1135
 msgid "Custom bar or graph"
 msgstr "Barre ou graphique personnalisé"
 
-#: crates/core/src/blocks.rs:1065
+#: crates/core/src/blocks.rs:1136
 msgid "A bar (value from 0 to 100) or a graph of any conky variable"
 msgstr ""
 "Une barre (valeur de 0 à 100) ou un graphique de n'importe quelle variable "
 "conky"
 
-#: crates/core/src/blocks.rs:1070
+#: crates/core/src/blocks.rs:1141
 msgid "Conky variable"
 msgstr "Variable conky"
 
-#: crates/core/src/blocks.rs:1077
+#: crates/core/src/blocks.rs:1148
 msgid "Bar"
 msgstr "Barre"
 
-#: crates/core/src/blocks.rs:1077
+#: crates/core/src/blocks.rs:1148
 msgid "Graph"
 msgstr "Graphique"
 
-#: crates/core/src/blocks.rs:1081
+#: crates/core/src/blocks.rs:1152
 msgid "Graph maximum (0: automatic)"
 msgstr "Maximum du graphique (0 : automatique)"
 
-#: crates/core/src/blocks.rs:1091
+#: crates/core/src/blocks.rs:1162
 msgid "Image"
 msgstr "Image"
 
-#: crates/core/src/blocks.rs:1092
+#: crates/core/src/blocks.rs:1163
 msgid "A PNG picture"
 msgstr "Une image PNG"
 
-#: crates/core/src/blocks.rs:1097
+#: crates/core/src/blocks.rs:1168
 msgid "PNG file"
 msgstr "Fichier PNG"
 
-#: crates/core/src/blocks.rs:1103 crates/gui/src/layout_view/properties.rs:115
-#: crates/gui/src/layout_view/properties.rs:641
+#: crates/core/src/blocks.rs:1174 crates/gui/src/layout_view/properties.rs:120
+#: crates/gui/src/layout_view/properties.rs:714
 msgid "Height"
 msgstr "Hauteur"
 
-#: crates/core/src/convert.rs:137
+#: crates/core/src/convert.rs:184
 msgid "TEXT line not found"
 msgstr "ligne TEXT introuvable"
 
-#: crates/core/src/convert.rs:174
+#: crates/core/src/convert.rs:221
 #, rust-format
 msgid "the result is not valid Lua ({})"
 msgstr "le résultat n'est pas du Lua valide ({})"
@@ -1124,67 +1124,67 @@ msgstr "le résultat n'est pas du Lua valide ({})"
 msgid "line {}: {}"
 msgstr "ligne {} : {}"
 
-#: crates/core/src/editor.rs:239
+#: crates/core/src/editor.rs:246
 msgid "no conky.config table found (or invalid Lua)"
 msgstr "table conky.config introuvable (ou Lua invalide)"
 
-#: crates/core/src/editor.rs:397
+#: crates/core/src/editor.rs:408
 msgid "the editor needs the Lua syntax: convert the theme first"
 msgstr "l'éditeur a besoin de la syntaxe Lua : convertis d'abord le thème"
 
-#: crates/core/src/error.rs:74
+#: crates/core/src/error.rs:79
 #, rust-format
 msgid "input/output error: {}"
 msgstr "erreur d'entrée/sortie : {}"
 
-#: crates/core/src/error.rs:76
+#: crates/core/src/error.rs:81
 msgid "conky was not found in PATH (install it, e.g. `sudo dnf install conky`)"
 msgstr ""
 "conky est introuvable dans le PATH (installe-le, par exemple avec `sudo dnf "
 "install conky`)"
 
-#: crates/core/src/error.rs:78
+#: crates/core/src/error.rs:83
 #, rust-format
 msgid "no theme matches “{}”"
 msgstr "aucun thème ne correspond à « {} »"
 
-#: crates/core/src/error.rs:80
+#: crates/core/src/error.rs:85
 #, rust-format
 msgid "several themes match “{}”: {}"
 msgstr "plusieurs thèmes correspondent à « {} » : {}"
 
-#: crates/core/src/error.rs:82
+#: crates/core/src/error.rs:87
 #, rust-format
 msgid "theme “{}” is already running"
 msgstr "le thème « {} » est déjà lancé"
 
-#: crates/core/src/error.rs:84
+#: crates/core/src/error.rs:89
 #, rust-format
 msgid "invalid settings file ({}): {}"
 msgstr "fichier de réglages invalide ({}) : {}"
 
-#: crates/core/src/error.rs:86
+#: crates/core/src/error.rs:91
 #, rust-format
 msgid "path not supported for autostart: {}"
 msgstr "chemin non pris en charge pour le démarrage automatique : {}"
 
-#: crates/core/src/error.rs:87
+#: crates/core/src/error.rs:92
 #, rust-format
 msgid "path refused (control character): {}"
 msgstr "chemin refusé (caractère de contrôle) : {}"
 
-#: crates/core/src/error.rs:89
+#: crates/core/src/error.rs:94
 #, rust-format
 msgid "unsafe temporary directory (not yours, shared or a symbolic link): {}"
 msgstr ""
 "dossier temporaire non sûr (pas à toi, partagé ou lien symbolique) : {}"
 
-#: crates/core/src/error.rs:92
+#: crates/core/src/error.rs:97
 #, rust-format
 msgid "systemctl failed: {}"
 msgstr "échec de systemctl : {}"
 
-#: crates/core/src/error.rs:94
+#: crates/core/src/error.rs:99
 #, rust-format
 msgid ""
 "unsupported format: {} (expected zip, tar, tar.gz, tar.bz2, tar.xz, 7z, a "
@@ -1193,12 +1193,12 @@ msgstr ""
 "format non pris en charge : {} (attendu : zip, tar, tar.gz, tar.bz2, tar.xz, "
 "7z, dossier ou config conky)"
 
-#: crates/core/src/error.rs:97
+#: crates/core/src/error.rs:102
 #, rust-format
 msgid "archive refused: dangerous path “{}”"
 msgstr "archive refusée : chemin dangereux « {} »"
 
-#: crates/core/src/error.rs:99
+#: crates/core/src/error.rs:104
 msgid ""
 "archive too large (limits: 256 MiB uncompressed, 64 MiB per file, 20,000 "
 "files)"
@@ -1206,16 +1206,16 @@ msgstr ""
 "archive trop volumineuse (limites : 256 Mio décompressés, 64 Mio par "
 "fichier, 20 000 fichiers)"
 
-#: crates/core/src/error.rs:101
+#: crates/core/src/error.rs:106
 #, rust-format
 msgid "unreadable archive: {}"
 msgstr "archive illisible : {}"
 
-#: crates/core/src/error.rs:102
+#: crates/core/src/error.rs:107
 msgid "no conky configuration found in this theme"
 msgstr "aucune configuration conky trouvée dans ce thème"
 
-#: crates/core/src/error.rs:104
+#: crates/core/src/error.rs:109
 #, rust-format
 msgid ""
 "this theme only contains templates to fill in: its configuration is "
@@ -1226,51 +1226,51 @@ msgstr ""
 "générée par son propre script ({}), que conky-studio ne lance pas. Lance-le, "
 "puis importe à nouveau le dossier."
 
-#: crates/core/src/error.rs:107
+#: crates/core/src/error.rs:112
 #, rust-format
 msgid "conversion failed: {}"
 msgstr "conversion impossible : {}"
 
-#: crates/core/src/error.rs:108
+#: crates/core/src/error.rs:113
 #, rust-format
 msgid "invalid config: {}"
 msgstr "config invalide : {}"
 
-#: crates/core/src/error.rs:109
+#: crates/core/src/error.rs:114
 #, rust-format
 msgid "layout: {}"
 msgstr "disposition : {}"
 
-#: crates/core/src/error.rs:110
+#: crates/core/src/error.rs:115
 #, rust-format
 msgid "Unknown version: {}"
 msgstr "Version inconnue : {}"
 
-#: crates/core/src/error.rs:111
+#: crates/core/src/error.rs:116
 #, rust-format
 msgid "invalid theme name: {}"
 msgstr "nom de thème invalide : {}"
 
-#: crates/core/src/error.rs:112
+#: crates/core/src/error.rs:117
 msgid "Choose a file outside the theme folder"
 msgstr "Choisis un fichier hors du dossier du thème"
 
-#: crates/core/src/error.rs:113
+#: crates/core/src/error.rs:118
 #, rust-format
 msgid "this theme was not imported by conky studio: {}"
 msgstr "ce thème n'a pas été importé par conky studio : {}"
 
-#: crates/core/src/error.rs:114
+#: crates/core/src/error.rs:119
 #, rust-format
 msgid "conky did not stop in time (PID {})"
 msgstr "conky ne s'est pas arrêté à temps (PID {})"
 
-#: crates/core/src/error.rs:115
+#: crates/core/src/error.rs:120
 #, rust-format
 msgid "preview not generated: {}"
 msgstr "aperçu non généré : {}"
 
-#: crates/core/src/error.rs:117
+#: crates/core/src/error.rs:122
 #, rust-format
 msgid "conky stopped right after starting (see the log: {})"
 msgstr "conky s'est arrêté juste après son lancement (voir le journal : {})"
@@ -1289,16 +1289,16 @@ msgstr "script Lua chargé"
 msgid "command run from Lua"
 msgstr "commande lancée depuis Lua"
 
-#: crates/core/src/import.rs:492
+#: crates/core/src/import.rs:488
 msgid "executable script"
 msgstr "script exécutable"
 
-#: crates/core/src/layout.rs:697
+#: crates/core/src/layout.rs:731
 #, rust-format
 msgid "{}: {}"
 msgstr "{} : {}"
 
-#: crates/core/src/layout.rs:716
+#: crates/core/src/layout.rs:755
 #, rust-format
 msgid "lua_load is computed in this theme: add {} to it yourself"
 msgstr "lua_load est calculé dans ce thème : ajoutes-y {} toi-même"
@@ -1324,20 +1324,20 @@ msgstr ""
 "la couche « premier plan » n'est pas encore prise en charge avec le backend "
 "{}"
 
-#: crates/core/src/manager.rs:305
+#: crates/core/src/manager.rs:296
 #, rust-format
 msgid "“{}” already uses the Lua syntax"
 msgstr "« {} » utilise déjà la syntaxe Lua"
 
-#: crates/core/src/preview.rs:79
+#: crates/core/src/preview.rs:86
 msgid "the widget has not drawn anything yet"
 msgstr "le widget n'a encore rien dessiné"
 
-#: crates/core/src/preview.rs:81
+#: crates/core/src/preview.rs:88
 msgid "no cache directory"
 msgstr "pas de dossier de cache"
 
-#: crates/core/src/preview.rs:103
+#: crates/core/src/preview.rs:110
 msgid "the widget window could not be captured"
 msgstr "impossible de capturer la fenêtre du widget"
 
@@ -1349,75 +1349,75 @@ msgstr "Brillant"
 msgid "Glass"
 msgstr "Verre"
 
-#: crates/core/src/style.rs:82
+#: crates/core/src/style.rs:87
 msgid "Flat"
 msgstr "Plat"
 
-#: crates/core/src/style.rs:83
+#: crates/core/src/style.rs:88
 msgid "Rounded"
 msgstr "Arrondi"
 
-#: crates/core/src/style.rs:84 crates/core/src/style.rs:123
+#: crates/core/src/style.rs:89 crates/core/src/style.rs:133
 msgid "Gradient"
 msgstr "Dégradé"
 
-#: crates/core/src/style.rs:85
+#: crates/core/src/style.rs:90
 msgid "Segments (LED)"
 msgstr "Segments (LED)"
 
-#: crates/core/src/style.rs:102
+#: crates/core/src/style.rs:112
 msgid "Filled area"
 msgstr "Aire remplie"
 
-#: crates/core/src/style.rs:103
+#: crates/core/src/style.rs:113
 msgid "Smooth curve"
 msgstr "Courbe lissée"
 
-#: crates/core/src/style.rs:105
+#: crates/core/src/style.rs:115
 msgid "Columns"
 msgstr "Colonnes"
 
-#: crates/core/src/style.rs:122
+#: crates/core/src/style.rs:132
 msgid "Solid"
 msgstr "Plein"
 
-#: crates/core/src/style.rs:124
+#: crates/core/src/style.rs:134
 msgid "Segments"
 msgstr "Segments"
 
-#: crates/core/src/style.rs:233
+#: crates/core/src/style.rs:243
 msgid "GNOME blue"
 msgstr "Bleu GNOME"
 
-#: crates/core/src/style.rs:251
+#: crates/core/src/style.rs:261
 msgid "Ocean"
 msgstr "Océan"
 
-#: crates/core/src/style.rs:269
+#: crates/core/src/style.rs:279
 msgid "Sunset"
 msgstr "Coucher de soleil"
 
-#: crates/core/src/style.rs:287
+#: crates/core/src/style.rs:297
 msgid "Mint"
 msgstr "Menthe"
 
-#: crates/core/src/style.rs:305
+#: crates/core/src/style.rs:315
 msgid "Neon"
 msgstr "Néon"
 
-#: crates/core/src/style.rs:323
+#: crates/core/src/style.rs:333
 msgid "Monochrome"
 msgstr "Monochrome"
 
-#: crates/core/src/style.rs:341
+#: crates/core/src/style.rs:351
 msgid "Dark glass"
 msgstr "Verre sombre"
 
-#: crates/core/src/style.rs:359
+#: crates/core/src/style.rs:369
 msgid "Light glass"
 msgstr "Verre clair"
 
-#: crates/core/src/style.rs:377
+#: crates/core/src/style.rs:387
 msgid "Aqua"
 msgstr "Aqua"
 
@@ -1445,7 +1445,7 @@ msgstr "Cartes"
 msgid "Four cards in a grid: processor, memory, disk, network"
 msgstr "Quatre cartes en grille : processeur, mémoire, disque, réseau"
 
-#: crates/core/src/templates.rs:40 crates/core/src/templates.rs:179
+#: crates/core/src/templates.rs:40 crates/core/src/templates.rs:224
 msgid "Gauges"
 msgstr "Jauges"
 
@@ -1453,11 +1453,11 @@ msgstr "Jauges"
 msgid "A row of ring gauges"
 msgstr "Une rangée de jauges circulaires"
 
-#: crates/core/src/text_import.rs:806
+#: crates/core/src/text_import.rs:836
 msgid "no conky.text = [[ … ]] in this theme"
 msgstr "pas de conky.text = [[ … ]] dans ce thème"
 
-#: crates/core/src/text_import.rs:930
+#: crates/core/src/text_import.rs:986
 #: crates/gui/src/layout_view/properties.rs:9
 msgid "Theme content"
 msgstr "Contenu du thème"
@@ -1466,276 +1466,276 @@ msgstr "Contenu du thème"
 msgid "General"
 msgstr "Général"
 
-#: crates/gui/src/editor.rs:65
+#: crates/gui/src/editor.rs:67
 msgid "Refresh interval (seconds)"
 msgstr "Intervalle de rafraîchissement (secondes)"
 
-#: crates/gui/src/editor.rs:66
+#: crates/gui/src/editor.rs:70
 msgid "Double buffering (no flicker)"
 msgstr "Double tampon (pas de scintillement)"
 
-#: crates/gui/src/editor.rs:67
+#: crates/gui/src/editor.rs:71
 msgid "Text in uppercase"
 msgstr "Texte en majuscules"
 
-#: crates/gui/src/editor.rs:68
+#: crates/gui/src/editor.rs:72
 msgid "Short units (G instead of GiB)"
 msgstr "Unités courtes (G au lieu de Gio)"
 
-#: crates/gui/src/editor.rs:72
+#: crates/gui/src/editor.rs:76
 msgid "Size and margins"
 msgstr "Taille et marges"
 
-#: crates/gui/src/editor.rs:74
+#: crates/gui/src/editor.rs:80
 msgid "Minimum width"
 msgstr "Largeur minimale"
 
-#: crates/gui/src/editor.rs:75
+#: crates/gui/src/editor.rs:85
 msgid "Minimum height"
 msgstr "Hauteur minimale"
 
-#: crates/gui/src/editor.rs:76
+#: crates/gui/src/editor.rs:90
 msgid "Maximum width (0: no limit)"
 msgstr "Largeur maximale (0 : sans limite)"
 
-#: crates/gui/src/editor.rs:77
+#: crates/gui/src/editor.rs:95
 msgid "Inner margin"
 msgstr "Marge intérieure"
 
-#: crates/gui/src/editor.rs:78
+#: crates/gui/src/editor.rs:100
 msgid "Outer margin"
 msgstr "Marge extérieure"
 
-#: crates/gui/src/editor.rs:79
+#: crates/gui/src/editor.rs:103
 msgid "Border width"
 msgstr "Épaisseur de la bordure"
 
-#: crates/gui/src/editor.rs:83
+#: crates/gui/src/editor.rs:107
 msgid "Borders and effects"
 msgstr "Bordures et effets"
 
-#: crates/gui/src/editor.rs:85
+#: crates/gui/src/editor.rs:109
 msgid "Draw a border"
 msgstr "Dessiner une bordure"
 
-#: crates/gui/src/editor.rs:86
+#: crates/gui/src/editor.rs:110
 msgid "Text shadow"
 msgstr "Ombre du texte"
 
-#: crates/gui/src/editor.rs:87
+#: crates/gui/src/editor.rs:111
 msgid "Text outline"
 msgstr "Contour du texte"
 
-#: crates/gui/src/editor.rs:88
+#: crates/gui/src/editor.rs:112
 msgid "Graph borders"
 msgstr "Bordure des graphiques"
 
-#: crates/gui/src/editor.rs:92
+#: crates/gui/src/editor.rs:116
 msgid "Fonts"
 msgstr "Polices"
 
-#: crates/gui/src/editor.rs:94
+#: crates/gui/src/editor.rs:118
 msgid "Main font"
 msgstr "Police principale"
 
-#: crates/gui/src/editor.rs:95
+#: crates/gui/src/editor.rs:119
 msgid "Font 0"
 msgstr "Police 0"
 
-#: crates/gui/src/editor.rs:96
+#: crates/gui/src/editor.rs:120
 msgid "Font 1"
 msgstr "Police 1"
 
-#: crates/gui/src/editor.rs:97
+#: crates/gui/src/editor.rs:121
 msgid "Font 2"
 msgstr "Police 2"
 
-#: crates/gui/src/editor.rs:98
+#: crates/gui/src/editor.rs:122
 msgid "Font 3"
 msgstr "Police 3"
 
-#: crates/gui/src/editor.rs:102
+#: crates/gui/src/editor.rs:126
 msgid "Colors"
 msgstr "Couleurs"
 
-#: crates/gui/src/editor.rs:104
+#: crates/gui/src/editor.rs:128
 msgid "Text color"
 msgstr "Couleur du texte"
 
-#: crates/gui/src/editor.rs:105
+#: crates/gui/src/editor.rs:129
 msgid "Shadow color"
 msgstr "Couleur de l'ombre"
 
-#: crates/gui/src/editor.rs:106
+#: crates/gui/src/editor.rs:130
 msgid "Outline color"
 msgstr "Couleur du contour"
 
-#: crates/gui/src/editor.rs:107
+#: crates/gui/src/editor.rs:131
 msgid "Color 0"
 msgstr "Couleur 0"
 
-#: crates/gui/src/editor.rs:108
+#: crates/gui/src/editor.rs:132
 msgid "Color 1"
 msgstr "Couleur 1"
 
-#: crates/gui/src/editor.rs:109
+#: crates/gui/src/editor.rs:133
 msgid "Color 2"
 msgstr "Couleur 2"
 
-#: crates/gui/src/editor.rs:110
+#: crates/gui/src/editor.rs:134
 msgid "Color 3"
 msgstr "Couleur 3"
 
-#: crates/gui/src/editor.rs:111
+#: crates/gui/src/editor.rs:135
 msgid "Color 4"
 msgstr "Couleur 4"
 
-#: crates/gui/src/editor.rs:112
+#: crates/gui/src/editor.rs:136
 msgid "Color 5"
 msgstr "Couleur 5"
 
-#: crates/gui/src/editor.rs:113
+#: crates/gui/src/editor.rs:137
 msgid "Color 6"
 msgstr "Couleur 6"
 
-#: crates/gui/src/editor.rs:114
+#: crates/gui/src/editor.rs:138
 msgid "Color 7"
 msgstr "Couleur 7"
 
-#: crates/gui/src/editor.rs:115
+#: crates/gui/src/editor.rs:139
 msgid "Color 8"
 msgstr "Couleur 8"
 
-#: crates/gui/src/editor.rs:116
+#: crates/gui/src/editor.rs:140
 msgid "Color 9"
 msgstr "Couleur 9"
 
-#: crates/gui/src/editor.rs:204
+#: crates/gui/src/editor.rs:226
 #, rust-format
 msgid "Could not open the editor: {}"
 msgstr "Impossible d'ouvrir l'éditeur : {}"
 
-#: crates/gui/src/editor.rs:235
+#: crates/gui/src/editor.rs:257
 msgid "conky"
 msgstr "conky"
 
-#: crates/gui/src/editor.rs:294
+#: crates/gui/src/editor.rs:319
 msgid "Settings"
 msgstr "Réglages"
 
-#: crates/gui/src/editor.rs:295
+#: crates/gui/src/editor.rs:325
 msgid "Layout"
 msgstr "Disposition"
 
-#: crates/gui/src/editor.rs:296
+#: crates/gui/src/editor.rs:328
 msgid "Code"
 msgstr "Code"
 
-#: crates/gui/src/editor.rs:303 crates/gui/src/editor.rs:723
+#: crates/gui/src/editor.rs:335 crates/gui/src/editor.rs:760
 msgid "Save"
 msgstr "Enregistrer"
 
-#: crates/gui/src/editor.rs:306
+#: crates/gui/src/editor.rs:338
 msgid "Save the theme (Ctrl+S)"
 msgstr "Enregistrer le thème (Ctrl+S)"
 
-#: crates/gui/src/editor.rs:514
+#: crates/gui/src/editor.rs:546
 #, rust-format
 msgid "{} element created. Check the positions, then save."
 msgid_plural "{} elements created. Check the positions, then save."
 msgstr[0] "{} élément créé. Vérifie les positions, puis enregistre."
 msgstr[1] "{} éléments créés. Vérifie les positions, puis enregistre."
 
-#: crates/gui/src/editor.rs:522
+#: crates/gui/src/editor.rs:554
 #, rust-format
 msgid "{} image that is not a PNG stays in the code."
 msgid_plural "{} images that are not PNG stay in the code."
 msgstr[0] "{} image qui n'est pas en PNG reste dans le code."
 msgstr[1] "{} images qui ne sont pas en PNG restent dans le code."
 
-#: crates/gui/src/editor.rs:537
+#: crates/gui/src/editor.rs:569
 msgid "Widget placed in the top-left corner (saved with the theme)"
 msgstr "Widget placé dans le coin haut-gauche (enregistré avec le thème)"
 
-#: crates/gui/src/editor.rs:575
+#: crates/gui/src/editor.rs:612
 #, rust-format
 msgid "Editing “{}”"
 msgstr "Édition de « {} »"
 
-#: crates/gui/src/editor.rs:611
+#: crates/gui/src/editor.rs:648
 msgid "This theme is read-only: changes show live but cannot be saved."
 msgstr ""
 "Ce thème est en lecture seule : les modifications s'affichent en direct mais "
 "ne peuvent pas être enregistrées."
 
-#: crates/gui/src/editor.rs:612
+#: crates/gui/src/editor.rs:649
 msgid "Create an editable copy"
 msgstr "Créer une copie modifiable"
 
-#: crates/gui/src/editor.rs:635
+#: crates/gui/src/editor.rs:672
 #, rust-format
 msgid "Syntax error, line {}: {}"
 msgstr "Erreur de syntaxe, ligne {} : {}"
 
-#: crates/gui/src/editor.rs:636
+#: crates/gui/src/editor.rs:673
 msgid "Go to the line"
 msgstr "Aller à la ligne"
 
-#: crates/gui/src/editor.rs:661
+#: crates/gui/src/editor.rs:698
 #, rust-format
 msgid "The widget stopped: {}"
 msgstr "Le widget s'est arrêté : {}"
 
-#: crates/gui/src/editor.rs:662
+#: crates/gui/src/editor.rs:699
 msgid "Restart"
 msgstr "Relancer"
 
-#: crates/gui/src/editor.rs:666
+#: crates/gui/src/editor.rs:703
 #, rust-format
 msgid "conky: {}"
 msgstr "conky : {}"
 
-#: crates/gui/src/editor.rs:709
+#: crates/gui/src/editor.rs:746
 msgid "Theme saved"
 msgstr "Thème enregistré"
 
-#: crates/gui/src/editor.rs:710
+#: crates/gui/src/editor.rs:747
 #, rust-format
 msgid "Theme saved, but the previous version was not kept: {}"
 msgstr "Thème enregistré, mais la version précédente n'a pas été gardée : {}"
 
-#: crates/gui/src/editor.rs:711
+#: crates/gui/src/editor.rs:748
 #, rust-format
 msgid "Not saved: {}"
 msgstr "Non enregistré : {}"
 
-#: crates/gui/src/editor.rs:718
+#: crates/gui/src/editor.rs:755
 msgid "Save the changes?"
 msgstr "Enregistrer les modifications ?"
 
-#: crates/gui/src/editor.rs:719
+#: crates/gui/src/editor.rs:756
 msgid "Unsaved changes will be lost."
 msgstr "Les modifications non enregistrées seront perdues."
 
-#: crates/gui/src/editor.rs:721 crates/gui/src/window/dialogs.rs:42
-#: crates/gui/src/window/theme_card.rs:731
+#: crates/gui/src/editor.rs:758 crates/gui/src/window/dialogs.rs:46
+#: crates/gui/src/window/theme_card.rs:749
 msgid "Cancel"
 msgstr "Annuler"
 
-#: crates/gui/src/editor.rs:722
+#: crates/gui/src/editor.rs:759
 msgid "Discard"
 msgstr "Abandonner"
 
-#: crates/gui/src/editor.rs:783
+#: crates/gui/src/editor.rs:822
 #, rust-format
 msgid "Copy failed: {}"
 msgstr "Copie impossible : {}"
 
-#: crates/gui/src/editor.rs:808
+#: crates/gui/src/editor.rs:847
 msgid "Settings unavailable"
 msgstr "Réglages indisponibles"
 
-#: crates/gui/src/editor.rs:810
+#: crates/gui/src/editor.rs:849
 msgid ""
 "No conky.config table found, or the code has a syntax error: fix it in the "
 "Code tab."
@@ -1743,57 +1743,57 @@ msgstr ""
 "Table conky.config introuvable, ou erreur de syntaxe dans le code : corrige-"
 "la dans l'onglet Code."
 
-#: crates/gui/src/editor.rs:835
+#: crates/gui/src/editor.rs:875
 msgid "Set by the theme"
 msgstr "Défini par le thème"
 
-#: crates/gui/src/editor.rs:835
+#: crates/gui/src/editor.rs:877
 msgid "conky default"
 msgstr "Valeur par défaut de conky"
 
-#: crates/gui/src/editor.rs:842
+#: crates/gui/src/editor.rs:885
 #, rust-format
 msgid "Computed value: {}"
 msgstr "Valeur calculée : {}"
 
-#: crates/gui/src/editor.rs:853
+#: crates/gui/src/editor.rs:896
 msgid "Back to the conky default"
 msgstr "Revenir à la valeur par défaut de conky"
 
-#: crates/gui/src/layout_view/mod.rs:127
+#: crates/gui/src/layout_view/mod.rs:126
 msgid "Undo (Ctrl+Z)"
 msgstr "Annuler (Ctrl+Z)"
 
-#: crates/gui/src/layout_view/mod.rs:132
+#: crates/gui/src/layout_view/mod.rs:131
 msgid "Redo (Ctrl+Shift+Z)"
 msgstr "Rétablir (Ctrl+Maj+Z)"
 
-#: crates/gui/src/layout_view/mod.rs:367
+#: crates/gui/src/layout_view/mod.rs:372
 #, rust-format
 msgid "{} block resized to fit the frame"
 msgid_plural "{} blocks resized to fit the frame"
 msgstr[0] "{} bloc redimensionné pour tenir dans le cadre"
 msgstr[1] "{} blocs redimensionnés pour tenir dans le cadre"
 
-#: crates/gui/src/layout_view/mod.rs:375
+#: crates/gui/src/layout_view/mod.rs:380
 #, rust-format
 msgid "{} element adjusted to fit its block"
 msgid_plural "{} elements adjusted to fit their block"
 msgstr[0] "{} élément ajusté pour tenir dans son bloc"
 msgstr[1] "{} éléments ajustés pour tenir dans leur bloc"
 
-#: crates/gui/src/layout_view/mod.rs:383
+#: crates/gui/src/layout_view/mod.rs:388
 #, rust-format
 msgid "{} element is taller than its block and overflows"
 msgid_plural "{} elements are taller than their block and overflow"
 msgstr[0] "{} élément est plus haut que son bloc et dépasse"
 msgstr[1] "{} éléments sont plus hauts que leur bloc et dépassent"
 
-#: crates/gui/src/layout_view/mod.rs:439
+#: crates/gui/src/layout_view/mod.rs:448
 msgid "Add a block, then elements inside it"
 msgstr "Ajoute un bloc, puis des éléments dedans"
 
-#: crates/gui/src/layout_view/mod.rs:688
+#: crates/gui/src/layout_view/mod.rs:709
 #, rust-format
 msgid "Block {}"
 msgstr "Bloc {}"
@@ -1830,7 +1830,7 @@ msgid "Remove (Delete)"
 msgstr "Supprimer (Suppr)"
 
 #: crates/gui/src/layout_view/properties.rs:83
-#: crates/gui/src/layout_view/properties.rs:590
+#: crates/gui/src/layout_view/properties.rs:663
 msgid "Block"
 msgstr "Bloc"
 
@@ -1844,248 +1844,248 @@ msgstr ""
 "transparent laisse voir le fond du widget lui-même : mets l'opacité du "
 "widget à 0 dans la fenêtre principale pour voir le bureau au travers."
 
-#: crates/gui/src/layout_view/properties.rs:90
-#: crates/gui/src/window/dialogs.rs:13
+#: crates/gui/src/layout_view/properties.rs:91
+#: crates/gui/src/window/dialogs.rs:15
 msgid "Name"
 msgstr "Nom"
 
-#: crates/gui/src/layout_view/properties.rs:112
-#: crates/gui/src/layout_view/properties.rs:278
+#: crates/gui/src/layout_view/properties.rs:115
+#: crates/gui/src/layout_view/properties.rs:299
 msgid "Position X"
 msgstr "Position X"
 
-#: crates/gui/src/layout_view/properties.rs:113
-#: crates/gui/src/layout_view/properties.rs:279
+#: crates/gui/src/layout_view/properties.rs:116
+#: crates/gui/src/layout_view/properties.rs:300
 msgid "Position Y"
 msgstr "Position Y"
 
-#: crates/gui/src/layout_view/properties.rs:114
-#: crates/gui/src/layout_view/properties.rs:280
-#: crates/gui/src/layout_view/properties.rs:641
+#: crates/gui/src/layout_view/properties.rs:117
+#: crates/gui/src/layout_view/properties.rs:301
+#: crates/gui/src/layout_view/properties.rs:714
 msgid "Width"
 msgstr "Largeur"
 
-#: crates/gui/src/layout_view/properties.rs:118
+#: crates/gui/src/layout_view/properties.rs:126
 msgid "Width in the frame"
 msgstr "Largeur dans le cadre"
 
-#: crates/gui/src/layout_view/properties.rs:118
+#: crates/gui/src/layout_view/properties.rs:128
 msgid "Height in the frame"
 msgstr "Hauteur dans le cadre"
 
-#: crates/gui/src/layout_view/properties.rs:139
+#: crates/gui/src/layout_view/properties.rs:150
 msgid "Border thickness"
 msgstr "Épaisseur de la bordure"
 
-#: crates/gui/src/layout_view/properties.rs:140
+#: crates/gui/src/layout_view/properties.rs:153
 msgid "Corner radius"
 msgstr "Arrondi des coins"
 
-#: crates/gui/src/layout_view/properties.rs:179
+#: crates/gui/src/layout_view/properties.rs:193
 msgid "Background"
 msgstr "Fond"
 
-#: crates/gui/src/layout_view/properties.rs:179
-#: crates/gui/src/window/theme_card.rs:266
+#: crates/gui/src/layout_view/properties.rs:193
+#: crates/gui/src/window/theme_card.rs:264
 msgid "Background opacity"
 msgstr "Opacité du fond"
 
-#: crates/gui/src/layout_view/properties.rs:180
+#: crates/gui/src/layout_view/properties.rs:196
 msgid "Border"
 msgstr "Bordure"
 
-#: crates/gui/src/layout_view/properties.rs:180
+#: crates/gui/src/layout_view/properties.rs:196
 msgid "Border opacity"
 msgstr "Opacité de la bordure"
 
-#: crates/gui/src/layout_view/properties.rs:186
+#: crates/gui/src/layout_view/properties.rs:202
 msgid "Effect"
 msgstr "Effet"
 
-#: crates/gui/src/layout_view/properties.rs:187
+#: crates/gui/src/layout_view/properties.rs:203
 msgid "Glossy highlight or glass edge, drawn over the background"
 msgstr "Reflet brillant ou bord de verre, dessiné par-dessus le fond"
 
-#: crates/gui/src/layout_view/properties.rs:202
+#: crates/gui/src/layout_view/properties.rs:218
 msgid "Effect strength"
 msgstr "Intensité de l'effet"
 
-#: crates/gui/src/layout_view/properties.rs:211
+#: crates/gui/src/layout_view/properties.rs:227
 msgid "Look of the block"
 msgstr "Ambiance du bloc"
 
-#: crates/gui/src/layout_view/properties.rs:212
+#: crates/gui/src/layout_view/properties.rs:228
 msgid "The block and all its elements"
 msgstr "Le bloc et tous ses éléments"
 
-#: crates/gui/src/layout_view/properties.rs:213
-#: crates/gui/src/layout_view/properties.rs:437
-#: crates/gui/src/layout_view/properties.rs:711
+#: crates/gui/src/layout_view/properties.rs:229
+#: crates/gui/src/layout_view/properties.rs:479
+#: crates/gui/src/layout_view/properties.rs:784
 msgid "Apply"
 msgstr "Appliquer"
 
-#: crates/gui/src/layout_view/properties.rs:225
-#: crates/gui/src/layout_view/properties.rs:724
+#: crates/gui/src/layout_view/properties.rs:242
+#: crates/gui/src/layout_view/properties.rs:798
 msgid "Fit"
 msgstr "Ajuster"
 
-#: crates/gui/src/layout_view/properties.rs:226
+#: crates/gui/src/layout_view/properties.rs:246
 msgid "Fit the block to its elements"
 msgstr "Ajuster le bloc à ses éléments"
 
-#: crates/gui/src/layout_view/properties.rs:252
+#: crates/gui/src/layout_view/properties.rs:273
 #, rust-format
 msgid "In “{}”; positions are relative to the block."
 msgstr "Dans « {} » ; les positions sont relatives au bloc."
 
-#: crates/gui/src/layout_view/properties.rs:256
+#: crates/gui/src/layout_view/properties.rs:277
 msgid "Select its block"
 msgstr "Sélectionner son bloc"
 
-#: crates/gui/src/layout_view/properties.rs:283
+#: crates/gui/src/layout_view/properties.rs:306
 msgid "Width in the block"
 msgstr "Largeur dans le bloc"
 
-#: crates/gui/src/layout_view/properties.rs:284
+#: crates/gui/src/layout_view/properties.rs:307
 msgid "Inside its 10 px margins"
 msgstr "À l'intérieur de ses marges de 10 px"
 
-#: crates/gui/src/layout_view/properties.rs:299
+#: crates/gui/src/layout_view/properties.rs:328
 msgid "Text size (pixels)"
 msgstr "Taille du texte (pixels)"
 
-#: crates/gui/src/layout_view/properties.rs:301
+#: crates/gui/src/layout_view/properties.rs:330
 msgid "Font"
 msgstr "Police"
 
-#: crates/gui/src/layout_view/properties.rs:324
+#: crates/gui/src/layout_view/properties.rs:355
 msgid "Value color"
 msgstr "Couleur des valeurs"
 
-#: crates/gui/src/layout_view/properties.rs:325
+#: crates/gui/src/layout_view/properties.rs:356
 msgid "Label color"
 msgstr "Couleur du libellé"
 
-#: crates/gui/src/layout_view/properties.rs:326
+#: crates/gui/src/layout_view/properties.rs:357
 msgid "Bars and lines color"
 msgstr "Couleur des barres et traits"
 
-#: crates/gui/src/layout_view/properties.rs:329
+#: crates/gui/src/layout_view/properties.rs:360
 msgid "Values aligned right"
 msgstr "Valeurs alignées à droite"
 
-#: crates/gui/src/layout_view/properties.rs:435
+#: crates/gui/src/layout_view/properties.rs:477
 msgid "Look"
 msgstr "Ambiance"
 
-#: crates/gui/src/layout_view/properties.rs:436
+#: crates/gui/src/layout_view/properties.rs:478
 msgid "Colors and styles in one click"
 msgstr "Couleurs et styles en un clic"
 
-#: crates/gui/src/layout_view/properties.rs:451
+#: crates/gui/src/layout_view/properties.rs:494
 msgid "Second color (gradients)"
 msgstr "Seconde couleur (dégradés)"
 
-#: crates/gui/src/layout_view/properties.rs:489
+#: crates/gui/src/layout_view/properties.rs:535
 msgid "Bars"
 msgstr "Barres"
 
-#: crates/gui/src/layout_view/properties.rs:494
+#: crates/gui/src/layout_view/properties.rs:540
 msgid "Bar height (0: automatic)"
 msgstr "Hauteur des barres (0 : automatique)"
 
-#: crates/gui/src/layout_view/properties.rs:498
+#: crates/gui/src/layout_view/properties.rs:546
 msgid "Graphs"
 msgstr "Graphiques"
 
-#: crates/gui/src/layout_view/properties.rs:503
+#: crates/gui/src/layout_view/properties.rs:552
 msgid "Graph height (0: automatic)"
 msgstr "Hauteur des graphiques (0 : automatique)"
 
-#: crates/gui/src/layout_view/properties.rs:507
+#: crates/gui/src/layout_view/properties.rs:561
 msgid "Gauge"
 msgstr "Jauge"
 
-#: crates/gui/src/layout_view/properties.rs:514
+#: crates/gui/src/layout_view/properties.rs:568
 msgid "Number of segments"
 msgstr "Nombre de segments"
 
-#: crates/gui/src/layout_view/properties.rs:531
+#: crates/gui/src/layout_view/properties.rs:592
 msgid "Glow"
 msgstr "Halo lumineux"
 
-#: crates/gui/src/layout_view/properties.rs:531
+#: crates/gui/src/layout_view/properties.rs:593
 msgid "A soft halo around bars, graphs and gauges"
 msgstr "Un halo doux autour des barres, graphiques et jauges"
 
-#: crates/gui/src/layout_view/properties.rs:534
+#: crates/gui/src/layout_view/properties.rs:600
 msgid "Glossy highlight"
 msgstr "Reflet brillant"
 
-#: crates/gui/src/layout_view/properties.rs:535
+#: crates/gui/src/layout_view/properties.rs:601
 msgid "A light reflection on bars and gauges"
 msgstr "Un reflet clair sur les barres et les jauges"
 
-#: crates/gui/src/layout_view/properties.rs:542
+#: crates/gui/src/layout_view/properties.rs:608
 msgid "Color by level"
 msgstr "Couleur selon le niveau"
 
-#: crates/gui/src/layout_view/properties.rs:543
+#: crates/gui/src/layout_view/properties.rs:609
 msgid "Warning, then alert color above the thresholds"
 msgstr "Couleur d'attention, puis d'alerte au-delà des seuils"
 
-#: crates/gui/src/layout_view/properties.rs:549
+#: crates/gui/src/layout_view/properties.rs:615
 msgid "Warning above (%)"
 msgstr "Attention au-delà de (%)"
 
-#: crates/gui/src/layout_view/properties.rs:551
+#: crates/gui/src/layout_view/properties.rs:619
 msgid "Warning color"
 msgstr "Couleur d'attention"
 
-#: crates/gui/src/layout_view/properties.rs:556
+#: crates/gui/src/layout_view/properties.rs:624
 msgid "Alert above (%)"
 msgstr "Alerte au-delà de (%)"
 
-#: crates/gui/src/layout_view/properties.rs:558
+#: crates/gui/src/layout_view/properties.rs:628
 msgid "Alert color"
 msgstr "Couleur d'alerte"
 
-#: crates/gui/src/layout_view/properties.rs:577
+#: crates/gui/src/layout_view/properties.rs:647
 msgid "Add"
 msgstr "Ajouter"
 
-#: crates/gui/src/layout_view/properties.rs:579
+#: crates/gui/src/layout_view/properties.rs:650
 #, rust-format
 msgid "Elements are added to the block “{}”: select another block to fill it."
 msgstr ""
 "Les éléments sont ajoutés au bloc « {} » : sélectionne un autre bloc pour le "
 "remplir."
 
-#: crates/gui/src/layout_view/properties.rs:580
+#: crates/gui/src/layout_view/properties.rs:653
 msgid "A first block is created with the first element."
 msgstr "Un premier bloc est créé avec le premier élément."
 
-#: crates/gui/src/layout_view/properties.rs:585
+#: crates/gui/src/layout_view/properties.rs:658
 msgid "New block"
 msgstr "Nouveau bloc"
 
-#: crates/gui/src/layout_view/properties.rs:591
+#: crates/gui/src/layout_view/properties.rs:664
 msgid "A frame with a background, to group elements"
 msgstr "Un cadre avec un fond, pour regrouper des éléments"
 
-#: crates/gui/src/layout_view/properties.rs:604
+#: crates/gui/src/layout_view/properties.rs:677
 msgid "Elements"
 msgstr "Éléments"
 
-#: crates/gui/src/layout_view/properties.rs:605
+#: crates/gui/src/layout_view/properties.rs:678
 msgid "Clock, processor, memory, network…"
 msgstr "Horloge, processeur, mémoire, réseau…"
 
-#: crates/gui/src/layout_view/properties.rs:632
+#: crates/gui/src/layout_view/properties.rs:705
 msgid "Widget frame"
 msgstr "Cadre du widget"
 
-#: crates/gui/src/layout_view/properties.rs:634
+#: crates/gui/src/layout_view/properties.rs:707
 msgid ""
 "Drag blocks and elements with the mouse. Arrow keys move the selection by "
 "one pixel, Delete removes it."
@@ -2093,28 +2093,28 @@ msgstr ""
 "Glisse les blocs et les éléments à la souris. Les flèches déplacent la "
 "sélection d'un pixel, Suppr la retire."
 
-#: crates/gui/src/layout_view/properties.rs:662
+#: crates/gui/src/layout_view/properties.rs:735
 msgid "Screen width"
 msgstr "Largeur de l'écran"
 
-#: crates/gui/src/layout_view/properties.rs:664
+#: crates/gui/src/layout_view/properties.rs:737
 msgid "Screen height"
 msgstr "Hauteur de l'écran"
 
-#: crates/gui/src/layout_view/properties.rs:667
+#: crates/gui/src/layout_view/properties.rs:740
 #, rust-format
 msgid "{} px usable"
 msgstr "{} px utilisables"
 
-#: crates/gui/src/layout_view/properties.rs:684
+#: crates/gui/src/layout_view/properties.rs:757
 msgid "Full screen"
 msgstr "Plein écran"
 
-#: crates/gui/src/layout_view/properties.rs:688
+#: crates/gui/src/layout_view/properties.rs:761
 msgid "Whole screen"
 msgstr "Tout l'écran"
 
-#: crates/gui/src/layout_view/properties.rs:689
+#: crates/gui/src/layout_view/properties.rs:762
 msgid ""
 "Fills the usable area of the screen (below the top bar) and places the "
 "widget in its top-left corner"
@@ -2122,35 +2122,35 @@ msgstr ""
 "Occupe la zone utilisable de l'écran (sous la barre du haut) et place le "
 "widget dans son coin haut-gauche"
 
-#: crates/gui/src/layout_view/properties.rs:709
+#: crates/gui/src/layout_view/properties.rs:782
 msgid "Look of the whole layout"
 msgstr "Ambiance de toute la disposition"
 
-#: crates/gui/src/layout_view/properties.rs:710
+#: crates/gui/src/layout_view/properties.rs:783
 msgid "Blocks and all their elements"
 msgstr "Les blocs et tous leurs éléments"
 
-#: crates/gui/src/layout_view/properties.rs:725
+#: crates/gui/src/layout_view/properties.rs:802
 msgid "Fit the frame to the blocks"
 msgstr "Ajuster le cadre aux blocs"
 
-#: crates/gui/src/layout_view/widgets.rs:33
+#: crates/gui/src/layout_view/widgets.rs:34
 msgid "full"
 msgstr "plein"
 
-#: crates/gui/src/preview.rs:118
+#: crates/gui/src/preview.rs:116
 msgid "Place with the mouse"
 msgstr "Placer à la souris"
 
-#: crates/gui/src/preview.rs:261
+#: crates/gui/src/preview.rs:253
 msgid "Preview unavailable: no X server (XWayland) reachable."
 msgstr "Aperçu indisponible : pas de serveur X (XWayland) accessible."
 
-#: crates/gui/src/preview.rs:262
+#: crates/gui/src/preview.rs:254
 msgid "Start the widget to place it with the mouse."
 msgstr "Lance le widget pour le placer à la souris."
 
-#: crates/gui/src/preview.rs:264
+#: crates/gui/src/preview.rs:255
 msgid ""
 "Drag the blue rectangle: the widget moves on screen. Offsets are counted "
 "from the edge chosen in “Position”."
@@ -2158,7 +2158,7 @@ msgstr ""
 "Fais glisser le rectangle bleu : le widget se déplace à l'écran. Les "
 "décalages se comptent depuis le bord choisi dans « Position »."
 
-#: crates/gui/src/window/dialogs.rs:10
+#: crates/gui/src/window/dialogs.rs:9
 msgid "New theme"
 msgstr "Nouveau thème"
 
@@ -2167,50 +2167,50 @@ msgid "The theme is created in your themes folder and opens in the editor."
 msgstr ""
 "Le thème est créé dans ton dossier de thèmes et s'ouvre dans l'éditeur."
 
-#: crates/gui/src/window/dialogs.rs:13
+#: crates/gui/src/window/dialogs.rs:16
 msgid "My theme"
 msgstr "Mon thème"
 
-#: crates/gui/src/window/dialogs.rs:16
+#: crates/gui/src/window/dialogs.rs:20
 msgid "Start from"
 msgstr "Partir de"
 
-#: crates/gui/src/window/dialogs.rs:43
+#: crates/gui/src/window/dialogs.rs:47
 msgid "Create"
 msgstr "Créer"
 
-#: crates/gui/src/window/dialogs.rs:105
+#: crates/gui/src/window/dialogs.rs:109
 msgid "Conky themes (archives and configs)"
 msgstr "Thèmes conky (archives et configs)"
 
-#: crates/gui/src/window/dialogs.rs:110
+#: crates/gui/src/window/dialogs.rs:116
 msgid "All files"
 msgstr "Tous les fichiers"
 
-#: crates/gui/src/window/dialogs.rs:118
+#: crates/gui/src/window/dialogs.rs:124
 msgid "Import a conky theme"
 msgstr "Importer un thème conky"
 
-#: crates/gui/src/window/dialogs.rs:149
+#: crates/gui/src/window/dialogs.rs:156
 #, rust-format
 msgid "Import failed: {}"
 msgstr "Import impossible : {}"
 
-#: crates/gui/src/window/dialogs.rs:158
+#: crates/gui/src/window/dialogs.rs:165
 #, rust-format
 msgid "{} configuration found."
 msgid_plural "{} configurations found."
 msgstr[0] "{} configuration trouvée."
 msgstr[1] "{} configurations trouvées."
 
-#: crates/gui/src/window/dialogs.rs:162
+#: crates/gui/src/window/dialogs.rs:169
 #, rust-format
 msgid "{} link or special file ignored for safety."
 msgid_plural "{} links or special files ignored for safety."
 msgstr[0] "{} lien ou fichier spécial ignoré par sécurité."
 msgstr[1] "{} liens ou fichiers spéciaux ignorés par sécurité."
 
-#: crates/gui/src/window/dialogs.rs:199
+#: crates/gui/src/window/dialogs.rs:211
 #, rust-format
 msgid "The theme provides {} font, often needed to display it properly."
 msgid_plural ""
@@ -2218,126 +2218,126 @@ msgid_plural ""
 msgstr[0] "Le thème fournit {} police, souvent nécessaire à son affichage."
 msgstr[1] "Le thème fournit {} polices, souvent nécessaires à son affichage."
 
-#: crates/gui/src/window/dialogs.rs:207
+#: crates/gui/src/window/dialogs.rs:218
 #, rust-format
 msgid "Theme “{}” imported"
 msgstr "Thème « {} » importé"
 
-#: crates/gui/src/window/dialogs.rs:211
+#: crates/gui/src/window/dialogs.rs:220
 msgid "Install the fonts"
 msgstr "Installer les polices"
 
-#: crates/gui/src/window/dialogs.rs:214 crates/gui/src/window/theme_card.rs:577
+#: crates/gui/src/window/dialogs.rs:223 crates/gui/src/window/theme_card.rs:576
 msgid "Close"
 msgstr "Fermer"
 
-#: crates/gui/src/window/dialogs.rs:230
+#: crates/gui/src/window/dialogs.rs:239
 #, rust-format
 msgid "Fonts not installed: {}"
 msgstr "Polices non installées : {}"
 
-#: crates/gui/src/window/mod.rs:60
+#: crates/gui/src/window/mod.rs:56
 msgid "On the desktop"
 msgstr "Sur le bureau"
 
-#: crates/gui/src/window/mod.rs:61
+#: crates/gui/src/window/mod.rs:57
 msgid "Above windows"
 msgstr "Au premier plan"
 
-#: crates/gui/src/window/mod.rs:98
+#: crates/gui/src/window/mod.rs:91
 msgid "a background operation failed (panic)"
 msgstr "une opération en arrière-plan a échoué (panique)"
 
-#: crates/gui/src/window/mod.rs:124
+#: crates/gui/src/window/mod.rs:118
 msgid "Refresh the theme list"
 msgstr "Actualiser la liste des thèmes"
 
-#: crates/gui/src/window/mod.rs:128
+#: crates/gui/src/window/mod.rs:122
 msgid "Import a theme folder…"
 msgstr "Importer un dossier de thème…"
 
-#: crates/gui/src/window/mod.rs:129
+#: crates/gui/src/window/mod.rs:123
 msgid "Restart enabled widgets"
 msgstr "Relancer les widgets actifs"
 
-#: crates/gui/src/window/mod.rs:130
+#: crates/gui/src/window/mod.rs:124
 msgid "Stop all"
 msgstr "Tout arrêter"
 
-#: crates/gui/src/window/mod.rs:131
+#: crates/gui/src/window/mod.rs:125
 msgid "About conky studio"
 msgstr "À propos de conky studio"
 
-#: crates/gui/src/window/mod.rs:135
+#: crates/gui/src/window/mod.rs:129
 msgid "Main menu"
 msgstr "Menu principal"
 
-#: crates/gui/src/window/mod.rs:141
+#: crates/gui/src/window/mod.rs:135
 #, rust-format
 msgid "Display: {}"
 msgstr "Affichage : {}"
 
-#: crates/gui/src/window/mod.rs:145
+#: crates/gui/src/window/mod.rs:139
 msgid "Import a theme (archive or config)…"
 msgstr "Importer un thème (archive ou config)…"
 
-#: crates/gui/src/window/mod.rs:149
+#: crates/gui/src/window/mod.rs:143
 msgid "New theme…"
 msgstr "Nouveau thème…"
 
-#: crates/gui/src/window/mod.rs:230
+#: crates/gui/src/window/mod.rs:223
 msgid "No local file received: use the “+” button to import"
 msgstr "Aucun fichier local reçu : utilise le bouton « + » pour importer"
 
-#: crates/gui/src/window/mod.rs:276
+#: crates/gui/src/window/mod.rs:269
 msgid "Conky theme manager for X11, Wayland and GNOME"
 msgstr "Gestionnaire de thèmes Conky pour X11, Wayland et GNOME"
 
-#: crates/gui/src/window/mod.rs:305
+#: crates/gui/src/window/mod.rs:298
 msgid "No enabled widget to restart"
 msgstr "Aucun widget actif à relancer"
 
-#: crates/gui/src/window/mod.rs:311
+#: crates/gui/src/window/mod.rs:304
 #, rust-format
 msgid "{} started, {} already running"
 msgstr "{} lancé(s), {} déjà en cours"
 
-#: crates/gui/src/window/mod.rs:328
+#: crates/gui/src/window/mod.rs:321
 msgid "Import a conky theme folder"
 msgstr "Importer un dossier de thème conky"
 
-#: crates/gui/src/window/mod.rs:348
+#: crates/gui/src/window/mod.rs:342
 msgid "systemd user service"
 msgstr "Service utilisateur systemd"
 
-#: crates/gui/src/window/mod.rs:349
+#: crates/gui/src/window/mod.rs:343
 msgid "XDG autostart file"
 msgstr "Fichier XDG autostart"
 
-#: crates/gui/src/window/mod.rs:350 crates/gui/src/window/mod.rs:380
-#: crates/gui/src/window/mod.rs:383
+#: crates/gui/src/window/mod.rs:344 crates/gui/src/window/mod.rs:370
+#: crates/gui/src/window/mod.rs:373
 #, rust-format
 msgid "Method: {}"
 msgstr "Méthode : {}"
 
-#: crates/gui/src/window/mod.rs:354
+#: crates/gui/src/window/mod.rs:348
 msgid "Start the widgets at login"
 msgstr "Lancer les widgets à l'ouverture de session"
 
-#: crates/gui/src/window/mod.rs:374
+#: crates/gui/src/window/mod.rs:367
 #, rust-format
 msgid "conky-studio command not found: install it with {}"
 msgstr "commande conky-studio introuvable : installe-la avec {}"
 
-#: crates/gui/src/window/mod.rs:404
+#: crates/gui/src/window/mod.rs:393
 msgid "Autostart"
 msgstr "Démarrage automatique"
 
-#: crates/gui/src/window/mod.rs:434
+#: crates/gui/src/window/mod.rs:422
 msgid "Themes"
 msgstr "Thèmes"
 
-#: crates/gui/src/window/mod.rs:437
+#: crates/gui/src/window/mod.rs:425
 msgid ""
 "On GNOME, a widget “on the desktop” is hidden by windows: choose “above "
 "windows” to keep it visible."
@@ -2345,81 +2345,81 @@ msgstr ""
 "Sous GNOME, un widget « sur le bureau » est caché par les fenêtres : choisis "
 "« au premier plan » pour le garder visible."
 
-#: crates/gui/src/window/mod.rs:444
+#: crates/gui/src/window/mod.rs:432
 #, rust-format
 msgid "Unreadable settings: {}"
 msgstr "Réglages illisibles : {}"
 
-#: crates/gui/src/window/mod.rs:453
+#: crates/gui/src/window/mod.rs:441
 msgid "No theme found"
 msgstr "Aucun thème trouvé"
 
-#: crates/gui/src/window/mod.rs:454
+#: crates/gui/src/window/mod.rs:442
 #, rust-format
 msgid "Folders searched: {}"
 msgstr "Dossiers parcourus : {}"
 
-#: crates/gui/src/window/mod.rs:487 crates/gui/src/window/thumbnails.rs:97
+#: crates/gui/src/window/mod.rs:473 crates/gui/src/window/thumbnails.rs:97
 #, rust-format
 msgid "Could not open the file: {}"
 msgstr "Impossible d'ouvrir le fichier : {}"
 
-#: crates/gui/src/window/mod.rs:595
+#: crates/gui/src/window/mod.rs:580
 msgid "Widget restarted with the new settings"
 msgstr "Widget relancé avec les nouveaux réglages"
 
-#: crates/gui/src/window/theme_card.rs:18
+#: crates/gui/src/window/theme_card.rs:17
 msgid " · 1.9 syntax"
 msgstr " · syntaxe 1.9"
 
-#: crates/gui/src/window/theme_card.rs:45
+#: crates/gui/src/window/theme_card.rs:44
 msgid "Start or stop this widget"
 msgstr "Lancer ou arrêter ce widget"
 
-#: crates/gui/src/window/theme_card.rs:59
+#: crates/gui/src/window/theme_card.rs:58
 msgid "Layer"
 msgstr "Affichage"
 
-#: crates/gui/src/window/theme_card.rs:76
+#: crates/gui/src/window/theme_card.rs:75
 msgid "Automatic"
 msgstr "Automatique"
 
-#: crates/gui/src/window/theme_card.rs:77
+#: crates/gui/src/window/theme_card.rs:76
 #, rust-format
 msgid "Screen {}"
 msgstr "Écran {}"
 
-#: crates/gui/src/window/theme_card.rs:80
+#: crates/gui/src/window/theme_card.rs:79
 msgid "Screen"
 msgstr "Écran"
 
-#: crates/gui/src/window/theme_card.rs:178
+#: crates/gui/src/window/theme_card.rs:176
 msgid "default"
 msgstr "par défaut"
 
-#: crates/gui/src/window/theme_card.rs:179
+#: crates/gui/src/window/theme_card.rs:177
 #, rust-format
 msgid "Like the theme ({})"
 msgstr "Comme le thème ({})"
 
-#: crates/gui/src/window/theme_card.rs:187
+#: crates/gui/src/window/theme_card.rs:185
 msgid "Position"
 msgstr "Position"
 
-#: crates/gui/src/window/theme_card.rs:206
+#: crates/gui/src/window/theme_card.rs:204
 #, rust-format
 msgid "Theme: {} px"
 msgstr "Thème : {} px"
 
-#: crates/gui/src/window/theme_card.rs:211
+#: crates/gui/src/window/theme_card.rs:209
 msgid "Horizontal offset"
 msgstr "Décalage horizontal"
 
-#: crates/gui/src/window/theme_card.rs:212
+#: crates/gui/src/window/theme_card.rs:210
 msgid "Vertical offset"
 msgstr "Décalage vertical"
 
-#: crates/gui/src/window/theme_card.rs:267
+#: crates/gui/src/window/theme_card.rs:265
 #, rust-format
 msgid "In %, theme: {} %"
 msgstr "En %, thème : {} %"
@@ -2440,7 +2440,7 @@ msgstr "Oublie les réglages ci-dessus"
 msgid "Old syntax (conky 1.9)"
 msgstr "Ancienne syntaxe (conky 1.9)"
 
-#: crates/gui/src/window/theme_card.rs:317
+#: crates/gui/src/window/theme_card.rs:316
 msgid ""
 "The settings above have no effect until the theme is converted. The original "
 "is kept as a backup."
@@ -2448,76 +2448,76 @@ msgstr ""
 "Les réglages ci-dessus sont sans effet tant que le thème n'est pas converti. "
 "L'original est conservé en sauvegarde."
 
-#: crates/gui/src/window/theme_card.rs:323
+#: crates/gui/src/window/theme_card.rs:321
 msgid "Convert"
 msgstr "Convertir"
 
-#: crates/gui/src/window/theme_card.rs:345
+#: crates/gui/src/window/theme_card.rs:343
 #, rust-format
 msgid "Theme converted ({} setting) — original: {}"
 msgid_plural "Theme converted ({} settings) — original: {}"
 msgstr[0] "Thème converti ({} réglage) — original : {}"
 msgstr[1] "Thème converti ({} réglages) — original : {}"
 
-#: crates/gui/src/window/theme_card.rs:358
+#: crates/gui/src/window/theme_card.rs:356
 #, rust-format
 msgid "Conversion failed: {}"
 msgstr "Conversion impossible : {}"
 
-#: crates/gui/src/window/theme_card.rs:372
+#: crates/gui/src/window/theme_card.rs:369
 msgid "Theme editor"
 msgstr "Éditeur de thème"
 
-#: crates/gui/src/window/theme_card.rs:374
+#: crates/gui/src/window/theme_card.rs:371
 msgid "Settings form and code, with the widget updated live"
 msgstr "Formulaire des réglages et code, avec le widget mis à jour en direct"
 
-#: crates/gui/src/window/theme_card.rs:376
+#: crates/gui/src/window/theme_card.rs:373
 msgid "The theme is first converted to the Lua syntax (a copy is kept)"
 msgstr "Le thème est d'abord converti en syntaxe Lua (une copie est gardée)"
 
-#: crates/gui/src/window/theme_card.rs:380
+#: crates/gui/src/window/theme_card.rs:377
 msgid "Edit"
 msgstr "Éditer"
 
-#: crates/gui/src/window/theme_card.rs:380
+#: crates/gui/src/window/theme_card.rs:377
 msgid "Convert and edit"
 msgstr "Convertir et éditer"
 
-#: crates/gui/src/window/theme_card.rs:401
+#: crates/gui/src/window/theme_card.rs:399
 #, rust-format
 msgid "Converted to the Lua syntax (copy kept: {})"
 msgstr "Converti en syntaxe Lua (copie gardée : {})"
 
-#: crates/gui/src/window/theme_card.rs:464
+#: crates/gui/src/window/theme_card.rs:450
 #, rust-format
 msgid "{} font of the theme is not installed"
 msgid_plural "{} fonts of the theme are not installed"
 msgstr[0] "{} police du thème n'est pas installée"
 msgstr[1] "{} polices du thème ne sont pas installées"
 
-#: crates/gui/src/window/theme_card.rs:469
+#: crates/gui/src/window/theme_card.rs:456
 #, rust-format
 msgid "Without them, the text is drawn with another font and shifted: {}"
 msgstr ""
 "Sans elles, le texte est dessiné avec une autre police et se décale : {}"
 
-#: crates/gui/src/window/theme_card.rs:475
+#: crates/gui/src/window/theme_card.rs:464
 msgid "Install"
 msgstr "Installer"
 
-#: crates/gui/src/window/theme_card.rs:477
+#: crates/gui/src/window/theme_card.rs:466
 msgid "Copy them into your fonts folder (for you only)"
 msgstr "Les copier dans ton dossier de polices (pour toi seulement)"
 
-#: crates/gui/src/window/theme_card.rs:510
+#: crates/gui/src/window/theme_card.rs:500
 #, rust-format
 msgid "{} file not found"
 msgid_plural "{} files not found"
 msgstr[0] "{} fichier introuvable"
 msgstr[1] "{} fichiers introuvables"
 
-#: crates/gui/src/window/theme_card.rs:511
+#: crates/gui/src/window/theme_card.rs:506
 #, rust-format
 msgid ""
 "The theme looks for its files where its author installed it ({}). They are "
@@ -2526,47 +2526,47 @@ msgstr ""
 "Le thème cherche ses fichiers là où son auteur l'avait installé ({}). Ils "
 "sont dans son dossier."
 
-#: crates/gui/src/window/theme_card.rs:517
+#: crates/gui/src/window/theme_card.rs:514
 msgid "Repair"
 msgstr "Réparer"
 
-#: crates/gui/src/window/theme_card.rs:519
+#: crates/gui/src/window/theme_card.rs:516
 msgid "Point the paths to the theme folder (a copy is kept as .bak)"
 msgstr ""
 "Diriger les chemins vers le dossier du thème (une copie est gardée en .bak)"
 
-#: crates/gui/src/window/theme_card.rs:527
+#: crates/gui/src/window/theme_card.rs:524
 #, rust-format
 msgid "{} path repaired"
 msgid_plural "{} paths repaired"
 msgstr[0] "{} chemin réparé"
 msgstr[1] "{} chemins réparés"
 
-#: crates/gui/src/window/theme_card.rs:543
+#: crates/gui/src/window/theme_card.rs:540
 msgid "Versions"
 msgstr "Versions"
 
-#: crates/gui/src/window/theme_card.rs:545
+#: crates/gui/src/window/theme_card.rs:542
 msgid "A version is kept each time the theme is saved in the editor"
 msgstr "Une version est gardée à chaque enregistrement dans l'éditeur"
 
-#: crates/gui/src/window/theme_card.rs:548
+#: crates/gui/src/window/theme_card.rs:545
 #, rust-format
 msgid "{} saved version, the latest from {}"
 msgid_plural "{} saved versions, the latest from {}"
 msgstr[0] "{} version enregistrée, la dernière du {}"
 msgstr[1] "{} versions enregistrées, la dernière du {}"
 
-#: crates/gui/src/window/theme_card.rs:557
+#: crates/gui/src/window/theme_card.rs:554
 msgid "Show"
 msgstr "Afficher"
 
-#: crates/gui/src/window/theme_card.rs:574
+#: crates/gui/src/window/theme_card.rs:571
 #, rust-format
 msgid "Versions of {}"
 msgstr "Versions de {}"
 
-#: crates/gui/src/window/theme_card.rs:575
+#: crates/gui/src/window/theme_card.rs:573
 msgid ""
 "Going back to a version keeps the current state in the history: you can undo "
 "it."
@@ -2574,73 +2574,73 @@ msgstr ""
 "Revenir à une version garde l'état actuel dans l'historique : tu peux "
 "annuler."
 
-#: crates/gui/src/window/theme_card.rs:582
+#: crates/gui/src/window/theme_card.rs:585
 msgid "Config and layout"
 msgstr "Config et disposition"
 
-#: crates/gui/src/window/theme_card.rs:582
+#: crates/gui/src/window/theme_card.rs:587
 msgid "Config"
 msgstr "Config"
 
-#: crates/gui/src/window/theme_card.rs:584
+#: crates/gui/src/window/theme_card.rs:591
 msgid "Restore"
 msgstr "Restaurer"
 
-#: crates/gui/src/window/theme_card.rs:600
+#: crates/gui/src/window/theme_card.rs:609
 msgid "Version restored"
 msgstr "Version restaurée"
 
-#: crates/gui/src/window/theme_card.rs:627
+#: crates/gui/src/window/theme_card.rs:639
 msgid "Export the theme"
 msgstr "Exporter le thème"
 
-#: crates/gui/src/window/theme_card.rs:650
+#: crates/gui/src/window/theme_card.rs:670
 msgid "Files"
 msgstr "Fichiers"
 
-#: crates/gui/src/window/theme_card.rs:661
+#: crates/gui/src/window/theme_card.rs:681
 msgid "Open the config in a text editor"
 msgstr "Ouvrir la config dans un éditeur de texte"
 
-#: crates/gui/src/window/theme_card.rs:662
+#: crates/gui/src/window/theme_card.rs:682
 msgid "Open the theme folder"
 msgstr "Ouvrir le dossier du thème"
 
-#: crates/gui/src/window/theme_card.rs:663
+#: crates/gui/src/window/theme_card.rs:683
 msgid "Show the conky log"
 msgstr "Voir le journal de conky"
 
-#: crates/gui/src/window/theme_card.rs:664
+#: crates/gui/src/window/theme_card.rs:684
 msgid "Export the theme to a zip archive"
 msgstr "Exporter le thème dans une archive zip"
 
-#: crates/gui/src/window/theme_card.rs:685
+#: crates/gui/src/window/theme_card.rs:705
 #, rust-format
 msgid "Could not open the folder: {}"
 msgstr "Impossible d'ouvrir le dossier : {}"
 
-#: crates/gui/src/window/theme_card.rs:696
+#: crates/gui/src/window/theme_card.rs:716
 msgid "No log yet: start the widget first"
 msgstr "Pas encore de journal : lance le widget d'abord"
 
-#: crates/gui/src/window/theme_card.rs:706
+#: crates/gui/src/window/theme_card.rs:726
 msgid "Delete this imported theme"
 msgstr "Supprimer ce thème importé"
 
-#: crates/gui/src/window/theme_card.rs:725
+#: crates/gui/src/window/theme_card.rs:743
 msgid "Delete this theme?"
 msgstr "Supprimer ce thème ?"
 
-#: crates/gui/src/window/theme_card.rs:727
+#: crates/gui/src/window/theme_card.rs:745
 #, rust-format
 msgid "The folder {} and its fonts will be deleted, and its widgets stopped."
 msgstr "Le dossier {} et ses polices seront effacés, et ses widgets arrêtés."
 
-#: crates/gui/src/window/theme_card.rs:732
+#: crates/gui/src/window/theme_card.rs:750
 msgid "Delete"
 msgstr "Supprimer"
 
-#: crates/gui/src/window/theme_card.rs:749
+#: crates/gui/src/window/theme_card.rs:767
 #, rust-format
 msgid "Could not delete: {}"
 msgstr "Suppression impossible : {}"

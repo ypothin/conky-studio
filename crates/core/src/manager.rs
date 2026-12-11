@@ -1,9 +1,9 @@
-//! Opérations de haut niveau sur les widgets, partagées par la CLI et l'interface :
-//! elles combinent thèmes, réglages mémorisés et processus.
+//! High-level widget operations, shared by the CLI and the GUI:
+//! they combine themes, saved settings and processes.
 //!
-//! Ces fonctions peuvent bloquer jusqu'à quelques secondes (vérification du
-//! démarrage de conky, attente de son arrêt) : une interface graphique doit
-//! les appeler hors du thread principal.
+//! These functions can block for up to a few seconds (checking that conky
+//! started, waiting for it to stop): a GUI must call them off the
+//! main thread.
 
 use crate::tr;
 
@@ -20,25 +20,25 @@ use crate::settings::{Settings, WidgetSettings};
 use crate::theme::{self, ConfigFormat, Theme};
 use crate::{Error, Result};
 
-/// Délai laissé à conky pour s'arrêter avant de le relancer.
+/// Time given to conky to stop before starting it again.
 const RESTART_TIMEOUT: Duration = Duration::from_secs(3);
 
-/// Sérialise les opérations : l'interface peut en lancer plusieurs à la suite
-/// (curseur déplacé, interrupteur…) et elles lisent puis réécrivent les
-/// réglages et les processus.
+/// Serialises the operations: the GUI can start several in a row
+/// (slider moved, switch…) and they read then rewrite the
+/// settings and the processes.
 static OPERATIONS: Mutex<()> = Mutex::new(());
 
 fn lock() -> MutexGuard<'static, ()> {
-    // Une opération qui a paniqué ne laisse pas d'état incohérent ici.
+    // An operation that panicked leaves no inconsistent state here.
     OPERATIONS.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Réglage demandé mais sans effet dans la situation actuelle.
+/// Setting requested but without effect in the current situation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Warning {
-    /// Config 1.9 : lancée telle quelle, sans adaptation au backend.
+    /// 1.9 config: started as is, without adapting it to the backend.
     LegacyFormat { backend: Backend, custom: bool },
-    /// La couche « premier plan » n'est pas gérée avec ce backend.
+    /// The "foreground" layer is not supported with this backend.
     LayerUnsupported { backend: Backend },
 }
 
@@ -66,7 +66,7 @@ impl fmt::Display for Warning {
     }
 }
 
-/// Résultat d'un lancement réussi.
+/// Result of a successful start.
 #[derive(Debug, Clone)]
 pub struct Launched {
     pub pid: u32,
@@ -74,7 +74,7 @@ pub struct Launched {
     pub warnings: Vec<Warning>,
 }
 
-/// Lance un thème avec des réglages donnés (sans les enregistrer).
+/// Starts a theme with given settings (without saving them).
 pub fn launch(theme: &Theme, w: &WidgetSettings, backend: Backend) -> Result<Launched> {
     let mut warnings = Vec::new();
     let custom = w.layer != Layer::Desktop || w.screen.is_some();
@@ -87,8 +87,8 @@ pub fn launch(theme: &Theme, w: &WidgetSettings, backend: Backend) -> Result<Lau
     Ok(Launched { pid, backend, warnings })
 }
 
-/// Lance un thème avec ses réglages mémorisés, modifiés par `edit`, puis
-/// enregistre ces réglages et le marque pour `restore`.
+/// Starts a theme with its saved settings, modified by `edit`, then
+/// saves these settings and marks it for `restore`.
 pub fn start(theme: &Theme, edit: impl FnOnce(&mut WidgetSettings)) -> Result<(Launched, WidgetSettings)> {
     let _guard = lock();
     if process::is_running(theme) {
@@ -105,8 +105,8 @@ pub fn start(theme: &Theme, edit: impl FnOnce(&mut WidgetSettings)) -> Result<(L
     Ok((launched, w))
 }
 
-/// Revient à une version de l'historique et redémarre le widget s'il tourne
-/// (un script de disposition modifié n'est relu qu'au démarrage).
+/// Goes back to a version from the history and restarts the widget if it is
+/// running (a modified layout script is only read at startup).
 pub fn restore_version(theme: &Theme, id: &str) -> Result<Option<Launched>> {
     let _guard = lock();
     crate::history::restore(&theme.path, id, &crate::blocks::catalog())?;
@@ -118,19 +118,19 @@ pub fn restore_version(theme: &Theme, id: &str) -> Result<Option<Launched>> {
     Ok(Some(launch(theme, &w, backend::detect().backend)?))
 }
 
-/// Comment de nouveaux réglages ont été appliqués.
+/// How new settings were applied.
 #[derive(Debug, Clone)]
 pub enum Applied {
-    /// Le thème ne tourne pas : réglages seulement enregistrés.
+    /// The theme is not running: settings only saved.
     Saved,
-    /// Appliqués à chaud : conky a rechargé sa config, sans redémarrer.
+    /// Applied live: conky reloaded its config without restarting.
     Reloaded,
-    /// conky a dû être redémarré.
+    /// conky had to be restarted.
     Restarted(Launched),
 }
 
-/// Modifie les réglages d'un thème et les applique s'il tourne : à chaud si
-/// possible, sinon en le redémarrant.
+/// Changes the settings of a theme and applies them if it is running: live
+/// if possible, otherwise by restarting it.
 pub fn update(theme: &Theme, edit: impl FnOnce(&mut WidgetSettings)) -> Result<(WidgetSettings, Applied)> {
     let _guard = lock();
     let mut settings = Settings::load()?;
@@ -151,16 +151,16 @@ pub fn update(theme: &Theme, edit: impl FnOnce(&mut WidgetSettings)) -> Result<(
     Ok((w, Applied::Restarted(launched)))
 }
 
-/// Résultat d'un arrêt.
+/// Result of a stop.
 #[derive(Debug, Clone, Copy)]
 pub struct Stopped {
-    /// Nombre d'instances arrêtées.
+    /// Number of instances stopped.
     pub instances: usize,
-    /// Le thème était-il relancé par `restore` (et ne l'est plus) ?
+    /// Was the theme restarted by `restore` (and no longer is)?
     pub was_enabled: bool,
 }
 
-/// Arrête un thème et le retire de `restore`.
+/// Stops a theme and removes it from `restore`.
 pub fn stop(theme: &Theme) -> Result<Stopped> {
     let _guard = lock();
     let instances = process::stop(theme)?;
@@ -177,8 +177,8 @@ pub fn stop(theme: &Theme) -> Result<Stopped> {
     Ok(Stopped { instances, was_enabled })
 }
 
-/// Arrête tous les conky et retire tous les widgets de `restore`.
-/// Renvoie le nombre de processus arrêtés.
+/// Stops every conky and removes every widget from `restore`.
+/// Returns the number of processes stopped.
 pub fn stop_all() -> Result<usize> {
     let _guard = lock();
     let running = process::running();
@@ -193,7 +193,7 @@ pub fn stop_all() -> Result<usize> {
     Ok(running.len())
 }
 
-/// Bilan de [`restore`].
+/// Summary of [`restore`].
 #[derive(Debug, Default)]
 pub struct RestoreReport {
     pub started: Vec<(Theme, WidgetSettings, Launched)>,
@@ -207,7 +207,7 @@ impl RestoreReport {
     }
 }
 
-/// Relance tous les widgets marqués pour `restore` qui ne tournent pas.
+/// Restarts every widget marked for `restore` that is not running.
 pub fn restore() -> Result<RestoreReport> {
     let _guard = lock();
     let settings = Settings::load()?;
@@ -234,13 +234,13 @@ pub fn restore() -> Result<RestoreReport> {
     Ok(report)
 }
 
-/// Supprime un thème importé : arrête ses widgets, oublie leurs réglages,
-/// puis efface son dossier et ses polices. Renvoie le dossier supprimé.
+/// Removes an imported theme: stops its widgets, forgets their settings,
+/// then deletes its folder and its fonts. Returns the folder removed.
 pub fn remove_imported(theme: &Theme) -> Result<PathBuf> {
     let _guard = lock();
     let dir = import::imported_dir(theme).ok_or_else(|| Error::NotImported(theme.name.clone()))?;
 
-    // Toutes les configs du dossier, pas seulement celle choisie.
+    // Every config in the folder, not only the chosen one.
     for t in theme::scan_dir(&dir, &dir) {
         process::stop_and_wait(&t, RESTART_TIMEOUT)?;
     }
@@ -254,14 +254,14 @@ pub fn remove_imported(theme: &Theme) -> Result<PathBuf> {
     Ok(dir)
 }
 
-/// Résultat de [`convert()`].
+/// Result of [`convert()`].
 #[derive(Debug, Clone)]
 pub struct Converted {
-    /// Copie de la config d'origine.
+    /// Copy of the original config.
     pub backup: PathBuf,
-    /// Nombre de réglages convertis.
+    /// Number of settings converted.
     pub settings: usize,
-    /// Le widget tournait et a été relancé avec la config convertie.
+    /// The widget was running and was restarted with the converted config.
     pub restarted: Option<Launched>,
 }
 
@@ -272,7 +272,7 @@ fn write_new(path: &std::path::Path, data: &[u8]) -> Result<()> {
     Ok(())
 }
 
-/// Chemin de sauvegarde libre : `<fichier>.conky19.bak`, puis `.conky19-2.bak`…
+/// Free backup path: `<file>.conky19.bak`, then `.conky19-2.bak`…
 fn backup_path(path: &std::path::Path) -> PathBuf {
     let name = path
         .file_name()
@@ -287,9 +287,9 @@ fn backup_path(path: &std::path::Path) -> PathBuf {
     candidate
 }
 
-/// Convertit sur place une config 1.9 en syntaxe Lua, après en avoir fait une
-/// copie de sauvegarde. Le chemin ne change pas : les réglages mémorisés sont
-/// conservés. Un widget lancé est relancé avec la nouvelle config.
+/// Converts a 1.9 config to the Lua syntax in place, after making a
+/// backup copy. The path does not change: the saved settings are
+/// kept. A running widget is restarted with the new config.
 pub fn convert(theme: &Theme) -> Result<Converted> {
     let _guard = lock();
     if theme.format != ConfigFormat::Legacy {
@@ -303,13 +303,13 @@ pub fn convert(theme: &Theme) -> Result<Converted> {
         .unwrap_or_default();
     let conversion = convert::convert_legacy(&src, &origin)?;
 
-    // Fichiers créés avec `create_new` : jamais d'écriture à travers un lien
-    // symbolique déjà présent sous ce nom.
+    // Files created with `create_new`: never write through a symbolic
+    // link already present under that name.
     let backup = backup_path(&theme.path);
     write_new(&backup, src.as_bytes())?;
-    // Écriture atomique dans le même dossier, en gardant les droits d'origine.
+    // Atomic write in the same folder, keeping the original permissions.
     let tmp = theme.path.with_extension("conky-studio.tmp");
-    let _ = std::fs::remove_file(&tmp); // reste d'un essai interrompu (supprime le lien, pas sa cible)
+    let _ = std::fs::remove_file(&tmp); // left over from an interrupted attempt (removes the link, not its target)
     write_new(&tmp, conversion.lua.as_bytes())?;
     if let Ok(meta) = std::fs::metadata(&theme.path) {
         let _ = std::fs::set_permissions(&tmp, meta.permissions());
@@ -336,9 +336,9 @@ pub fn convert(theme: &Theme) -> Result<Converted> {
     })
 }
 
-/// Génère l'aperçu d'un thème : capture du widget s'il tourne, sinon
-/// lancement temporaire (au premier plan pour qu'il soit dessiné), capture
-/// après quelques secondes, puis arrêt.
+/// Generates the preview of a theme: captures the widget if it is running,
+/// otherwise starts it temporarily (in the foreground so it gets drawn),
+/// captures it after a few seconds, then stops it.
 pub fn generate_preview(theme: &Theme) -> Result<PathBuf> {
     use std::time::{Duration, Instant};
     let _guard = lock();
@@ -351,7 +351,7 @@ pub fn generate_preview(theme: &Theme) -> Result<PathBuf> {
     }
     launch(theme, &w, backend::detect().backend)?;
     let result = {
-        // Attente de la fenêtre, puis d'un premier dessin complet.
+        // Wait for the window, then for a first complete drawing.
         let deadline = Instant::now() + Duration::from_secs(6);
         while crate::geometry::widget_window(theme).is_none() && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(100));
@@ -363,45 +363,45 @@ pub fn generate_preview(theme: &Theme) -> Result<PathBuf> {
     result
 }
 
-// --- Façade des opérations sur les fichiers des thèmes ---------------------
+// --- Facade for operations on theme files ---------------------------------
 //
-// Les interfaces (ligne de commande, fenêtre) passent par ici pour tout ce qui
-// modifie des fichiers : les modules qui font le travail restent internes.
+// The interfaces (command line, window) go through here for anything that
+// changes files: the modules doing the work stay internal.
 
-/// Importe un thème (archive, dossier ou config), sans rien exécuter.
+/// Imports a theme (archive, folder or config), without running anything.
 pub fn import_theme(source: &std::path::Path) -> Result<import::ImportReport> {
     import::import(source)
 }
 
-/// Installe les polices fournies avec un thème qui vient d'être importé.
+/// Installs the fonts shipped with a theme that was just imported.
 pub fn install_imported_fonts(report: &import::ImportReport) -> Result<usize> {
     import::install_fonts(report)
 }
 
-/// Installe les polices d'un thème déjà importé.
+/// Installs the fonts of a theme already imported.
 pub fn install_theme_fonts(theme: &Theme) -> Result<usize> {
     import::install_theme_fonts(theme)
 }
 
-/// Crée un thème à partir d'un modèle (`empty`, `sidebar`, `cards`, `gauges`).
+/// Creates a theme from a template (`empty`, `sidebar`, `cards`, `gauges`).
 pub fn create_theme(name: &str, template: &str) -> Result<Theme> {
     crate::templates::create(name, template)
 }
 
-/// Redirige vers le dossier du thème les chemins écrits pour l'installation
-/// de son auteur (copie `.bak` gardée). Renvoie le nombre de chemins réparés.
+/// Redirects to the theme folder the paths written for its author's
+/// installation (`.bak` copy kept). Returns the number of paths repaired.
 pub fn repair_paths(theme: &Theme) -> Result<usize> {
     let _guard = lock();
     crate::paths::fix_theme(theme, true)
 }
 
-/// Exporte le dossier du thème dans une archive zip.
+/// Exports the theme folder to a zip archive.
 pub fn export_theme(theme: &Theme, dest: &std::path::Path) -> Result<usize> {
     crate::history::export(theme, dest)
 }
 
-/// Ce que la fiche d'un thème signale : chemins cassés, polices manquantes,
-/// versions enregistrées.
+/// What a theme's card reports: broken paths, missing fonts,
+/// saved versions.
 #[derive(Debug, Clone, Default)]
 pub struct Details {
     pub broken_paths: Vec<crate::paths::Broken>,
@@ -409,9 +409,9 @@ pub struct Details {
     pub versions: Vec<crate::history::Version>,
 }
 
-/// Rassemble les [`Details`] d'un thème (lectures de fichiers et `fc-list` :
-/// à appeler hors du fil de l'interface). Les polices zippées d'un thème
-/// importé sont extraites au passage, une seule fois.
+/// Gathers the [`Details`] of a theme (file reads and `fc-list`:
+/// call it off the GUI thread). The zipped fonts of an imported
+/// theme are extracted along the way, only once.
 pub fn details(theme: &Theme) -> Details {
     let missing_fonts = match import::imported_dir(theme) {
         Some(dir) => {

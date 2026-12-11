@@ -1,4 +1,4 @@
-//! Détection de l'environnement graphique et choix de la façon de lancer conky.
+//! Detects the graphical environment and chooses how to start conky.
 
 use crate::tr;
 
@@ -7,15 +7,15 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-/// Façon dont conky doit s'afficher dans la session courante.
+/// How conky should be displayed in the current session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Backend {
-    /// Session X11 classique (Xfce, Cinnamon, MATE, i3…) : tout fonctionne.
+    /// Classic X11 session (Xfce, Cinnamon, MATE, i3…): everything works.
     X11,
-    /// Compositeur Wayland avec `zwlr_layer_shell_v1` (KDE, Hyprland, Sway, niri, COSMIC…).
+    /// Wayland compositor with `zwlr_layer_shell_v1` (KDE, Hyprland, Sway, niri, COSMIC…).
     LayerShell,
-    /// Wayland sans layer-shell : on passe par XWayland.
-    /// `gnome` indique que l'extension GNOME Shell pourra améliorer le rendu.
+    /// Wayland without layer-shell: go through XWayland.
+    /// `gnome` means the GNOME Shell extension could improve rendering.
     XWayland { gnome: bool },
 }
 
@@ -30,19 +30,19 @@ impl fmt::Display for Backend {
     }
 }
 
-/// Couche d'affichage d'un widget par rapport aux fenêtres.
+/// Display layer of a widget relative to the windows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Layer {
-    /// Sous les fenêtres, posé sur le bureau (comportement classique).
-    /// Sous GNOME, le widget est donc caché dès qu'une fenêtre le recouvre.
+    /// Below the windows, on the desktop (classic behaviour).
+    /// On GNOME, the widget is therefore hidden as soon as a window covers it.
     #[default]
     Desktop,
-    /// Toujours visible au-dessus des fenêtres.
+    /// Always visible above the windows.
     Above,
 }
 
-/// Position d'un widget à l'écran (réglage `alignment` de conky).
+/// Position of a widget on screen (conky's `alignment` setting).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Alignment {
@@ -58,9 +58,9 @@ pub enum Alignment {
 }
 
 impl Alignment {
-    /// Sens dans lequel `gap_x` / `gap_y` déplacent le widget à l'écran
-    /// (+1 : vers la droite / le bas). Mesuré avec conky : depuis un bord droit,
-    /// bas ou depuis le centre, augmenter le décalage rapproche du coin haut-gauche.
+    /// Direction in which `gap_x` / `gap_y` move the widget on screen
+    /// (+1: to the right / down). Measured with conky: from a right or bottom
+    /// edge, or from the center, increasing the gap moves towards the top-left corner.
     pub fn gap_direction(self) -> (i32, i32) {
         use Alignment::*;
         let x = match self {
@@ -74,7 +74,7 @@ impl Alignment {
         (x, y)
     }
 
-    /// Décalages après avoir déplacé le widget de `delta` pixels à l'écran.
+    /// Gaps after moving the widget by `delta` pixels on screen.
     pub fn drag_gaps(self, gaps: (i32, i32), delta: (i32, i32)) -> (i32, i32) {
         let (sx, sy) = self.gap_direction();
         (gaps.0 + sx * delta.0, gaps.1 + sy * delta.1)
@@ -92,7 +92,7 @@ impl Alignment {
         Alignment::BottomRight,
     ];
 
-    /// Nom utilisé par conky.
+    /// Name used by conky.
     pub fn conky_name(self) -> &'static str {
         match self {
             Alignment::TopLeft => "top_left",
@@ -107,7 +107,7 @@ impl Alignment {
         }
     }
 
-    /// Libellé en français.
+    /// Translated label.
     pub fn label(self) -> String {
         match self {
             Alignment::TopLeft => tr!("Top left"),
@@ -122,7 +122,7 @@ impl Alignment {
         }
     }
 
-    /// Lit une valeur conky, y compris les formes courtes (`tr`, `bl`…).
+    /// Parses a conky value, including the short forms (`tr`, `bl`…).
     pub fn from_conky(s: &str) -> Option<Self> {
         Some(match s.trim() {
             "top_left" | "tl" => Alignment::TopLeft,
@@ -139,35 +139,35 @@ impl Alignment {
     }
 }
 
-/// Options de lancement choisies par l'utilisateur. `None` : valeur du thème.
+/// Launch options chosen by the user. `None`: the theme's value.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct LaunchOptions {
     pub layer: Layer,
-    /// Écran (index Xinerama, à partir de 0). `None` : choix de conky.
+    /// Screen (Xinerama index, from 0). `None`: conky's choice.
     pub screen: Option<u32>,
     pub alignment: Option<Alignment>,
-    /// Décalages horizontal / vertical depuis le bord, en pixels.
+    /// Horizontal / vertical gaps from the edge, in pixels.
     pub gap_x: Option<i32>,
     pub gap_y: Option<i32>,
-    /// Opacité du fond, de 0 (transparent) à 100 % (opaque).
+    /// Background opacity, from 0 (transparent) to 100 % (opaque).
     pub opacity: Option<u8>,
 }
 
-/// Ce que conky-studio sait de conky et du thème, pour adapter les réglages.
+/// What conky-studio knows about conky and the theme, to adapt the settings.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ConkyEnv {
-    /// Conky récent : l'opacité du fond passe par l'alpha de `own_window_colour`
-    /// (`own_window_argb_*` et `own_window_transparent` sont obsolètes).
+    /// Recent conky: background opacity goes through the alpha of `own_window_colour`
+    /// (`own_window_argb_*` and `own_window_transparent` are deprecated).
     pub alpha_colour: bool,
-    /// Couleur de fond du thème (noir par défaut).
+    /// Background colour of the theme (black by default).
     pub window_rgb: Option<[u8; 3]>,
-    /// Le thème demande un fond totalement transparent.
+    /// The theme asks for a fully transparent background.
     pub theme_transparent: bool,
-    /// Le thème règle encore l'opacité par `own_window_argb_value` (obsolète).
+    /// The theme still sets the opacity with `own_window_argb_value` (deprecated).
     pub theme_argb_value: bool,
 }
 
-/// Hints X11 d'une fenêtre widget pour une couche donnée.
+/// X11 hints of a widget window for a given layer.
 fn window_hints(layer: Layer) -> String {
     let stacking = match layer {
         Layer::Desktop => "below",
@@ -177,23 +177,23 @@ fn window_hints(layer: Layer) -> String {
 }
 
 impl Backend {
-    /// Le choix de couche est-il appliqué avec ce backend ?
-    /// (Avec layer-shell, la couche dépend de la gestion Wayland de conky :
-    /// pas encore pris en charge.)
+    /// Is the layer choice applied with this backend?
+    /// (With layer-shell, the layer depends on conky's Wayland support:
+    /// not handled yet.)
     pub fn supports_layer(self) -> bool {
         !matches!(self, Backend::LayerShell)
     }
 
-    /// Réglages `conky.config` forcés par conky-studio pour ce backend et ces
-    /// options. Les valeurs sont des expressions Lua.
+    /// `conky.config` settings forced by conky-studio for this backend and these
+    /// options. The values are Lua expressions.
     pub fn lua_overrides(self, opts: &LaunchOptions, env: &ConkyEnv) -> Vec<(&'static str, String)> {
         let mut o: Vec<(&'static str, String)> = Vec::new();
         let own_window = |o: &mut Vec<(&'static str, String)>| {
             o.push(("own_window", "true".into()));
-            // 'desktop' et 'override' se comportent mal sous Mutter/XWayland.
-            // Au premier plan, 'utility' : conky rend alors la fenêtre
-            // transparente aux clics (région d'entrée vide), ce qu'il ne fait
-            // plus pour 'normal' + undecorated (vérifié avec conky 1.24).
+            // 'desktop' and 'override' misbehave under Mutter/XWayland.
+            // In the foreground, 'utility': conky then makes the window
+            // click-through (empty input region), which it no longer does
+            // for 'normal' + undecorated (checked with conky 1.24).
             let kind = match opts.layer {
                 Layer::Desktop => "'normal'",
                 Layer::Above => "'utility'",
@@ -205,8 +205,8 @@ impl Backend {
             Backend::X11 => {
                 o.push(("out_to_x", "true".into()));
                 o.push(("out_to_wayland", "false".into()));
-                // En X11, la couche « bureau » du thème fonctionne déjà :
-                // on n'y touche que si l'utilisateur veut le premier plan.
+                // On X11, the theme's "desktop" layer already works:
+                // only change it if the user wants the foreground.
                 if opts.layer == Layer::Above {
                     own_window(&mut o);
                 }
@@ -236,12 +236,12 @@ impl Backend {
         if let Some(opacity) = opts.opacity {
             let opacity = u32::from(opacity.min(100));
             let alpha = (opacity * 255 + 50) / 100;
-            // L'opacité ne concerne que le fond : le texte reste opaque.
+            // Opacity only applies to the background: the text stays opaque.
             if env.alpha_colour {
                 let [r, g, b] = env.window_rgb.unwrap_or([0, 0, 0]);
                 o.push(("own_window_colour", format!("'#{alpha:02x}{r:02x}{g:02x}{b:02x}'")));
-                // Réglages obsolètes encore présents dans le thème : alignés sur la
-                // même opacité, quel que soit celui que conky applique.
+                // Deprecated settings still present in the theme: set to the
+                // same opacity, whichever one conky applies.
                 if env.theme_transparent {
                     o.push(("own_window_transparent", (opacity == 0).to_string()));
                 }
@@ -350,7 +350,7 @@ mod tests {
     fn dragging_adjusts_gaps_by_edge() {
         assert_eq!(Alignment::TopLeft.drag_gaps((10, 10), (5, -3)), (15, 7));
         assert_eq!(Alignment::BottomRight.drag_gaps((10, 10), (5, -3)), (5, 13));
-        // Centré : mesuré avec conky, un décalage positif va vers la gauche/le haut.
+        // Centered: measured with conky, a positive gap goes left/up.
         assert_eq!(Alignment::MiddleMiddle.drag_gaps((0, 0), (100, 50)), (-100, -50));
     }
 
@@ -376,14 +376,14 @@ mod tests {
     }
 }
 
-/// Résultat de la détection, avec les informations brutes pour le diagnostic.
+/// Detection result, with the raw information for diagnostics.
 #[derive(Debug, Clone)]
 pub struct Detection {
     pub session_type: Option<String>,
     pub desktop: Option<String>,
     pub wayland_display: bool,
     pub x_display: bool,
-    /// `None` si le compositeur n'a pas pu être interrogé.
+    /// `None` if the compositor could not be queried.
     pub layer_shell: Option<bool>,
     pub backend: Backend,
 }
@@ -430,7 +430,7 @@ fn has_layer_shell(_desktop: Option<&str>) -> Option<bool> {
     wayland::globals().map(|g| g.iter().any(|i| i == "zwlr_layer_shell_v1"))
 }
 
-/// Sans la feature `wayland`, on devine à partir du nom du bureau.
+/// Without the `wayland` feature, guess from the desktop name.
 #[cfg(not(feature = "wayland"))]
 fn has_layer_shell(desktop: Option<&str>) -> Option<bool> {
     const KNOWN: &[&str] = &["kde", "hyprland", "sway", "niri", "cosmic", "river", "wayfire"];
@@ -460,7 +460,7 @@ mod wayland {
         }
     }
 
-    /// Liste les interfaces globales annoncées par le compositeur.
+    /// Lists the global interfaces announced by the compositor.
     pub fn globals() -> Option<Vec<String>> {
         let conn = Connection::connect_to_env().ok()?;
         let mut queue = conn.new_event_queue();

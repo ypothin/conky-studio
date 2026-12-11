@@ -1,6 +1,6 @@
 [package]
 name = "conky-studio"
-description = "Gestionnaire de thèmes Conky (interface en ligne de commande)"
+description = "Conky theme manager (command-line interface)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

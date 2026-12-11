@@ -1,5 +1,5 @@
-//! Nouveaux thèmes à partir d'un modèle : une config Lua minimale branchée
-//! sur une disposition (blocs et éléments) prête à éditer.
+//! New themes from a template: a minimal Lua config wired
+//! to a layout (blocks and elements) ready to edit.
 
 use std::fs;
 
@@ -11,7 +11,7 @@ use crate::style;
 use crate::theme::{ConfigFormat, Theme};
 use crate::{Error, Result, tr};
 
-/// Modèle proposé : identifiant, nom, description.
+/// Template offered: identifier, name, description.
 pub struct Template {
     pub id: &'static str,
     pub name: String,
@@ -71,11 +71,7 @@ impl Builder<'_> {
         reason = "the templates only use ids of the built-in catalog, checked by the tests"
     )]
     fn element(&self, kind: &str, x: i32, y: i32, width: u32, values: &[(&str, OptValue)]) -> Placed {
-        let block = self
-            .catalog
-            .iter()
-            .find(|b| b.id == kind)
-            .expect("élément du catalogue");
+        let block = self.catalog.iter().find(|b| b.id == kind).expect("catalogue element");
         let mut e = Placed::new(block, x, y);
         e.width = width;
         for (id, v) in values {
@@ -85,7 +81,7 @@ impl Builder<'_> {
         e
     }
 
-    /// Bloc dont les éléments sont empilés de haut en bas.
+    /// Block whose elements are stacked from top to bottom.
     fn stacked(&self, name: String, x: i32, y: i32, width: u32, elements: Vec<Placed>) -> Panel {
         let mut panel = Panel::new(name, x, y);
         panel.width = width;
@@ -118,7 +114,7 @@ fn choice(s: &str) -> OptValue {
     OptValue::Choice(s.into())
 }
 
-/// Disposition d'un modèle.
+/// Layout of a template.
 pub fn layout_for(template: &str, catalog: &[Block]) -> Layout {
     let mut l = Layout::default();
     match template {
@@ -204,7 +200,7 @@ pub fn layout_for(template: &str, catalog: &[Block]) -> Layout {
                     vec![b.element("network", 0, 0, inner, &[("style", choice("graph"))])],
                 ),
             ];
-            // Grille 2 × 2, chaque rangée à la hauteur de sa plus grande carte.
+            // 2 × 2 grid, each row as tall as its tallest card.
             let row_h = |a: &Panel, b: &Panel| a.height.max(b.height);
             let (h0, h1) = (row_h(&cards[0], &cards[1]), row_h(&cards[2], &cards[3]));
             for (i, c) in cards.iter_mut().enumerate() {
@@ -260,7 +256,7 @@ pub fn layout_for(template: &str, catalog: &[Block]) -> Layout {
     l
 }
 
-/// Nom de fichier tiré du nom du thème (« Mon thème » → « mon-theme.conf »).
+/// File name derived from the theme name ("Mon thème" → "mon-theme.conf", accents removed).
 fn file_name(name: &str) -> String {
     let mut slug = String::new();
     for c in name.to_lowercase().chars() {
@@ -283,8 +279,8 @@ fn file_name(name: &str) -> String {
     format!("{}.conf", if slug.is_empty() { "theme" } else { slug })
 }
 
-/// Crée un thème dans le dossier des thèmes à partir d'un modèle. Le fond
-/// du widget est rendu transparent (on ne voit que les blocs).
+/// Creates a theme in the themes folder from a template. The widget
+/// background is made transparent (only the blocks are visible).
 pub(crate) fn create(name: &str, template: &str) -> Result<Theme> {
     let name = name.trim();
     if name.is_empty() || name.contains('/') || name.starts_with('.') {
@@ -334,7 +330,7 @@ mod tests {
         for t in ["sidebar", "cards", "gauges"] {
             let mut l = layout_for(t, &catalog);
             assert!(!l.is_empty(), "{t}");
-            assert!(l.constrain(&catalog).is_empty(), "{t} déborde");
+            assert!(l.constrain(&catalog).is_empty(), "{t} overflows");
             let lua = layout::render_lua(&l, &catalog);
             assert!(crate::editor::check_syntax(&lua).is_ok());
         }

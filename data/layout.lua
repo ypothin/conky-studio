@@ -1,8 +1,8 @@
--- Rendu de la disposition faite avec conky-studio (fonction appelée par
--- lua_draw_hook_post). La table L, au-dessus, décrit chaque bloc (cadre) et
--- ses éléments, en coordonnées absolues dans la fenêtre du widget.
--- L'aperçu de l'éditeur en est le miroir en Rust (crates/gui/src/layout_view/render.rs) :
--- toute modification du dessin ici doit y être reportée.
+-- Draws the layout made with conky-studio (function called by
+-- lua_draw_hook_post). The table L, above, describes each block (frame) and
+-- its elements, in absolute coordinates in the widget window.
+-- The editor preview mirrors it in Rust (crates/gui/src/layout_view/render.rs):
+-- any change to the drawing here must be carried over there.
 
 require 'cairo'
 pcall(require, 'cairo_xlib')
@@ -13,8 +13,8 @@ local function rgba(cr, c, alpha)
   cairo_set_source_rgba(cr, c[1], c[2], c[3], c[4] * (alpha or 1))
 end
 
--- Interface réseau de la route par défaut (relue toutes les 5 s) : elle
--- remplace ${iface} dans les textes, pour suivre le Wi-Fi ou le câble.
+-- Network interface of the default route (read again every 5 s): it
+-- replaces ${iface} in the texts, to follow Wi-Fi or cable.
 local iface, iface_at = nil, -100
 
 local function current_iface()
@@ -34,7 +34,7 @@ local function current_iface()
     f:close()
   end
   iface = found or first or iface or 'lo'
-  -- Le nom part dans des commandes shell : seuls les caractères usuels passent.
+  -- The name goes into shell commands: only the usual characters are allowed.
   if not iface:match('^[%w%.%-_@]+$') then iface = 'lo' end
   return iface
 end
@@ -46,7 +46,7 @@ local function parse(s)
   return conky_parse(s)
 end
 
--- Valeur numérique d'une expression conky (« 12 », « 3,4 »…).
+-- Numeric value of a conky expression ("12", "3,4"…).
 local function number(expr)
   local s = (parse(expr) or ''):gsub(',', '.')
   return tonumber(s:match('%-?%d+%.?%d*')) or 0
@@ -88,7 +88,7 @@ local function draw_text(cr, b, it)
     end
   end
   if it.value ~= '' then
-    -- Valeur seule (texte libre) : en gras si demandé, alignée selon « an ».
+    -- Value alone (free text): bold if asked, aligned according to "an".
     font(cr, b, it.s, label == '' and it.bold)
     local v = parse(it.value) or ''
     local vx = x
@@ -121,13 +121,13 @@ local function rounded(cr, x, y, w, h, r)
   cairo_close_path(cr)
 end
 
--- Mélange de deux couleurs (t de 0 à 1).
+-- Mix of two colours (t from 0 to 1).
 local function mix(a, b, t)
   return { a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t,
            a[3] + (b[3] - a[3]) * t, a[4] + (b[4] - a[4]) * t }
 end
 
--- Couleur selon le niveau (pourcentage), si l'élément le demande.
+-- Colour by level (percentage), if the element asks for it.
 local function level_colour(b, pct, default)
   if b.lv then
     if pct >= b.lv.crit then return b.lv.c end
@@ -150,7 +150,7 @@ local function fill_with(cr, pat)
   cairo_pattern_destroy(pat)
 end
 
--- Halo : la forme agrandie, très transparente, plusieurs fois.
+-- Glow: the shape enlarged, very transparent, several times.
 local function halo(cr, c, shape)
   for g = 3, 1, -1 do
     shape(g * 1.5)
@@ -161,7 +161,7 @@ end
 
 local white = { 1, 1, 1, 1 }
 
--- Reflet brillant : dégradé blanc sur la moitié haute d'une forme.
+-- Glossy highlight: white gradient on the top half of a shape.
 local function gloss(cr, x, y, w, h, r, strength)
   cairo_save(cr)
   rounded(cr, x, y, w, h, r)
@@ -201,7 +201,7 @@ local function draw_bar(cr, b, it)
   cairo_fill(cr)
   if pct <= 0 then return end
   local fw = w * pct / 100
-  -- Pilule lisible même à 1 %.
+  -- Pill readable even at 1 %.
   if r > 0 then fw = math.max(fw, h) end
   if b.glow then halo(cr, c, function(g) rounded(cr, x - g, y - g, fw + 2 * g, h + 2 * g, r + g) end) end
   rounded(cr, x, y, fw, h, r)
@@ -299,7 +299,7 @@ local function draw_rule(cr, b, it)
   end
 end
 
--- Jauge circulaire : angles en degrés, 0 en haut, sens horaire.
+-- Circular gauge: angles in degrees, 0 at the top, clockwise.
 local function arc(cr, cx, cy, r, from, to)
   cairo_new_sub_path(cr)
   cairo_arc(cr, cx, cy, r, from, to)
@@ -353,7 +353,7 @@ local function draw_ring(cr, b, it)
           cairo_set_line_width(cr, it.th)
         end
         if b.rs == 'gradient' and not b.lv then
-          -- Dégradé le long de l'arc : petits morceaux de couleur interpolée.
+          -- Gradient along the arc: small pieces of interpolated colour.
           local pieces = math.max(2, math.ceil(math.abs(a - a0) / math.rad(2)))
           cairo_set_line_cap(cr, CAIRO_LINE_CAP_BUTT)
           for k = 0, pieces - 1 do
@@ -362,7 +362,7 @@ local function draw_ring(cr, b, it)
             arc(cr, cx, cy, t.r, a0 + (a - a0) * f0, a0 + (a - a0) * f1 + 0.004)
           end
           if it.round then
-            -- Bouts arrondis : un disque à chaque extrémité.
+            -- Rounded ends: a disc at each end.
             for _, e in ipairs({ { a0, base }, { a, mix(base, second, frac) } }) do
               rgba(cr, e[2])
               cairo_arc(cr, cx + t.r * math.cos(e[1]), cy + t.r * math.sin(e[1]), it.th / 2, 0, 2 * math.pi)
@@ -374,7 +374,7 @@ local function draw_ring(cr, b, it)
           arc(cr, cx, cy, t.r, a0, a)
         end
         if b.gloss then
-          -- Reflet : un trait clair et fin sur le bord extérieur de l'arc.
+          -- Highlight: a thin, light stroke on the outer edge of the arc.
           local lw = cairo_get_line_width(cr)
           cairo_set_line_width(cr, math.max(1, it.th * 0.3))
           rgba(cr, white, 0.35)
@@ -400,8 +400,8 @@ local function draw_ring(cr, b, it)
   end
 end
 
--- Images PNG, chargées une fois. « ~ » désigne le dossier personnel ; un
--- chemin relatif part du dossier du thème (dossier courant de conky).
+-- PNG images, loaded once. "~" is the home folder; a
+-- relative path starts from the theme folder (conky's current folder).
 local images = {}
 
 local function draw_image(cr, b, it)
@@ -436,14 +436,14 @@ local function draw_panel(cr, p)
   local s = p.fs or 0.6
   if p.fx == 'gloss' then
     gloss(cr, p.x, p.y, p.w, p.h, p.r, s)
-    -- Liseré clair juste sous le bord haut.
+    -- Light rim just below the top edge.
     rgba(cr, white, 0.6 * s)
     cairo_set_line_width(cr, 1)
     cairo_move_to(cr, p.x + p.r, p.y + 1.5)
     cairo_line_to(cr, p.x + p.w - p.r, p.y + 1.5)
     cairo_stroke(cr)
   elseif p.fx == 'glass' then
-    -- Reflet en diagonale depuis le coin haut-gauche.
+    -- Diagonal highlight from the top-left corner.
     cairo_save(cr)
     rounded(cr, p.x, p.y, p.w, p.h, p.r)
     cairo_clip(cr)
@@ -451,7 +451,7 @@ local function draw_panel(cr, p)
     fill_with(cr, linear(p.x, p.y, p.x + p.w * 0.7, p.y + p.h * 0.7,
       { { 0, white, 0.22 * s }, { 0.45, white, 0.05 * s }, { 1, white, 0 } }))
     cairo_restore(cr)
-    -- Bord lumineux : clair en haut, presque invisible en bas.
+    -- Luminous edge: light at the top, almost invisible at the bottom.
     rounded(cr, p.x + 0.5, p.y + 0.5, p.w - 1, p.h - 1, p.r)
     local pat = linear(0, p.y, 0, p.y + p.h,
       { { 0, white, 0.7 * s }, { 0.35, white, 0.15 * s }, { 1, white, 0.05 * s } })
@@ -470,17 +470,17 @@ end
 
 local draw = { text = draw_text, bar = draw_bar, graph = draw_graph, rule = draw_rule, ring = draw_ring, image = draw_image }
 
--- Fonction de dessin d'un thème (« ring_stats » ou « conky_ring_stats »).
+-- Drawing function of a theme ("ring_stats" or "conky_ring_stats").
 local function call_hook(name)
   local f = _G['conky_' .. name:gsub('^conky_', '')]
   if f then pcall(f) end
 end
 
 function conky_studio_layout()
-  -- Hook déjà défini par le thème : il continue d'être appelé.
+  -- Hook already defined by the theme: it keeps being called.
   if L.previous then call_hook(L.previous) end
   if conky_window == nil then return end
-  -- conky ≥ 1.22 fournit sa surface ; avant, on la crée (et on la libère).
+  -- conky ≥ 1.22 provides its surface; before that, create it (and free it).
   local cs, own
   if conky_surface then
     cs = conky_surface()
@@ -490,7 +490,7 @@ function conky_studio_layout()
   end
   if not cs then return end
   local cr = cairo_create(cs)
-  -- Fonds et images d'abord, puis le dessin Lua du thème, puis le reste.
+  -- Backgrounds and images first, then the theme's Lua drawing, then the rest.
   for _, p in ipairs(L.panels) do
     draw_panel(cr, p)
     for _, b in ipairs(p.blocks) do
@@ -500,7 +500,7 @@ function conky_studio_layout()
     end
   end
   if L.under then
-    -- Le thème dessine sur sa propre surface : la nôtre est vidée avant.
+    -- The theme draws on its own surface: ours is flushed first.
     cairo_surface_flush(cs)
     call_hook(L.under)
     cairo_surface_mark_dirty(cs)

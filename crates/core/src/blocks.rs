@@ -1,7 +1,7 @@
-//! Palette de blocs prêts à l'emploi pour `conky.text` : horloge, CPU,
-//! mémoire, disques, réseau… Chaque bloc a des options et génère son texte
-//! conky. Les choix proposés (interfaces, disques, batterie, capteur) sont
-//! détectés sur la machine.
+//! Palette of ready-made blocks for `conky.text`: clock, CPU,
+//! memory, disks, network… Each block has options and generates its conky
+//! text. The choices offered (interfaces, disks, battery, sensor) are
+//! detected on the machine.
 
 use std::collections::HashMap;
 use std::fs;
@@ -9,8 +9,8 @@ use std::path::Path;
 
 use crate::tr;
 
-/// Valeur d'une option. Dans un fichier, choix et texte sont des chaînes :
-/// [`Block::values_from`] les remet dans la bonne variante.
+/// Value of an option. In a file, choices and texts are strings:
+/// [`Block::values_from`] puts them back in the right variant.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(untagged)]
 pub enum OptValue {
@@ -20,10 +20,10 @@ pub enum OptValue {
     Choice(String),
 }
 
-/// Nature d'une option, pour construire le bon contrôle.
+/// Kind of an option, to build the right control.
 #[derive(Debug, Clone)]
 pub enum OptKind {
-    /// (valeur, libellé affiché)
+    /// (value, displayed label)
     Choice(Vec<(String, String)>),
     Bool,
     Text,
@@ -41,7 +41,7 @@ pub struct BlockOption {
     pub default: OptValue,
 }
 
-/// Valeurs choisies, par identifiant d'option.
+/// Chosen values, by option identifier.
 pub type Values = HashMap<&'static str, OptValue>;
 
 #[derive(Clone)]
@@ -49,28 +49,28 @@ pub struct Block {
     pub id: &'static str,
     pub title: String,
     pub description: String,
-    /// Icône symbolique GNOME.
+    /// GNOME symbolic icon.
     pub icon: &'static str,
     pub options: Vec<BlockOption>,
-    /// Largeur proposée à l'ajout, en pixels.
+    /// Width suggested when adding, in pixels.
     pub width: u32,
     items: fn(&Values) -> Vec<Item>,
 }
 
 impl Block {
-    /// Valeurs par défaut des options.
+    /// Default values of the options.
     pub fn defaults(&self) -> Values {
         self.options.iter().map(|o| (o.id, o.default.clone())).collect()
     }
 
-    /// Éléments du bloc avec ces valeurs (les options absentes gardent leur défaut).
+    /// Elements of the block with these values (missing options keep their default).
     pub fn items(&self, values: &Values) -> Vec<Item> {
         let mut all = self.defaults();
         all.extend(values.iter().map(|(k, v)| (*k, v.clone())));
         (self.items)(&all)
     }
 
-    /// Valeurs lues d'un fichier (clés et types vérifiés selon les options).
+    /// Values read from a file (keys and types checked against the options).
     pub fn values_from(&self, raw: &std::collections::BTreeMap<String, OptValue>) -> Values {
         let mut values = Values::new();
         for o in &self.options {
@@ -150,9 +150,9 @@ fn choice_option(id: &'static str, label: String, choices: Vec<(String, String)>
     }
 }
 
-// ——— Détection ———
+// ——— Detection ———
 
-/// Interfaces réseau, celle de la route par défaut en premier.
+/// Network interfaces, the one of the default route first.
 pub fn network_interfaces() -> Vec<String> {
     let mut list: Vec<String> = fs::read_dir("/sys/class/net")
         .map(|d| {
@@ -179,7 +179,7 @@ pub fn network_interfaces() -> Vec<String> {
     list
 }
 
-/// Points de montage des vrais systèmes de fichiers.
+/// Mount points of real file systems.
 pub fn mount_points() -> Vec<String> {
     const TYPES: &[&str] = &[
         "ext4", "ext3", "xfs", "btrfs", "vfat", "f2fs", "ntfs3", "ntfs", "exfat", "zfs",
@@ -194,7 +194,7 @@ pub fn mount_points() -> Vec<String> {
                 && !mount.starts_with("/var/lib/")
                 && !list.iter().any(|m| m == mount)
             {
-                // Les espaces sont écrits « \040 » dans /proc/mounts.
+                // Spaces are written "\040" in /proc/mounts.
                 list.push(mount.replace("\\040", " "));
             }
         }
@@ -219,7 +219,7 @@ pub fn batteries() -> Vec<String> {
     list
 }
 
-/// Capteur de température du processeur (nom hwmon), s'il est connu.
+/// CPU temperature sensor (hwmon name), if known.
 pub fn cpu_sensor() -> Option<String> {
     const KNOWN: &[&str] = &["coretemp", "k10temp", "zenpower", "cpu_thermal", "acpitz"];
     let names: Vec<String> = fs::read_dir("/sys/class/hwmon")
@@ -242,37 +242,37 @@ fn has(path: &str) -> bool {
     Path::new(path).exists()
 }
 
-// ——— Éléments ———
+// ——— Elements ———
 
-/// Élément dessiné par un bloc, de haut en bas. Les valeurs sont des
-/// expressions conky (`${cpu cpu0}`), les libellés du texte affiché tel quel.
+/// Element drawn by a block, from top to bottom. Values are conky
+/// expressions (`${cpu cpu0}`), labels are text shown as is.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Item {
-    /// Libellé (couleur des libellés) et valeur (couleur du texte). Un
-    /// libellé contenant `${` est lui aussi évalué par conky ; `label_sample`
-    /// le remplace alors dans l'aperçu.
+    /// Label (label colour) and value (text colour). A label
+    /// containing `${` is also evaluated by conky; `label_sample`
+    /// then replaces it in the preview.
     Line {
         label: String,
         value: String,
         sample: String,
         label_sample: String,
     },
-    /// Titre en gras, suivi d'un trait jusqu'au bord droit.
+    /// Bold title, followed by a line up to the right edge.
     Heading {
         text: String,
         rule: bool,
     },
-    /// Valeur en grand (`size` pixels).
+    /// Large value (`size` pixels).
     Big {
         value: String,
         sample: String,
         size: f64,
     },
-    /// Barre de 0 à 100.
+    /// Bar from 0 to 100.
     Bar {
         value: String,
     },
-    /// Historique ; `max` : `None` pour une échelle automatique.
+    /// History; `max`: `None` for an automatic scale.
     Graph {
         value: String,
         max: Option<f64>,
@@ -281,50 +281,50 @@ pub enum Item {
         dotted: bool,
         thickness: f64,
     },
-    /// Texte libre évalué par conky ; `anchor` : 0 à gauche, 0,5 centré, 1 à droite.
+    /// Free text evaluated by conky; `anchor`: 0 left, 0.5 centered, 1 right.
     Free {
         text: String,
         sample: String,
         bold: bool,
         anchor: f64,
     },
-    /// Image PNG (chemin absolu, ou relatif au dossier du thème) de `height` pixels.
+    /// PNG image (absolute path, or relative to the theme folder) `height` pixels high.
     Image {
         path: String,
         height: f64,
     },
-    /// Jauge circulaire ; son diamètre est la largeur de l'élément.
+    /// Circular gauge; its diameter is the element's width.
     Ring(Ring),
     Space,
 }
 
-/// Anneau d'une jauge : valeur de 0 à `max`.
+/// Ring of a gauge: value from 0 to `max`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Track {
     pub value: String,
     pub max: f64,
-    /// Remplissage dans l'aperçu (0 à 1).
+    /// Fill in the preview (0 to 1).
     pub sample: f64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Ring {
-    /// Du plus grand au plus petit.
+    /// From largest to smallest.
     pub tracks: Vec<Track>,
-    /// Angles en degrés, 0 en haut, sens des aiguilles d'une montre.
+    /// Angles in degrees, 0 at the top, clockwise.
     pub start: f64,
     pub end: f64,
-    /// Demi-cercle : l'élément ne fait que la moitié de la hauteur.
+    /// Half circle: the element is only half as tall.
     pub half: bool,
     pub thickness: f64,
     pub round: bool,
-    /// Valeur au centre (expression conky) et son exemple.
+    /// Value in the center (conky expression) and its sample.
     pub text: String,
     pub text_sample: String,
     pub label: String,
 }
 
-/// Source d'une jauge : (expression, maximum, libellé, texte au centre, exemple).
+/// Source of a gauge: (expression, maximum, label, center text, sample).
 fn ring_source(id: &str) -> Option<(String, f64, String, String, f64)> {
     let pct = |expr: String, label: String| Some((expr.clone(), 100.0, label, format!("{expr}%"), 0.6));
     if id == "cpu" {
@@ -353,7 +353,7 @@ fn ring_source(id: &str) -> Option<(String, f64, String, String, f64)> {
     None
 }
 
-/// Sources proposées pour les jauges, détectées sur la machine.
+/// Sources offered for the gauges, detected on the machine.
 fn ring_sources() -> Vec<(String, String)> {
     let mut list = vec![("cpu".to_owned(), tr!("Processor"))];
     list.extend((1..=cpu_count()).map(|n| (format!("core{n}"), tr!("Core {}", n))));
@@ -435,7 +435,7 @@ fn graph(value: impl Into<String>, max: Option<f64>) -> Item {
     }
 }
 
-/// Barre ou graphique selon l'option « style ».
+/// Bar or graph depending on the "style" option.
 fn meter(v: &Values, value: &str, out: &mut Vec<Item>) {
     match choice(v, "style") {
         "bar" => out.push(bar(value)),
@@ -463,7 +463,7 @@ fn gen_clock(v: &Values) -> Vec<Item> {
         size: number(v, "size") as f64,
     }];
     if flag(v, "date") {
-        items.push(item_line("", "${time %A %d %B %Y}", "jeudi 10 décembre 2026"));
+        items.push(item_line("", "${time %A %d %B %Y}", "Thursday 10 December 2026"));
     }
     items
 }
@@ -620,7 +620,7 @@ fn gen_processes(v: &Values) -> Vec<Item> {
         "dbus",
     ];
     for i in 1..=number(v, "count").clamp(1, 10) {
-        // Le nom du processus sert de libellé (évalué par conky).
+        // The process name is used as the label (evaluated by conky).
         items.push(Item::Line {
             label: format!("${{{kind} name {i}}}"),
             value: format!("${{{kind} {value} {i}}}{unit}"),
@@ -663,7 +663,7 @@ fn gen_image(v: &Values) -> Vec<Item> {
     }]
 }
 
-/// Valeur d'exemple d'une variable conky, pour l'aperçu.
+/// Sample value of a conky variable, for the preview.
 fn sample_var(name: &str, args: &str) -> String {
     match name {
         "time" | "utime" => {
@@ -725,9 +725,9 @@ fn sample_var(name: &str, args: &str) -> String {
     }
 }
 
-/// Texte d'aperçu : chaque variable remplacée par un exemple ; les
-/// conditions (`${if_…}`, `${else}`, `${endif}`) et les changements de
-/// police ou de couleur disparaissent.
+/// Preview text: each variable replaced with a sample; the
+/// conditions (`${if_…}`, `${else}`, `${endif}`) and the font or
+/// colour changes disappear.
 pub fn sample_text(text: &str) -> String {
     let mut out = String::new();
     let mut rest = text;
@@ -787,7 +787,7 @@ fn gen_rule(v: &Values) -> Vec<Item> {
     }
 }
 
-/// Catalogue des blocs, avec les choix détectés sur cette machine.
+/// Catalogue of blocks, with the choices detected on this machine.
 pub fn catalog() -> Vec<Block> {
     let ifaces: Vec<(String, String)> = network_interfaces().into_iter().map(|i| (i.clone(), i)).collect();
     let mounts: Vec<(String, String)> = mount_points().into_iter().map(|m| (m.clone(), m)).collect();

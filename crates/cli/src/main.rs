@@ -189,8 +189,8 @@ impl From<MethodArg> for Method {
     }
 }
 
-/// Réglages d'un widget passés en ligne de commande. Ce qui n'est pas
-/// précisé garde sa valeur mémorisée.
+/// Widget settings given on the command line. Whatever is not
+/// specified keeps its saved value.
 #[derive(Args)]
 struct WidgetArgs {
     #[arg(
@@ -411,7 +411,7 @@ fn run(cmd: Cmd) -> Result<()> {
     }
 }
 
-/// Raccourcit le dossier personnel en `~`.
+/// Shortens the home folder to `~`.
 fn pretty(path: &Path) -> String {
     if let Some(home) = std::env::var_os("HOME")
         && let Ok(rest) = path.strip_prefix(&home)
@@ -425,7 +425,7 @@ fn yes_no(b: bool) -> String {
     if b { tr!("yes") } else { tr!("no") }
 }
 
-/// Résumé lisible des réglages d'un widget.
+/// Readable summary of a widget's settings.
 fn describe(w: &WidgetSettings) -> String {
     if w.raw {
         return tr!("raw config");
@@ -455,7 +455,7 @@ fn describe(w: &WidgetSettings) -> String {
     parts.join(", ")
 }
 
-/// Affiche les avertissements d'un lancement.
+/// Prints the warnings of a start.
 fn print_warnings(launched: &Launched) {
     for w in &launched.warnings {
         eprintln!("⚠ {w}");
@@ -682,8 +682,8 @@ fn status() -> Result<()> {
     Ok(())
 }
 
-/// Le binaire est-il une sortie de compilation de cargo (qui peut disparaître
-/// avec `cargo clean`) ?
+/// Is the binary a cargo build output (which can disappear
+/// with `cargo clean`)?
 fn is_build_output(exe: &Path) -> bool {
     exe.components().any(|c| c.as_os_str() == "target")
 }

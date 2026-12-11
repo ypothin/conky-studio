@@ -1,6 +1,6 @@
 [package]
 name = "conky-studio-core"
-description = "Cœur de conky-studio : découverte des thèmes, backends d'affichage, gestion des processus conky"
+description = "Core of conky-studio: theme discovery, display backends, conky process management"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,9 +9,9 @@ rust-version.workspace = true
 
 [features]
 default = ["wayland", "x11"]
-# Détection fiable de layer-shell en interrogeant le compositeur Wayland.
+# Reliable layer-shell detection by querying the Wayland compositor.
 wayland = ["dep:wayland-client"]
-# Lecture des écrans et de la position des widgets (aperçu de placement).
+# Reads the screens and the widget positions (placement preview).
 x11 = ["dep:x11rb"]
 
 [dependencies]

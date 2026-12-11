@@ -1,7 +1,7 @@
-//! Lancement, arrêt et suivi des instances conky.
+//! Starting, stopping and tracking conky instances.
 //!
-//! Pour adapter un thème au backend détecté sans modifier le fichier de
-//! l'utilisateur, on génère un petit « wrapper » Lua dans `$XDG_RUNTIME_DIR` :
+//! To adapt a theme to the detected backend without changing the user's
+//! file, a small Lua "wrapper" is generated in `$XDG_RUNTIME_DIR`:
 //!
 //! ```lua
 //! -- conky-studio-source: /home/u/.conky/Gotham/Gotham.conf
@@ -10,7 +10,7 @@
 //! ...
 //! ```
 //!
-//! La première ligne permet de retrouver le thème d'origine d'un conky en cours.
+//! The first line gives back the original theme of a running conky.
 
 use std::fs;
 use std::io;
@@ -29,23 +29,23 @@ use crate::theme_config;
 use crate::{Error, Result};
 
 const SOURCE_MARKER: &str = "-- conky-studio-source: ";
-/// Délai après lequel on vérifie que conky n'a pas planté au démarrage.
+/// Delay after which we check that conky did not crash on startup.
 const STARTUP_CHECK: Duration = Duration::from_millis(400);
 
-/// Une instance conky en cours d'exécution.
+/// A running conky instance.
 #[derive(Debug, Clone)]
 pub struct RunningConky {
     pub pid: u32,
-    /// Config d'origine (le thème, pas le wrapper). `None` si conky a été
-    /// lancé sans `-c` (il utilise alors sa config par défaut).
+    /// Original config (the theme, not the wrapper). `None` if conky was
+    /// started without `-c` (it then uses its default config).
     pub config: Option<PathBuf>,
-    /// Vrai si l'instance a été lancée par conky-studio (via un wrapper).
+    /// True if the instance was started by conky-studio (through a wrapper).
     pub managed: bool,
 }
 
-/// Dossier des fichiers temporaires (wrappers, journaux). Sans
-/// `$XDG_RUNTIME_DIR`, on se replie sur le cache de l'utilisateur, jamais sur
-/// un dossier partagé comme `/tmp` : conky exécute le wrapper qui s'y trouve.
+/// Folder for temporary files (wrappers, logs). Without
+/// `$XDG_RUNTIME_DIR`, fall back to the user's cache, never to
+/// a shared folder such as `/tmp`: conky runs the wrapper found there.
 pub fn runtime_dir() -> PathBuf {
     dirs::runtime_dir()
         .or_else(|| dirs::cache_dir().map(|c| c.join("run")))
@@ -53,8 +53,8 @@ pub fn runtime_dir() -> PathBuf {
         .join("conky-studio")
 }
 
-/// Crée [`runtime_dir`] (0700) et vérifie qu'il est sûr : un vrai dossier,
-/// à l'utilisateur, inaccessible aux autres.
+/// Creates [`runtime_dir`] (0700) and checks that it is safe: a real folder,
+/// owned by the user, inaccessible to others.
 pub fn ensure_runtime_dir() -> Result<PathBuf> {
     use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
     let dir = runtime_dir();
@@ -73,8 +73,8 @@ pub fn ensure_runtime_dir() -> Result<PathBuf> {
     Ok(dir)
 }
 
-/// Un chemin avec un caractère de contrôle (retour à la ligne…) pourrait
-/// sortir du commentaire ou de la chaîne où il est recopié dans le wrapper.
+/// A path with a control character (line break…) could break out
+/// of the comment or string it is copied into in the wrapper.
 fn check_path(path: &Path) -> Result<()> {
     if path.to_string_lossy().chars().any(char::is_control) {
         return Err(Error::ControlCharInPath(path.to_owned()));
@@ -82,7 +82,7 @@ fn check_path(path: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Chemin du journal (stdout/stderr de conky) d'un thème.
+/// Path of a theme's log (conky's stdout/stderr).
 pub fn log_path(theme: &Theme) -> PathBuf {
     runtime_dir().join(format!("{}.log", sanitize(&theme.path)))
 }
@@ -101,8 +101,8 @@ pub(crate) fn sanitize(path: &Path) -> String {
         .collect()
 }
 
-/// Chaîne Lua longue (`[[...]]`, `[=[...]=]`…) qui ne peut pas être fermée
-/// par le contenu.
+/// Long Lua string (`[[...]]`, `[=[...]=]`…) that the content
+/// cannot close.
 fn lua_long_string(s: &str) -> String {
     let mut level = 0;
     loop {
@@ -114,33 +114,33 @@ fn lua_long_string(s: &str) -> String {
     }
 }
 
-/// Rétablit le comportement Unix habituel quand la sortie est fermée
-/// (`conky-studio list | head`) : arrêt silencieux au lieu d'une panique.
-/// À appeler au début de `main`, avant de créer des threads.
+/// Restores the usual Unix behaviour when the output is closed
+/// (`conky-studio list | head`): silent exit instead of a panic.
+/// Call it at the start of `main`, before creating threads.
 pub fn default_sigpipe() {
     use nix::sys::signal::{SigHandler, signal};
-    // SAFETY: SIG_DFL n'exécute aucun code du programme ; appelé au démarrage.
+    // SAFETY: SIG_DFL runs no code of the program; called at startup.
     let _ = unsafe { signal(Signal::SIGPIPE, SigHandler::SigDfl) };
 }
 
-/// Version de conky installée (majeure, mineure), lue une fois.
+/// Installed conky version (major, minor), read once.
 pub fn conky_version() -> Option<(u32, u32)> {
     static VERSION: std::sync::OnceLock<Option<(u32, u32)>> = std::sync::OnceLock::new();
     *VERSION.get_or_init(|| {
         let out = Command::new("conky").arg("--version").output().ok()?;
         let text = String::from_utf8_lossy(&out.stdout);
-        // « conky 1.24.2-pre- compiled for … »
+        // "conky 1.24.2-pre- compiled for …"
         let version = text.split_whitespace().nth(1)?;
         let mut parts = version.split(|c: char| !c.is_ascii_digit());
         Some((parts.next()?.parse().ok()?, parts.next()?.parse().ok()?))
     })
 }
 
-/// Contexte d'adaptation pour un thème avec le conky installé.
+/// Adaptation context for a theme with the installed conky.
 fn conky_env(theme: &Theme) -> ConkyEnv {
     let cfg = theme_config::read(theme);
     ConkyEnv {
-        // Vérifié avec conky 1.24 : `own_window_argb_*` y sont obsolètes.
+        // Checked with conky 1.24: `own_window_argb_*` are deprecated there.
         alpha_colour: conky_version().is_some_and(|v| v >= (1, 24)),
         window_rgb: cfg
             .window_colour
@@ -152,24 +152,24 @@ fn conky_env(theme: &Theme) -> ConkyEnv {
     }
 }
 
-/// Script chargé avant ceux d'un thème : depuis conky 1.22, les fonctions
-/// X11 de cairo (`cairo_xlib_surface_create`, utilisée par la plupart des
-/// anciens scripts d'anneaux) sont dans un module à part que ces scripts ne
-/// chargent pas ; sans lui, leur dessin échoue à chaque image.
+/// Script loaded before a theme's scripts: since conky 1.22, the X11
+/// functions of cairo (`cairo_xlib_surface_create`, used by most
+/// old ring scripts) are in a separate module that these scripts do not
+/// load; without it, their drawing fails on every frame.
 const COMPAT_LUA: &str = "-- Generated by conky-studio: compatibility for older theme scripts.\n\
 require 'cairo'\n\
 pcall(require, 'cairo_xlib')\n";
 
 const COMPAT_NAME: &str = "compat.lua";
 
-/// Génère le contenu du wrapper Lua pour un thème, un backend et des options.
+/// Generates the content of the Lua wrapper for a theme, a backend and options.
 pub fn wrapper_content(theme: &Theme, backend: Backend, opts: &LaunchOptions) -> String {
     let source = theme.path.to_string_lossy();
     let mut lua = format!(
         "{SOURCE_MARKER}{source}\n-- Generated by conky-studio: do not edit.\ndofile({})\n",
         lua_long_string(&source)
     );
-    // Thème avec des scripts Lua : la compatibilité est chargée en premier.
+    // Theme with Lua scripts: the compatibility module is loaded first.
     let compat = runtime_dir().join(COMPAT_NAME);
     if !compat.to_string_lossy().contains(char::is_whitespace) {
         lua.push_str(&format!(
@@ -183,9 +183,9 @@ pub fn wrapper_content(theme: &Theme, backend: Backend, opts: &LaunchOptions) ->
     lua
 }
 
-/// Écrit le wrapper de façon atomique (fichier temporaire puis renommage) :
-/// un conky en cours le relit dès qu'il change et ne doit jamais tomber sur
-/// un fichier à moitié écrit.
+/// Writes the wrapper atomically (temporary file, then rename):
+/// a running conky reads it again as soon as it changes and must never see
+/// a half-written file.
 fn write_wrapper(theme: &Theme, backend: Backend, opts: &LaunchOptions) -> Result<PathBuf> {
     check_path(&theme.path)?;
     let dir = ensure_runtime_dir()?;
@@ -202,20 +202,20 @@ fn write_wrapper(theme: &Theme, backend: Backend, opts: &LaunchOptions) -> Resul
     Ok(path)
 }
 
-/// Réécrit le wrapper d'un thème lancé pour que conky recharge sa config.
-/// conky ne surveille que le fichier passé avec `-c` (le wrapper), pas ceux
-/// qu'il charge avec `dofile` : un thème modifié n'est relu que si le
-/// wrapper change aussi.
+/// Rewrites the wrapper of a running theme so conky reloads its config.
+/// conky only watches the file passed with `-c` (the wrapper), not those
+/// it loads with `dofile`: a modified theme is only read again if the
+/// wrapper changes too.
 pub fn refresh(theme: &Theme, backend: Backend, opts: &LaunchOptions) -> Result<()> {
     write_wrapper(theme, backend, opts)?;
     Ok(())
 }
 
-/// Applique de nouvelles options à un thème lancé **sans le redémarrer** :
-/// conky surveille son fichier de config et se recharge quand il change.
+/// Applies new options to a running theme **without restarting it**:
+/// conky watches its config file and reloads when it changes.
 ///
-/// Renvoie `false` (rien n'est fait) si ce n'est pas possible : thème non
-/// lancé, config 1.9, mode brut, ou instance lancée hors de conky-studio.
+/// Returns `false` (nothing is done) if that is not possible: theme not
+/// running, 1.9 config, raw mode, or instance started outside conky-studio.
 pub fn reload(theme: &Theme, backend: Backend, opts: &LaunchOptions, raw: bool) -> Result<bool> {
     let instances = instances_of(theme);
     if raw || theme.format == ConfigFormat::Legacy || instances.is_empty() || instances.iter().any(|r| !r.managed) {
@@ -225,7 +225,7 @@ pub fn reload(theme: &Theme, backend: Backend, opts: &LaunchOptions, raw: bool) 
     Ok(true)
 }
 
-/// Si `config` est un wrapper conky-studio, renvoie le thème d'origine.
+/// If `config` is a conky-studio wrapper, returns the original theme.
 fn wrapper_source(config: &Path) -> Option<PathBuf> {
     if !config.starts_with(runtime_dir()) {
         return None;
@@ -235,17 +235,17 @@ fn wrapper_source(config: &Path) -> Option<PathBuf> {
     Some(PathBuf::from(first.strip_prefix(SOURCE_MARKER)?))
 }
 
-/// Lance conky pour un thème. Renvoie le PID.
+/// Starts conky for a theme. Returns the PID.
 ///
-/// Avec `raw`, ou pour une config 1.9 (le wrapper Lua ne s'y applique pas),
-/// le fichier est passé tel quel à conky et `opts` est ignoré.
+/// With `raw`, or for a 1.9 config (the Lua wrapper does not apply to it),
+/// the file is passed to conky as is and `opts` is ignored.
 pub fn start(theme: &Theme, backend: Backend, opts: &LaunchOptions, raw: bool) -> Result<u32> {
     start_in(theme, backend, opts, raw, theme.dir())
 }
 
-/// Comme [`start`], avec conky lancé depuis le dossier `cwd` (celui du thème
-/// d'origine quand on lance une copie de travail : ses chemins relatifs
-/// restent valides).
+/// Like [`start`], with conky started from the `cwd` folder (the original
+/// theme's folder when starting a working copy: its relative paths
+/// stay valid).
 pub fn start_in(theme: &Theme, backend: Backend, opts: &LaunchOptions, raw: bool, cwd: &Path) -> Result<u32> {
     if is_running(theme) {
         return Err(Error::AlreadyRunning(theme.name.clone()));
@@ -267,7 +267,7 @@ pub fn start_in(theme: &Theme, backend: Backend, opts: &LaunchOptions, raw: bool
         .stdin(Stdio::null())
         .stdout(log.try_clone()?)
         .stderr(log)
-        // Nouveau groupe : un Ctrl+C dans le terminal ne tue pas conky.
+        // New process group: a Ctrl+C in the terminal does not kill conky.
         .process_group(0)
         .spawn()
         .map_err(|e| {
@@ -285,7 +285,7 @@ pub fn start_in(theme: &Theme, backend: Backend, opts: &LaunchOptions, raw: bool
     Ok(child.id())
 }
 
-/// Liste les conky en cours en lisant `/proc`.
+/// Lists the running conky processes by reading `/proc`.
 pub fn running() -> Vec<RunningConky> {
     let Ok(entries) = fs::read_dir("/proc") else {
         return Vec::new();
@@ -308,7 +308,7 @@ pub fn running() -> Vec<RunningConky> {
             let config = config_arg(&args[1..]).map(|c| {
                 let c = PathBuf::from(c);
                 if c.is_relative() {
-                    // Chemin relatif au dossier courant de conky.
+                    // Path relative to conky's current folder.
                     fs::read_link(entry.path().join("cwd"))
                         .map(|cwd| cwd.join(&c))
                         .unwrap_or(c)
@@ -328,7 +328,7 @@ pub fn running() -> Vec<RunningConky> {
         .collect()
 }
 
-/// Extrait la valeur de `-c` / `--config` d'une ligne de commande conky.
+/// Extracts the value of `-c` / `--config` from a conky command line.
 fn config_arg(args: &[String]) -> Option<String> {
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
@@ -348,7 +348,7 @@ fn config_arg(args: &[String]) -> Option<String> {
     None
 }
 
-/// Instances conky qui affichent ce thème.
+/// conky instances showing this theme.
 pub fn instances_of(theme: &Theme) -> Vec<RunningConky> {
     running()
         .into_iter()
@@ -360,15 +360,15 @@ pub fn is_running(theme: &Theme) -> bool {
     !instances_of(theme).is_empty()
 }
 
-/// Envoie SIGTERM à un processus conky.
+/// Sends SIGTERM to a conky process.
 pub fn stop_pid(pid: u32) -> Result<()> {
     let pid = i32::try_from(pid).map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
     kill(Pid::from_raw(pid), Signal::SIGTERM).map_err(io::Error::from)?;
     Ok(())
 }
 
-/// Arrête les instances d'un thème et attend qu'elles aient disparu
-/// (utile avant de relancer avec d'autres réglages).
+/// Stops the instances of a theme and waits until they are gone
+/// (useful before restarting with other settings).
 pub fn stop_and_wait(theme: &Theme, timeout: Duration) -> Result<usize> {
     let instances = instances_of(theme);
     for r in &instances {
@@ -387,7 +387,7 @@ pub fn stop_and_wait(theme: &Theme, timeout: Duration) -> Result<usize> {
     }
 }
 
-/// Arrête toutes les instances d'un thème. Renvoie le nombre arrêté.
+/// Stops every instance of a theme. Returns the number stopped.
 pub fn stop(theme: &Theme) -> Result<usize> {
     let instances = instances_of(theme);
     for r in &instances {

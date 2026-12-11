@@ -1,6 +1,6 @@
 [package]
 name = "conky-studio-gui"
-description = "Gestionnaire de thèmes Conky (interface GTK4 / libadwaita)"
+description = "Conky theme manager (GTK4 / libadwaita interface)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,9 +12,9 @@ name = "conky-studio-gui"
 path = "src/main.rs"
 
 [dependencies]
-# Versions minimales des bibliothèques du système : GTK 4.10 (dialogues de
-# couleur, police et fichier), libadwaita 1.5 (AlertDialog, AboutDialog),
-# GtkSourceView 5.4. Les relever exclut des distributions (Ubuntu 24.04…).
+# Minimum system library versions: GTK 4.10 (colour, font and file
+# dialogs), libadwaita 1.5 (AlertDialog, AboutDialog), GtkSourceView 5.4.
+# Raising them excludes distributions (Ubuntu 24.04…).
 adw = { version = "0.9.2", package = "libadwaita", features = ["v1_5"] }
 conky-studio-core.workspace = true
 gtk = { version = "0.11.5", package = "gtk4", features = ["v4_10"] }
@@ -23,8 +23,8 @@ sourceview5 = { version = "0.11.3", features = ["v5_4"] }
 [lints]
 workspace = true
 
-# Paquet Debian/Ubuntu : construit par packaging/build-deb.sh (cargo-deb), sur
-# la distribution visée (les bibliothèques liées sont celles de la machine).
+# Debian/Ubuntu package: built by packaging/build-deb.sh (cargo-deb), on
+# the target distribution (the linked libraries are the machine's).
 [package.metadata.deb]
 name = "conky-studio"
 maintainer = "potpot"

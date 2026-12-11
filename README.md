@@ -1,280 +1,280 @@
 # conky studio
 
-Gestionnaire de thèmes [Conky](https://github.com/brndnmtthws/conky) moderne, écrit en Rust,
-qui vise à fonctionner sur un maximum d'environnements : X11, Wayland (layer-shell) et GNOME.
+A modern [Conky](https://github.com/brndnmtthws/conky) theme manager, written in Rust,
+that aims to work in as many environments as possible: X11, Wayland (layer-shell) and GNOME.
 
 ## Structure
 
 ```
 crates/
-├── core/   bibliothèque : thèmes, backends, processus, réglages, autostart
-├── cli/    binaire `conky-studio` (ligne de commande)
-└── gui/    binaire `conky-studio-gui` (GTK4 / libadwaita)
+├── core/   library: themes, backends, processes, settings, autostart
+├── cli/    `conky-studio` binary (command line)
+└── gui/    `conky-studio-gui` binary (GTK4 / libadwaita)
 ```
 
 ## Backends
 
-| Environnement | Méthode |
+| Environment | Method |
 |---|---|
-| Sessions X11 (Xfce, Cinnamon, MATE, i3…) | `out_to_x` |
+| X11 sessions (Xfce, Cinnamon, MATE, i3…) | `out_to_x` |
 | KDE, Hyprland, Sway, niri, COSMIC… | `out_to_wayland` (layer-shell) |
-| GNOME Wayland | XWayland : fenêtre `normal` + hints sur le bureau, `utility` au premier plan (transparente aux clics) |
+| GNOME Wayland | XWayland: `normal` window + desktop hints, `utility` in the foreground (click-through) |
 
-Les thèmes ne sont jamais modifiés : au lancement, conky-studio génère un petit wrapper Lua
-dans `$XDG_RUNTIME_DIR/conky-studio/` qui charge le thème (`dofile`) puis ajuste
-`conky.config` pour le backend détecté. Les configs à l'ancienne syntaxe (1.9) sont lancées telles quelles.
+Themes are never modified: at launch, conky-studio generates a small Lua wrapper
+in `$XDG_RUNTIME_DIR/conky-studio/` that loads the theme (`dofile`) and then adjusts
+`conky.config` for the detected backend. Configs in the old syntax (1.9) are started as is.
 
-## Prérequis (Fedora)
+## Requirements (Fedora)
 
 ```bash
 sudo dnf install conky rust cargo
 ```
 
-Versions minimales : Rust 1.93 (compilation), GTK 4.10, libadwaita 1.5 et
-GtkSourceView 5.4 (interface graphique). Elles sont présentes sur Fedora 40 et
-suivantes, Debian 13, Ubuntu 24.04 et suivantes, Linux Mint 22, Arch et
-openSUSE Tumbleweed (sur Debian et Ubuntu, Rust s'installe avec rustup).
+Minimum versions: Rust 1.93 (build), GTK 4.10, libadwaita 1.5 and
+GtkSourceView 5.4 (graphical interface). They are available on Fedora 40 and
+later, Debian 13, Ubuntu 24.04 and later, Linux Mint 22, Arch and
+openSUSE Tumbleweed (on Debian and Ubuntu, install Rust with rustup).
 
 ## Installation
 
 ```bash
 sudo dnf install conky rust cargo gtk4-devel libadwaita-devel
-./install.sh                 # binaires dans ~/.local/bin, entrée du menu Applications + icône
-./install.sh --uninstall     # désinstalle (garde réglages et démarrage automatique)
+./install.sh                 # binaries in ~/.local/bin, Applications menu entry + icon
+./install.sh --uninstall     # uninstalls (keeps settings and autostart)
 ```
 
-`PREFIX=/autre/chemin ./install.sh` change le dossier d'installation (par défaut `~/.local`).
+`PREFIX=/other/path ./install.sh` changes the installation folder (`~/.local` by default).
 
-### Paquet RPM (Fedora)
+### RPM package (Fedora)
 
 ```bash
 sudo dnf install rpm-build gtk4-devel libadwaita-devel gtksourceview5-devel wayland-devel gettext desktop-file-utils
-./packaging/build-rpm.sh     # paquets dans target/rpm/RPMS et target/rpm/SRPMS
+./packaging/build-rpm.sh     # packages in target/rpm/RPMS and target/rpm/SRPMS
 sudo dnf install target/rpm/RPMS/x86_64/conky-studio-*.rpm
 ```
 
-La compilation se fait hors ligne : les crates sont fournies dans une archive « vendor »
-à côté des sources. Le paquet source (`.src.rpm`) peut être envoyé tel quel sur COPR.
+The build runs offline: the crates are shipped in a "vendor" archive
+next to the sources. The source package (`.src.rpm`) can be sent to COPR as is.
 
-### Paquet Debian / Ubuntu (.deb)
+### Debian / Ubuntu package (.deb)
 
-À construire **sur** Debian 13+ ou Ubuntu 24.04+ (le paquet dépend des bibliothèques
-de la machine qui le construit) :
+Build it **on** Debian 13+ or Ubuntu 24.04+ (the package depends on the libraries
+of the machine that builds it):
 
 ```bash
 sudo apt install build-essential pkg-config gettext libgtk-4-dev libadwaita-1-dev \
      libgtksourceview-5-dev libwayland-dev
-# Rust ≥ 1.93 avec rustup (https://rustup.rs), puis :
+# Rust ≥ 1.93 with rustup (https://rustup.rs), then:
 cargo install cargo-deb
-./packaging/build-deb.sh     # paquet dans target/debian/
+./packaging/build-deb.sh     # package in target/debian/
 sudo apt install ./target/debian/conky-studio_*.deb
 ```
 
-### Paquet Arch Linux
+### Arch Linux package
 
 ```bash
 sudo pacman -S --needed base-devel cargo gettext
-./packaging/build-arch.sh    # paquet dans target/arch/
+./packaging/build-arch.sh    # package in target/arch/
 sudo pacman -U target/arch/conky-studio-*.pkg.tar.zst
 ```
 
-`packaging/arch/PKGBUILD` sert aussi pour l'AUR, une fois `url` et `source`
-remplis avec l'adresse du dépôt publié.
+`packaging/arch/PKGBUILD` can also be used for the AUR, once `url` and `source`
+are filled in with the address of the published repository.
 
-## Interface graphique
+## Graphical interface
 
 ```bash
-sudo dnf install gtk4-devel libadwaita-devel   # dépendances de compilation
+sudo dnf install gtk4-devel libadwaita-devel   # build dependencies
 cargo run -p conky-studio-gui
 ```
 
-Pour chaque thème : interrupteur lancer/arrêter, couche d'affichage, écran, et accès
-rapide à la config, au dossier et au journal. L'état est resynchronisé toutes les 2 s
-avec les processus (un conky lancé ou arrêté depuis la CLI apparaît dans l'interface).
-Le démarrage automatique s'active d'un clic (il utilise le programme `conky-studio`).
+For each theme: a start/stop switch, display layer, screen, and quick access
+to the config, the folder and the log. The state is synced with the processes every 2 s
+(a conky started or stopped from the CLI shows up in the interface).
+Autostart is enabled in one click (it uses the `conky-studio` program).
 
-## Utilisation
-
-```bash
-cargo run -- detect                       # environnement et backend détectés
-cargo run -- list                         # thèmes installés (● lancé, ↻ relancé par restore)
-cargo run -- start gotham                 # lance un thème avec ses réglages mémorisés
-cargo run -- start gotham --layer above   # … en le gardant au-dessus des fenêtres
-cargo run -- start gotham --screen 1      # … sur le 2ᵉ écran (ordre de `xrandr --listmonitors`)
-cargo run -- set gotham                   # affiche les réglages d'un thème
-cargo run -- set gotham --layer desktop   # modifie les réglages (relance s'il tourne)
-cargo run -- set gotham --align top-right --gap-x 40 --opacity 60   # position, décalage, fond
-cargo run -- set gotham --reset-placement # revient à la position et au fond du thème
-cargo run -- status                       # conky en cours
-cargo run -- stop gotham                  # arrête un thème et le retire de restore
-cargo run -- stop --all                   # arrête tous les conky
-cargo run -- restore                      # relance tous les widgets actifs
-```
-
-Les réglages de chaque widget (couche, écran, position, décalages, opacité du fond, mode brut, présence dans `restore`) sont
-mémorisés dans `~/.config/conky-studio/settings.toml`. Une option non précisée garde sa
-valeur mémorisée ; `--any-screen` et `--no-raw` annulent `--screen` et `--raw`.
-
-Sous GNOME, la couche `desktop` (par défaut) range le widget sous toutes les fenêtres :
-il n'est visible que sur un bureau dégagé. Utilise `--layer above` pour le garder visible.
-
-Position, décalages et opacité sont **appliqués à chaud** : conky-studio réécrit le
-wrapper et conky recharge sa config sans redémarrer. Les valeurs d'origine du thème sont
-lues sans exécuter son code (analyse syntaxique avec `full_moon`).
-
-## Import de thèmes
+## Usage
 
 ```bash
-conky-studio import ~/Téléchargements/Gotham.zip           # zip, tar(.gz/.bz2/.xz), 7z, dossier ou config
-conky-studio import ~/Téléchargements/Gotham.7z --fonts    # installe aussi ses polices
-conky-studio remove Gotham                                 # supprime un thème importé
+cargo run -- detect                       # detected environment and backend
+cargo run -- list                         # installed themes (● running, ↻ restarted by restore)
+cargo run -- start gotham                 # starts a theme with its saved settings
+cargo run -- start gotham --layer above   # … keeping it above the windows
+cargo run -- start gotham --screen 1      # … on the 2nd screen (order of `xrandr --listmonitors`)
+cargo run -- set gotham                   # shows a theme's settings
+cargo run -- set gotham --layer desktop   # changes the settings (restarts it if running)
+cargo run -- set gotham --align top-right --gap-x 40 --opacity 60   # position, gap, background
+cargo run -- set gotham --reset-placement # back to the theme's position and background
+cargo run -- status                       # running conky instances
+cargo run -- stop gotham                  # stops a theme and removes it from restore
+cargo run -- stop --all                   # stops every conky
+cargo run -- restore                      # restarts every enabled widget
 ```
 
-Dans l'interface : bouton « + », glisser-déposer sur la fenêtre, ou menu « Importer un dossier ».
-Les polices fournies dans un `.zip` à l'intérieur du thème sont extraites ; la fiche d'un
-thème signale ses polices non installées (« Installer »).
+The settings of each widget (layer, screen, position, gaps, background opacity, raw mode,
+inclusion in `restore`) are saved in `~/.config/conky-studio/settings.toml`. An option that
+is not given keeps its saved value; `--any-screen` and `--no-raw` cancel `--screen` and `--raw`.
 
-Les chemins écrits pour l'installation de l'auteur (`~/.config/conky/<thème>/…`,
-`~/.conky/…`, `~/conky/…`) sont redirigés vers le dossier du thème quand le fichier y
-existe ; pour un thème déjà importé, la fiche propose « Réparer » (copie `.bak`). Les
-modèles à remplir par un script (`#{{ CPU }}`…) ne sont pas listés comme thèmes.
-Les thèmes sont installés dans `~/.local/share/conky-studio/themes/`, leurs polices dans
+On GNOME, the `desktop` layer (the default) puts the widget below every window:
+it is only visible on a clear desktop. Use `--layer above` to keep it visible.
+
+Position, gaps and opacity are **applied live**: conky-studio rewrites the
+wrapper and conky reloads its config without restarting. The theme's original values are
+read without running its code (parsed with `full_moon`).
+
+## Importing themes
+
+```bash
+conky-studio import ~/Downloads/Gotham.zip           # zip, tar(.gz/.bz2/.xz), 7z, folder or config
+conky-studio import ~/Downloads/Gotham.7z --fonts    # also installs its fonts
+conky-studio remove Gotham                           # removes an imported theme
+```
+
+In the interface: the "+" button, drag and drop onto the window, or the "Import a theme folder…" menu.
+Fonts shipped in a `.zip` inside the theme are extracted; a theme's card
+lists its fonts that are not installed ("Install").
+
+Paths written for the author's installation (`~/.config/conky/<theme>/…`,
+`~/.conky/…`, `~/conky/…`) are redirected to the theme folder when the file exists
+there; for a theme already imported, the card offers "Repair" (`.bak` copy). Templates
+meant to be filled by a script (`#{{ CPU }}`…) are not listed as themes.
+Themes are installed in `~/.local/share/conky-studio/themes/`, their fonts in
 `~/.local/share/fonts/conky-studio/`.
 
-Les archives sont traitées comme non fiables : chemins `..`/absolus refusés, liens symboliques
-ignorés, tailles plafonnées (bombes de décompression), droits réduits, extraction dans un dossier
-temporaire. Rien n'est exécuté à l'import, et le bilan signale les commandes que le thème lancera
+Archives are treated as untrusted: `..`/absolute paths refused, symbolic links
+skipped, sizes capped (decompression bombs), permissions reduced, extraction into a temporary
+folder. Nothing is run on import, and the summary lists the commands the theme will run
 (`${exec}`, `lua_load`, `os.execute`, scripts…).
 
-## Versions et export
+## Versions and export
 
 ```bash
-conky-studio history Gotham                    # versions enregistrées
-conky-studio history Gotham --restore 1765...  # revient à une version
-conky-studio export Gotham ~/gotham.zip        # archive à partager (sans les .bak)
+conky-studio history Gotham                    # saved versions
+conky-studio history Gotham --restore 1765...  # goes back to a version
+conky-studio export Gotham ~/gotham.zip        # archive to share (without the .bak files)
 ```
 
-Chaque enregistrement dans l'éditeur garde la version précédente (config et
-disposition) dans `~/.local/share/conky-studio/history/` ; les 30 dernières sont
-conservées. Revenir à une version garde d'abord l'état actuel, et relance le widget
-s'il tourne. Dans l'interface : lignes « Versions » et bouton d'export de la fiche du thème.
+Each save in the editor keeps the previous version (config and
+layout) in `~/.local/share/conky-studio/history/`; the last 30 are
+kept. Going back to a version first keeps the current state, and restarts the widget
+if it is running. In the interface: the "Versions" row and the export button on the theme's card.
 
-## Conversion des thèmes 1.9
+## Converting 1.9 themes
 
 ```bash
-conky-studio convert Gotham                 # convertit sur place (sauvegarde *.conky19.bak)
-conky-studio convert Gotham -o gotham.conf  # écrit le résultat ailleurs
+conky-studio convert Gotham                 # converts in place (backup *.conky19.bak)
+conky-studio convert Gotham -o gotham.conf  # writes the result elsewhere
 ```
 
-Dans l'interface : bouton « Convertir » sur les thèmes à l'ancienne syntaxe, ou
-« Convertir et éditer ». Les règles
-suivent le script `convert.lua` de conky (types des réglages, couleurs, tailles éclatées,
-`xftfont` → `font`, commentaires conservés) ; le résultat est vérifié avant écriture et un
-widget lancé est relancé avec la version convertie, qui profite alors de tous les réglages.
+In the interface: the "Convert" button on themes in the old syntax, or
+"Convert and edit". The rules
+follow conky's `convert.lua` script (setting types, colours, split sizes,
+`xftfont` → `font`, comments kept); the result is checked before it is written, and a
+running widget is restarted with the converted version, which then benefits from every setting.
 
-## Éditeur de thème
+## Theme editor
 
-Bouton « Éditer » sur chaque thème Lua (les thèmes 1.9 se convertissent d'abord).
-Bouton 📄 « Nouveau thème » : un nom et un modèle (vide, barre latérale, cartes, jauges),
-puis ouverture dans l'éditeur (`conky-studio new "Mon thème" --template cards`).
+"Edit" button on each Lua theme (1.9 themes are converted first).
+📄 "New theme" button: a name and a template (empty, sidebar, cards, gauges),
+then opened in the editor (`conky-studio new "My theme" --template cards`).
 
-- **Réglages** : formulaire (rafraîchissement, taille et marges, bordures et effets,
-  polices, couleurs). Chaque valeur est réécrite à sa place dans le fichier, commentaires
-  et mise en forme conservés ; ↺ revient à la valeur par défaut de conky.
-- **Code** : GtkSourceView, coloration des variables `${…}` (commandes `${exec…}` en
-  rouge), autocomplétion des variables et réglages conky, numéros de ligne.
-- **Aperçu en direct** : le widget tourne sur une copie de travail et suit chaque
-  modification ; le thème n'est écrit qu'à l'enregistrement (Ctrl+S). Erreurs de syntaxe
-  et de conky affichées dans une bannière (« Aller à la ligne », « Relancer »).
-- Thème en lecture seule (`/etc/conky`…) : « Créer une copie modifiable ».
-- **Disposition** : le cadre du widget à l'échelle, où l'on place à la souris des
-  **blocs** (cadres avec fond, bordure, coins arrondis) contenant des **éléments**
-  (horloge, système, processeur, cœurs, mémoire, disque, réseau, batterie, processus,
-  titre, séparateur), détectés pour la machine (interface réseau, disques, batterie,
-  capteur), et **jauges circulaires** (cercle, 270°, demi-cercle, anneau intérieur
-  optionnel). Opacité du fond et de la bordure de chaque bloc. Tailles en fractions
-  façon Tailwind : cadre en 1/4 … plein de la zone utilisable de l'écran (sans la barre
-  du haut ; « Plein écran » place aussi le widget dans son coin haut-gauche),
-  bloc en fraction du cadre, élément en fraction de son bloc. Réduire le cadre ramène
-  les blocs et leurs éléments dedans, avec un avertissement.
-  Éléments libres : **texte libre** (variables conky, `${iface}` pour l'interface réseau
-  de la route par défaut), **barre ou graphique** de n'importe quelle variable, **image** PNG.
-  **Styles** : barres plates, arrondies, en dégradé ou LED ; graphiques en aire, courbe
-  lissée, ligne ou colonnes ; jauges pleines, en dégradé ou segmentées ; halo, reflet
-  brillant, couleur selon le niveau (seuils d'attention et d'alerte). **Effets** de bloc
-  brillant ou verre. **Ambiances** en un clic (élément, bloc ou toute la disposition) :
-  Bleu GNOME, Océan, Coucher de soleil, Menthe, Néon, Monochrome, Verre sombre, Verre
-  clair, Aqua. Ctrl+Z / Ctrl+Maj+Z annulent et rétablissent.
-- **Conversion d'un thème existant** : « Convertir en éléments » transforme le
-  `conky.text` en éléments placés comme conky le ferait (police, couleur, `offset`,
-  `voffset`, `goto`, `alignr`, conditions, commentaires, mesures réelles des polices) ;
-  variables et scripts continuent de marcher, les interfaces réseau écrites en dur
-  deviennent `${iface}`, le dessin Lua du thème (anneaux…) passe sous les éléments et
-  au-dessus des images. La config d'origine est gardée en `.text.bak`.
-  La disposition est enregistrée dans `<config>.layout.toml` et dessinée par un script
-  Lua/cairo généré (`<config>.layout.lua`, branché via `lua_load` et
-  `lua_draw_hook_post` ; un hook existant du thème continue d'être appelé).
+- **Settings**: a form (refresh rate, size and margins, borders and effects,
+  fonts, colours). Each value is rewritten in place in the file, comments
+  and formatting kept; ↺ goes back to conky's default value.
+- **Code**: GtkSourceView, highlighting of `${…}` variables (`${exec…}` commands in
+  red), autocompletion of conky variables and settings, line numbers.
+- **Live preview**: the widget runs on a working copy and follows each
+  change; the theme is only written on save (Ctrl+S). Syntax and conky
+  errors are shown in a banner ("Go to the line", "Restart").
+- Read-only theme (`/etc/conky`…): "Create an editable copy".
+- **Layout**: the widget frame to scale, where you place with the mouse
+  **blocks** (frames with a background, border, rounded corners) containing **elements**
+  (clock, system, CPU, cores, memory, disk, network, battery, processes,
+  title, separator), detected for the machine (network interface, disks, battery,
+  sensor), and **circular gauges** (circle, 270°, half circle, optional inner
+  ring). Background and border opacity for each block. Sizes as Tailwind-like
+  fractions: the frame from 1/4 … full of the usable screen area (without the top
+  bar; "Full screen" also places the widget in its top-left corner),
+  a block as a fraction of the frame, an element as a fraction of its block. Shrinking the frame
+  brings the blocks and their elements back inside, with a warning.
+  Free elements: **free text** (conky variables, `${iface}` for the network interface
+  of the default route), **bar or graph** of any variable, PNG **image**.
+  **Styles**: flat, rounded, gradient or LED bars; area, smoothed
+  curve, line or column graphs; solid, gradient or segmented gauges; glow, glossy
+  highlight, colour by level (warning and alert thresholds). Glossy or glass block
+  **effects**. One-click **looks** (element, block or the whole layout):
+  GNOME blue, Ocean, Sunset, Mint, Neon, Monochrome, Dark glass, Light
+  glass, Aqua. Ctrl+Z / Ctrl+Shift+Z undo and redo.
+- **Converting an existing theme**: "Convert into elements" turns the
+  `conky.text` into elements placed the way conky would (font, colour, `offset`,
+  `voffset`, `goto`, `alignr`, conditions, comments, actual font metrics);
+  variables and scripts keep working, hard-coded network interfaces
+  become `${iface}`, the theme's Lua drawing (rings…) goes below the elements and
+  above the images. The original config is kept as `.text.bak`.
+  The layout is saved in `<config>.layout.toml` and drawn by a generated
+  Lua/cairo script (`<config>.layout.lua`, wired through `lua_load` and
+  `lua_draw_hook_post`; an existing hook of the theme is still called).
 
-Les scripts Lua des thèmes reçoivent le module `cairo_xlib` (chargé avant eux), dont les
-anciens scripts d'anneaux ont besoin avec conky ≥ 1.22.
+Themes' Lua scripts get the `cairo_xlib` module (loaded before them), which
+old ring scripts need with conky ≥ 1.22.
 
-Prérequis de compilation : `sudo dnf install gtksourceview5-devel`.
+Build requirement: `sudo dnf install gtksourceview5-devel`.
 
-## Aperçus
+## Previews
 
-Chaque thème affiche une miniature ; un clic l'ouvre en grand dans la visionneuse d'images.
-L'image vient du thème s'il en fournit une (`<config>.png`, `preview.*`, `screenshot.*`…),
-sinon d'une capture du widget : automatique quand il tourne, ou à la demande (bouton
-« Générer l'aperçu », qui le lance quelques secondes). Captures rangées dans
+Each theme shows a thumbnail; a click opens it full size in the image viewer.
+The image comes from the theme if it ships one (`<config>.png`, `preview.*`, `screenshot.*`…),
+otherwise from a capture of the widget: automatic while it runs, or on demand (the
+"Generate the preview" button, which starts it for a few seconds). Captures are stored in
 `~/.cache/conky-studio/previews`.
 
 ```bash
-conky-studio preview Gotham                # affiche ou génère l'aperçu
-conky-studio preview Gotham --regenerate   # refait la capture
+conky-studio preview Gotham                # shows or generates the preview
+conky-studio preview Gotham --regenerate   # captures it again
 ```
 
-## Traductions
+## Translations
 
-Les textes du code sont en anglais ; la langue suit celle de la session (`LANG`,
-`LANGUAGE`). Langues : anglais (textes d'origine) et français (`po/fr.po`).
+The texts in the code are in English; the language follows the session's (`LANG`,
+`LANGUAGE`). Languages: English (original texts) and French (`po/fr.po`).
 
 ```bash
-./po/update.sh                         # réextrait les textes et met à jour po/*.po
-LANGUAGE=en conky-studio-gui           # forcer l'anglais pour essayer
+./po/update.sh                         # extracts the texts again and updates po/*.po
+LANGUAGE=fr conky-studio-gui           # force French to try it
 ```
 
-Pour ajouter une langue : ajouter son code à `po/LINGUAS`, lancer `./po/update.sh`,
-traduire `po/<code>.po` (avec Poedit, GNOME Translation Editor…), puis `./install.sh`.
+To add a language: add its code to `po/LINGUAS`, run `./po/update.sh`,
+translate `po/<code>.po` (with Poedit, GNOME Translation Editor…), then `./install.sh`.
 
-## Démarrage automatique
+## Autostart
 
 ```bash
-cargo install --path crates/cli --root ~/.local   # installe ~/.local/bin/conky-studio
-conky-studio autostart enable    # relance `restore` à chaque ouverture de session
+cargo install --path crates/cli --root ~/.local   # installs ~/.local/bin/conky-studio
+conky-studio autostart enable    # runs `restore` at every login
 conky-studio autostart status
 conky-studio autostart disable
 ```
 
-La méthode est choisie automatiquement (forçable avec `--method`) :
+The method is chosen automatically (can be forced with `--method`):
 
-| Méthode | Environnements | Fichier |
+| Method | Environments | File |
 |---|---|---|
-| `systemd` | GNOME, KDE, toute session avec `graphical-session.target` | `~/.config/systemd/user/conky-studio.service` |
-| `xdg` | Xfce, MATE, Cinnamon, LXQt, i3/Openbox avec `dex`… | `~/.config/autostart/conky-studio.desktop` |
+| `systemd` | GNOME, KDE, any session with `graphical-session.target` | `~/.config/systemd/user/conky-studio.service` |
+| `xdg` | Xfce, MATE, Cinnamon, LXQt, i3/Openbox with `dex`… | `~/.config/autostart/conky-studio.desktop` |
 
-Avec systemd, le service est de type `oneshot` + `RemainAfterExit` : les conky restent
-dans le groupe du service et sont arrêtés proprement à la fermeture de session.
+With systemd, the service is of type `oneshot` + `RemainAfterExit`: the conky processes stay
+in the service's cgroup and are stopped cleanly when the session closes.
 
-Les journaux de conky sont dans `$XDG_RUNTIME_DIR/conky-studio/*.log`.
+conky logs are in `$XDG_RUNTIME_DIR/conky-studio/*.log`.
 
-## Feuille de route
+## Roadmap
 
-1. ~~Core + CLI : découverte, détection du backend, start/stop~~
-   - ~~Réglages persistants par widget, `set` et `restore`~~
-2. ~~Position, décalages et transparence (appliqués à chaud)~~ — reste : enregistrer dans le thème lui-même
-3. ~~Interface GTK4 / libadwaita~~ (première version)
-4. ~~Démarrage automatique (service `systemd --user` ou XDG autostart)~~
-5. ~~Extension GNOME Shell~~ : inutile, la transparence aux clics passe par le type `utility`
-6. ~~Convertisseur 1.9 → 1.10~~, ~~placement à la souris~~ ; glisser d'un écran à l'autre
-7. ~~Éditeur de thème~~ : réglages, code, disposition, styles, conversion des thèmes existants
-8. ~~Historique des versions et export~~, ~~paquets RPM, .deb et Arch~~ — reste : publication (COPR, AUR, OBS)
+1. ~~Core + CLI: discovery, backend detection, start/stop~~
+   - ~~Persistent per-widget settings, `set` and `restore`~~
+2. ~~Position, gaps and transparency (applied live)~~ — left: save them in the theme itself
+3. ~~GTK4 / libadwaita interface~~ (first version)
+4. ~~Autostart (`systemd --user` service or XDG autostart)~~
+5. ~~GNOME Shell extension~~: not needed, click-through works with the `utility` type
+6. ~~1.9 → 1.10 converter~~, ~~placement with the mouse~~; dragging from one screen to another
+7. ~~Theme editor~~: settings, code, layout, styles, conversion of existing themes
+8. ~~Version history and export~~, ~~RPM, .deb and Arch packages~~ — left: publishing (COPR, AUR, OBS)

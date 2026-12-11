@@ -1,5 +1,5 @@
-//! Panneau des propriétés : cadre du widget, bloc ou élément sélectionné,
-//! styles et ambiances, ajout de blocs et d'éléments.
+//! Properties panel: widget frame, selected block or element,
+//! styles and looks, adding blocks and elements.
 
 use super::*;
 
@@ -34,7 +34,7 @@ impl LayoutView {
         row
     }
 
-    /// Boutons « dupliquer » et « supprimer » de l'en-tête d'un groupe.
+    /// "Duplicate" and "Remove" buttons in a group header.
     pub(super) fn header_buttons(self: &Rc<Self>, sel: Sel, extra: Option<gtk::Button>) -> gtk::Box {
         let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 4);
         if let Some(b) = extra {
@@ -134,7 +134,7 @@ impl LayoutView {
                     (f64::from(l.width), f64::from(l.height))
                 };
                 v.edit_panel(pi, |p| {
-                    // Fraction du cadre ; le bloc est ramené dedans s'il dépasse.
+                    // Fraction of the frame; the block is brought back inside if it overflows.
                     if is_width {
                         p.width = (fw * f).floor().max(40.0) as u32;
                         p.x = p.x.min((fw as i32 - p.width as i32).max(0));
@@ -152,7 +152,7 @@ impl LayoutView {
         });
         num(tr!("Corner radius"), 0.0, 100.0, p.radius, |p, v| p.radius = v);
 
-        // Couleur et opacité séparées : la couleur choisie garde l'opacité réglée.
+        // Colour and opacity kept apart: the chosen colour keeps the set opacity.
         let colour_and_opacity =
             |title: String, opacity_title: String, current: &str, field: fn(&mut Panel) -> &mut String| {
                 let weak = Rc::downgrade(self);
@@ -195,7 +195,7 @@ impl LayoutView {
         });
         colour_and_opacity(tr!("Border"), tr!("Border opacity"), &p.border, |p| &mut p.border);
 
-        // Effet de matière (dessiné par-dessus le fond : quelques dégradés).
+        // Material effect (drawn over the background: a few gradients).
         let labels: Vec<String> = Effect::ALL.iter().map(|e| e.label()).collect();
         let strings: Vec<&str> = labels.iter().map(String::as_str).collect();
         let effect = adw::ComboRow::builder()
@@ -424,8 +424,8 @@ impl LayoutView {
         Some(groups)
     }
 
-    /// Reconstruit le panneau un peu plus tard (pas pendant le signal d'un
-    /// contrôle qu'il va détruire).
+    /// Rebuilds the panel a little later (not during the signal of a
+    /// control it is about to destroy).
     pub(super) fn rebuild_soon(self: &Rc<Self>) {
         let weak = Rc::downgrade(self);
         crate::window::debounce(&self.rebuild_pending, std::time::Duration::from_millis(60), move || {
@@ -435,7 +435,7 @@ impl LayoutView {
         });
     }
 
-    /// Liste déroulante des ambiances avec un bouton d'application.
+    /// Drop-down list of looks with an apply button.
     pub(super) fn look_row(
         title: String,
         subtitle: String,
@@ -458,7 +458,7 @@ impl LayoutView {
         row
     }
 
-    /// Styles de l'élément : seulement ceux qui le concernent.
+    /// Styles of the element: only those that apply to it.
     pub(super) fn style_group(
         self: &Rc<Self>,
         pi: usize,
@@ -500,7 +500,7 @@ impl LayoutView {
             },
         ));
 
-        // Liste de styles : (libellés, sélection, application).
+        // List of styles: (labels, selection, apply).
         let combo = |title: String, labels: Vec<String>, selected: usize, set: SetIndex| {
             let strings: Vec<&str> = labels.iter().map(String::as_str).collect();
             let row = adw::ComboRow::builder()

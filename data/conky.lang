@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Coloration des configs conky (syntaxe Lua 1.10+) pour GtkSourceView 5 :
-     Lua, avec les variables ${…} mises en valeur dans les chaînes et les
-     commandes ${exec…} signalées. -->
+<!-- Highlighting of conky configs (Lua syntax, 1.10+) for GtkSourceView 5:
+     Lua, with the ${…} variables emphasised inside strings and the
+     ${exec…} commands flagged. -->
 <language id="conky" name="Conky" version="2.0" _section="Script">
   <metadata>
     <property name="globs">*.conkyrc;conkyrc;*.conky</property>

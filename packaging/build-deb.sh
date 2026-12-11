@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Fabrique le paquet .deb de conky-studio. À lancer SUR Debian/Ubuntu : le
-# paquet dépend des bibliothèques de la machine qui le construit.
+# Builds the .deb package of conky-studio. Run it ON Debian/Ubuntu: the
+# package depends on the libraries of the machine that builds it.
 #   ./packaging/build-deb.sh        → target/debian/conky-studio_*.deb
-# Prérequis (Ubuntu 24.04+, Debian 13+) :
+# Requirements (Ubuntu 24.04+, Debian 13+):
 #   sudo apt install build-essential pkg-config gettext libgtk-4-dev \
 #        libadwaita-1-dev libgtksourceview-5-dev libwayland-dev
-#   Rust ≥ 1.93 avec rustup (https://rustup.rs), puis : cargo install cargo-deb
+#   Rust ≥ 1.93 with rustup (https://rustup.rs), then: cargo install cargo-deb
 set -euo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -14,22 +14,22 @@ ASSETS="$SRC/target/deb-assets"
 cd "$SRC"
 
 command -v cargo-deb >/dev/null || {
-    echo "✗ cargo-deb introuvable : cargo install cargo-deb" >&2
+    echo "✗ cargo-deb not found: cargo install cargo-deb" >&2
     exit 1
 }
 
-# Les langues de po/LINGUAS doivent toutes figurer dans les assets du paquet.
+# Every language in po/LINGUAS must be listed in the package assets.
 for lang in $(grep -v '^[[:space:]]*$' po/LINGUAS); do
     grep -q "locale/$lang/LC_MESSAGES" crates/gui/Cargo.toml || {
-        echo "✗ langue « $lang » absente de [package.metadata.deb] dans crates/gui/Cargo.toml" >&2
+        echo "✗ language \"$lang\" missing from [package.metadata.deb] in crates/gui/Cargo.toml" >&2
         exit 1
     }
 done
 
-echo "→ Compilation (release)"
+echo "→ Build (release)"
 cargo build --release --locked -p conky-studio -p conky-studio-gui
 
-echo "→ Traductions et entrée de menu"
+echo "→ Translations and menu entry"
 rm -rf "$ASSETS"
 for lang in $(grep -v '^[[:space:]]*$' po/LINGUAS); do
     mkdir -p "$ASSETS/locale/$lang/LC_MESSAGES"
@@ -37,6 +37,6 @@ for lang in $(grep -v '^[[:space:]]*$' po/LINGUAS); do
 done
 sed "s|@BINDIR@|/usr/bin|g" "data/$APP_ID.desktop.in" > "$ASSETS/$APP_ID.desktop"
 
-echo "→ Paquet"
+echo "→ Package"
 cargo deb -p conky-studio-gui --no-build --output target/debian/
-echo "✓ Installation : sudo apt install ./target/debian/conky-studio_*.deb"
+echo "✓ Install with: sudo apt install ./target/debian/conky-studio_*.deb"

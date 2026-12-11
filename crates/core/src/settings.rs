@@ -1,4 +1,4 @@
-//! Réglages persistants de chaque widget, dans
+//! Persistent settings of each widget, in
 //! `~/.config/conky-studio/settings.toml`.
 //!
 //! ```toml
@@ -6,7 +6,7 @@
 //!
 //! [[widget]]
 //! path = "/home/u/.conky/Gotham/Gotham.conf"
-//! enabled = true      # relancé par `restore`
+//! enabled = true      # restarted by `restore`
 //! layer = "above"
 //! screen = 0
 //! ```
@@ -22,22 +22,22 @@ use crate::{Error, Result};
 
 const CURRENT_VERSION: u32 = 1;
 
-/// Réglages d'un widget (un thème).
+/// Settings of a widget (a theme).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WidgetSettings {
-    /// Chemin canonique du fichier de config du thème.
+    /// Canonical path of the theme's config file.
     pub path: PathBuf,
-    /// Le widget doit-il être relancé par `restore` (et au démarrage) ?
+    /// Should the widget be restarted by `restore` (and at login)?
     #[serde(default)]
     pub enabled: bool,
     #[serde(default)]
     pub layer: Layer,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub screen: Option<u32>,
-    /// Lancer la config telle quelle, sans wrapper.
+    /// Start the config as is, without a wrapper.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub raw: bool,
-    /// Position et transparence ; `None` : valeur du thème.
+    /// Position and transparency; `None`: the theme's value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub alignment: Option<Alignment>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -74,7 +74,7 @@ impl WidgetSettings {
         }
     }
 
-    /// Revient à la position et à la transparence du thème.
+    /// Goes back to the theme's position and transparency.
     pub fn reset_placement(&mut self) {
         self.alignment = None;
         self.gap_x = None;
@@ -105,12 +105,12 @@ impl Default for Settings {
 }
 
 impl Settings {
-    /// Emplacement par défaut du fichier de réglages.
+    /// Default location of the settings file.
     pub fn default_path() -> Option<PathBuf> {
         dirs::config_dir().map(|d| d.join("conky-studio").join("settings.toml"))
     }
 
-    /// Charge les réglages ; un fichier absent donne des réglages vides.
+    /// Loads the settings; a missing file gives empty settings.
     pub fn load() -> Result<Self> {
         match Self::default_path() {
             Some(path) => Self::load_from(&path),
@@ -136,8 +136,8 @@ impl Settings {
         self.save_to(&path)
     }
 
-    /// Écriture atomique : fichier temporaire puis renommage, pour ne jamais
-    /// laisser un fichier à moitié écrit.
+    /// Atomic write: temporary file, then rename, so a half-written
+    /// file is never left behind.
     pub fn save_to(&self, path: &Path) -> Result<()> {
         let dir = path.parent().unwrap_or(Path::new("."));
         fs::create_dir_all(dir)?;
@@ -156,14 +156,14 @@ impl Settings {
         self.widgets.iter().find(|w| w.path == path)
     }
 
-    /// Réglages d'un thème, ou des réglages par défaut s'il n'en a pas.
+    /// Settings of a theme, or default settings if it has none.
     pub fn get_or_default(&self, path: &Path) -> WidgetSettings {
         self.get(path)
             .cloned()
             .unwrap_or_else(|| WidgetSettings::new(path.to_owned()))
     }
 
-    /// Ajoute ou remplace les réglages d'un widget.
+    /// Adds or replaces the settings of a widget.
     pub fn upsert(&mut self, widget: WidgetSettings) {
         match self.widgets.iter_mut().find(|w| w.path == widget.path) {
             Some(existing) => *existing = widget,
@@ -171,7 +171,7 @@ impl Settings {
         }
     }
 
-    /// Widgets à relancer par `restore`.
+    /// Widgets to restart with `restore`.
     pub fn enabled(&self) -> impl Iterator<Item = &WidgetSettings> {
         self.widgets.iter().filter(|w| w.enabled)
     }
@@ -206,7 +206,7 @@ mod tests {
 
         let content = fs::read_to_string(&path).unwrap();
         assert!(content.contains("layer = \"above\""));
-        assert!(!content.contains("raw"), "les valeurs par défaut sont omises");
+        assert!(!content.contains("raw"), "default values are omitted");
         assert_eq!(Settings::load_from(&path).unwrap(), s);
     }
 

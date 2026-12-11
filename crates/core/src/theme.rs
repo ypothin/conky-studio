@@ -1,4 +1,4 @@
-//! Découverte des thèmes conky installés.
+//! Discovery of installed conky themes.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -7,17 +7,17 @@ use walkdir::WalkDir;
 
 use crate::{Error, Result};
 
-/// Taille maximale d'un fichier pour qu'on tente de le lire comme config conky.
+/// Maximum size of a file for it to be read as a conky config.
 const MAX_CONFIG_SIZE: u64 = 1024 * 1024;
-/// Profondeur maximale de recherche sous chaque dossier racine.
+/// Maximum search depth under each root folder.
 const MAX_DEPTH: usize = 4;
 
-/// Syntaxe de la configuration.
+/// Syntax of the configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConfigFormat {
-    /// Conky ≥ 1.10 : `conky.config = { ... }` / `conky.text = [[ ... ]]`.
+    /// Conky ≥ 1.10: `conky.config = { ... }` / `conky.text = [[ ... ]]`.
     Lua,
-    /// Conky 1.9 et avant : paires `clé valeur` puis une ligne `TEXT`.
+    /// Conky 1.9 and earlier: `key value` pairs, then a `TEXT` line.
     Legacy,
 }
 
@@ -32,22 +32,22 @@ impl ConfigFormat {
 
 #[derive(Debug, Clone)]
 pub struct Theme {
-    /// Nom lisible, relatif au dossier racine (ex. `Gotham/Gotham`).
+    /// Readable name, relative to the root folder (e.g. `Gotham/Gotham`).
     pub name: String,
-    /// Chemin absolu et canonique du fichier de config.
+    /// Absolute, canonical path of the config file.
     pub path: PathBuf,
     pub format: ConfigFormat,
 }
 
 impl Theme {
-    /// Dossier du thème : conky y est lancé pour que les chemins relatifs
-    /// (images, scripts Lua) fonctionnent.
+    /// Theme folder: conky is started there so that relative paths
+    /// (images, Lua scripts) work.
     pub fn dir(&self) -> &Path {
         self.path.parent().unwrap_or(Path::new("/"))
     }
 }
 
-/// Emplacements où chercher des thèmes, par ordre de priorité.
+/// Locations to search for themes, by priority.
 pub fn search_paths() -> Vec<PathBuf> {
     let mut out = Vec::new();
     if let Some(config) = dirs::config_dir() {
@@ -58,14 +58,14 @@ pub fn search_paths() -> Vec<PathBuf> {
         out.push(home.join(".conkyrc"));
     }
     if let Some(data) = dirs::data_dir() {
-        // Futur dossier des thèmes installés par conky-studio.
+        // Future folder of themes installed by conky-studio.
         out.push(data.join("conky-studio").join("themes"));
     }
     out.push(PathBuf::from("/etc/conky"));
     out
 }
 
-/// Devine la syntaxe d'un fichier ; `None` si ce n'est pas une config conky.
+/// Guesses the syntax of a file; `None` if it is not a conky config.
 pub fn detect_format(content: &str) -> Option<ConfigFormat> {
     if content.contains("conky.config") {
         Some(ConfigFormat::Lua)
@@ -76,8 +76,8 @@ pub fn detect_format(content: &str) -> Option<ConfigFormat> {
     }
 }
 
-/// Modèle à remplir par un script (lignes `#{{ CPU }}` ou `--{{ COLOR0 }}`) :
-/// pas un thème utilisable tel quel.
+/// Template to be filled by a script (`#{{ CPU }}` or `--{{ COLOR0 }}` lines):
+/// not a theme usable as is.
 pub fn is_template(content: &str) -> bool {
     content.lines().any(|l| {
         let l = l.trim();
@@ -94,13 +94,13 @@ pub fn is_template(content: &str) -> bool {
     })
 }
 
-/// Charge un fichier s'il ressemble à une config conky.
+/// Loads a file if it looks like a conky config.
 fn load(path: &Path, name: String) -> Option<Theme> {
     let meta = fs::metadata(path).ok()?;
     if !meta.is_file() || meta.len() > MAX_CONFIG_SIZE {
         return None;
     }
-    // Les fichiers non UTF-8 (images, polices…) échouent ici : c'est voulu.
+    // Non-UTF-8 files (images, fonts…) fail here: that is intended.
     let content = fs::read_to_string(path).ok()?;
     if is_template(&content) {
         return None;
@@ -116,7 +116,7 @@ fn load(path: &Path, name: String) -> Option<Theme> {
 fn name_for(path: &Path, root: &Path) -> String {
     let rel = path.strip_prefix(root).unwrap_or(path);
     let rel = if rel.as_os_str().is_empty() {
-        // La racine est le fichier lui-même (ex. ~/.conkyrc).
+        // The root is the file itself (e.g. ~/.conkyrc).
         Path::new(path.file_name().unwrap_or_default())
     } else {
         rel
@@ -128,16 +128,16 @@ fn name_for(path: &Path, root: &Path) -> String {
     name
 }
 
-/// Préfixe des dossiers temporaires d'import, ignorés par la découverte.
+/// Prefix of the temporary import folders, skipped by discovery.
 pub(crate) const IMPORT_TMP_PREFIX: &str = ".import-";
 
-/// Configs conky trouvées sous `dir`, nommées relativement à `name_root`.
+/// Conky configs found under `dir`, named relative to `name_root`.
 pub fn scan_dir(dir: &Path, name_root: &Path) -> Vec<Theme> {
     WalkDir::new(dir)
         .max_depth(MAX_DEPTH)
         .follow_links(true)
         .into_iter()
-        // Le dossier de départ est toujours parcouru, même s'il est temporaire.
+        // The starting folder is always scanned, even if it is temporary.
         .filter_entry(|e| e.depth() == 0 || !e.file_name().to_str().is_some_and(|n| n.starts_with(IMPORT_TMP_PREFIX)))
         .filter_map(|e| e.ok())
         .filter(|e| e.file_type().is_file() && !is_backup(e.path()))
@@ -145,14 +145,14 @@ pub fn scan_dir(dir: &Path, name_root: &Path) -> Vec<Theme> {
         .collect()
 }
 
-/// Sauvegardes (`*.bak`, `*~`) : jamais listées comme thèmes.
+/// Backups (`*.bak`, `*~`): never listed as themes.
 pub fn is_backup(path: &Path) -> bool {
     path.file_name()
         .and_then(|n| n.to_str())
         .is_some_and(|n| n.ends_with(".bak") || n.ends_with('~'))
 }
 
-/// Parcourt [`search_paths`] et renvoie tous les thèmes trouvés, triés par nom.
+/// Scans [`search_paths`] and returns every theme found, sorted by name.
 pub fn discover() -> Vec<Theme> {
     let mut themes: Vec<Theme> = Vec::new();
     for root in search_paths() {
@@ -169,7 +169,7 @@ pub fn discover() -> Vec<Theme> {
     themes
 }
 
-/// Trouve un thème à partir d'un chemin de fichier ou d'un (morceau de) nom.
+/// Finds a theme from a file path or (part of) a name.
 pub fn find(themes: &[Theme], query: &str) -> Result<Theme> {
     let as_path = Path::new(query);
     if as_path.is_file() {

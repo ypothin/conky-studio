@@ -1,10 +1,10 @@
-//! Chemins d'installation codés en dur dans les configs.
+//! Installation paths hard-coded in configs.
 //!
-//! Beaucoup de thèmes désignent leurs fichiers par l'endroit où leur auteur
-//! les installait (`~/.config/conky/Mimosa/res/bg.png`). Importé ailleurs,
-//! le thème ne trouve plus ses images ni ses scripts. Un tel chemin est
-//! réécrit vers le dossier du thème quand il ne mène nulle part mais que le
-//! fichier y existe ; les autres ne sont pas touchés.
+//! Many themes refer to their files by where their author installed
+//! them (`~/.config/conky/Mimosa/res/bg.png`). Imported elsewhere,
+//! the theme no longer finds its images or scripts. Such a path is
+//! rewritten to the theme folder when it leads nowhere but the file
+//! exists there; the others are left untouched.
 
 use std::fs;
 use std::ops::Range;
@@ -13,16 +13,16 @@ use std::path::{Path, PathBuf};
 use crate::theme::Theme;
 use crate::{Result, editor};
 
-/// Dossiers où les thèmes s'installent habituellement.
+/// Folders where themes are usually installed.
 const MARKERS: &[&str] = &["/.config/conky/", "/.conky/", "/conky/"];
 
-/// Fin d'un chemin dans une config.
+/// End of a path in a config.
 fn is_delimiter(c: char) -> bool {
     c.is_whitespace() || matches!(c, '\'' | '"' | ']' | '}' | ')' | ',' | ';' | '`')
 }
 
-/// Préfixe du dossier personnel juste avant `i` : `~`, `$HOME`, `${HOME}`
-/// ou `/home/<nom>`. Renvoie son début.
+/// Home folder prefix just before `i`: `~`, `$HOME`, `${HOME}`
+/// or `/home/<name>`. Returns where it starts.
 fn home_prefix(src: &str, i: usize) -> Option<usize> {
     let before = &src[..i];
     for p in ["${HOME}", "$HOME", "~"] {
@@ -35,7 +35,7 @@ fn home_prefix(src: &str, i: usize) -> Option<usize> {
     (!user.is_empty() && !user.contains(|c: char| c == '/' || is_delimiter(c))).then_some(start)
 }
 
-/// Un chemin cassé : octets du préfixe à remplacer, et son remplaçant.
+/// A broken path: bytes of the prefix to replace, and its replacement.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Broken {
     pub range: Range<usize>,
@@ -43,8 +43,8 @@ pub struct Broken {
     pub replacement: String,
 }
 
-/// Chemins cassés de `src`. `bases` : dossiers où chercher les fichiers, du
-/// dossier de la config vers le haut du thème.
+/// Broken paths in `src`. `bases`: folders where to look for the files, from
+/// the config folder up through the theme.
 pub(crate) fn find_broken(src: &str, bases: &[PathBuf], home: &Path) -> Vec<Broken> {
     let mut found = Vec::new();
     for marker in MARKERS {
@@ -53,7 +53,7 @@ pub(crate) fn find_broken(src: &str, bases: &[PathBuf], home: &Path) -> Vec<Brok
             let i = from + pos;
             from = i + marker.len();
             let Some(start) = home_prefix(src, i) else { continue };
-            // Dossier du thème chez l'auteur, puis le reste du chemin.
+            // Theme folder on the author's machine, then the rest of the path.
             let after = &src[i + marker.len()..];
             let Some(slash) = after.find('/') else { continue };
             let folder = &after[..slash];
@@ -81,7 +81,7 @@ pub(crate) fn find_broken(src: &str, bases: &[PathBuf], home: &Path) -> Vec<Brok
     found
 }
 
-/// Texte avec les chemins cassés réécrits.
+/// Text with the broken paths rewritten.
 pub(crate) fn fix_text(src: &str, broken: &[Broken]) -> String {
     let mut out = String::with_capacity(src.len());
     let mut last = 0;
@@ -97,8 +97,8 @@ pub(crate) fn fix_text(src: &str, broken: &[Broken]) -> String {
     out
 }
 
-/// Dossiers où un thème range ses fichiers : celui de la config et ses
-/// parents, jusqu'au dossier des thèmes (exclu) ou trois niveaux.
+/// Folders where a theme keeps its files: the config's folder and its
+/// parents, up to the themes folder (excluded) or three levels.
 fn bases(theme: &Theme) -> Vec<PathBuf> {
     let root = crate::import::themes_root().ok();
     let mut out = Vec::new();
@@ -113,7 +113,7 @@ fn bases(theme: &Theme) -> Vec<PathBuf> {
     out
 }
 
-/// Chemins cassés de la config d'un thème.
+/// Broken paths in a theme's config.
 pub(crate) fn broken_in(theme: &Theme) -> Vec<Broken> {
     let (Ok(src), Some(home)) = (fs::read_to_string(&theme.path), dirs::home_dir()) else {
         return Vec::new();
@@ -121,8 +121,8 @@ pub(crate) fn broken_in(theme: &Theme) -> Vec<Broken> {
     find_broken(&src, &bases(theme), &home)
 }
 
-/// Répare les chemins d'un thème (avec `backup`, copie de la config en
-/// `.bak`). Renvoie le nombre de chemins réécrits.
+/// Repairs a theme's paths (with `backup`, copies the config to
+/// `.bak`). Returns the number of paths rewritten.
 pub(crate) fn fix_theme(theme: &Theme, backup: bool) -> Result<usize> {
     let broken = broken_in(theme);
     if broken.is_empty() {
@@ -157,7 +157,7 @@ mod tests {
                    ${execi 600 /home/bob/.config/conky/Mimosa/scripts/rings.lua}";
         let broken = find_broken(src, std::slice::from_ref(&theme), &home);
         assert_eq!(broken.len(), 3, "{broken:?}");
-        // « ~/conky/<thème>/… » aussi, sans confondre avec « ~/.config/conky/ ».
+        // "~/conky/<theme>/…" too, without confusing it with "~/.config/conky/".
         let other = find_broken(
             "lua_load = '~/conky/Mimosa/scripts/rings.lua'",
             std::slice::from_ref(&theme),
@@ -169,7 +169,7 @@ mod tests {
         assert!(out.contains(&format!("lua_load = '{t}/scripts/rings.lua',")), "{out}");
         assert!(out.contains(&format!("${{image {t}/res/bg.png -s 300x461}}")));
         assert!(out.contains(&format!("${{execi 600 {t}/scripts/rings.lua}}")));
-        // Fichier absent du thème : laissé tel quel.
+        // File missing from the theme: left as is.
         assert!(out.contains("$HOME/.conky/Other/missing.png"));
     }
 

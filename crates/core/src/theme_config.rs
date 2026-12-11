@@ -1,9 +1,9 @@
-//! Lecture des réglages d'un thème **sans exécuter son code** : les thèmes
-//! téléchargés ne sont pas dignes de confiance, on se contente d'analyser la
-//! syntaxe (Lua avec `full_moon`, ou l'ancienne syntaxe 1.9 ligne par ligne).
+//! Reads a theme's settings **without running its code**: downloaded
+//! themes are not trustworthy, so only the syntax is parsed
+//! (Lua with `full_moon`, or the old 1.9 syntax line by line).
 //!
-//! Seules les valeurs littérales sont comprises ; une valeur calculée
-//! (`gap_x = 10 * 2`, variable…) est ignorée.
+//! Only literal values are understood; a computed value
+//! (`gap_x = 10 * 2`, variable…) is ignored.
 
 use std::fs;
 
@@ -13,7 +13,7 @@ use full_moon::tokenizer::TokenType;
 use crate::backend::Alignment;
 use crate::theme::{ConfigFormat, Theme};
 
-/// Réglages d'affichage définis par un thème.
+/// Display settings defined by a theme.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct ThemeConfig {
     pub alignment: Option<Alignment>,
@@ -22,17 +22,17 @@ pub struct ThemeConfig {
     pub argb_visual: Option<bool>,
     pub argb_value: Option<u8>,
     pub transparent: Option<bool>,
-    /// `own_window_colour` tel qu'écrit dans le thème.
+    /// `own_window_colour` as written in the theme.
     pub window_colour: Option<String>,
 }
 
 impl ThemeConfig {
-    /// Opacité du fond (0–100 %) qui résulte des réglages du thème.
+    /// Background opacity (0–100 %) resulting from the theme's settings.
     pub fn opacity(&self) -> u8 {
         if self.transparent == Some(true) {
             return 0;
         }
-        // Conky récent : opacité dans le canal alpha de la couleur (#AARRGGBB).
+        // Recent conky: opacity in the alpha channel of the colour (#AARRGGBB).
         if let Some((Some(alpha), _)) = self.window_colour.as_deref().and_then(parse_colour) {
             return ((u32::from(alpha) * 100 + 127) / 255) as u8;
         }
@@ -97,7 +97,7 @@ impl ThemeConfig {
     }
 }
 
-/// Couleurs nommées courantes (X11) acceptées par conky.
+/// Common named colours (X11) accepted by conky.
 const NAMED_COLOURS: &[(&str, [u8; 3])] = &[
     ("black", [0, 0, 0]),
     ("white", [255, 255, 255]),
@@ -122,8 +122,8 @@ const NAMED_COLOURS: &[(&str, [u8; 3])] = &[
     ("navy", [0, 0, 128]),
 ];
 
-/// Lit une couleur conky : `#RRGGBB`, `#AARRGGBB`, `#RGB`, `#ARGB` (avec ou
-/// sans `#`) ou un nom courant. Renvoie l'alpha éventuel et la couleur.
+/// Parses a conky colour: `#RRGGBB`, `#AARRGGBB`, `#RGB`, `#ARGB` (with or
+/// without `#`) or a common name. Returns the alpha, if any, and the colour.
 pub fn parse_colour(s: &str) -> Option<(Option<u8>, [u8; 3])> {
     let s = s.trim();
     let lower = s.to_lowercase();
@@ -145,7 +145,7 @@ pub fn parse_colour(s: &str) -> Option<(Option<u8>, [u8; 3])> {
     }
 }
 
-/// Lit les réglages d'un thème ; un fichier illisible donne des réglages vides.
+/// Reads a theme's settings; an unreadable file gives empty settings.
 pub fn read(theme: &Theme) -> ThemeConfig {
     let Ok(src) = fs::read_to_string(&theme.path) else {
         return ThemeConfig::default();
@@ -156,7 +156,7 @@ pub fn read(theme: &Theme) -> ThemeConfig {
     }
 }
 
-/// `conky.config = { clé = valeur, ... }`
+/// `conky.config = { key = value, ... }`
 pub fn parse_lua(src: &str) -> ThemeConfig {
     let mut cfg = ThemeConfig::default();
     let Ok(ast) = full_moon::parse(src) else {
@@ -186,12 +186,12 @@ pub fn parse_lua(src: &str) -> ThemeConfig {
     cfg
 }
 
-/// La variable est-elle `conky.config` ?
+/// Is the variable `conky.config`?
 pub(crate) fn is_conky_config(var: &Var) -> bool {
     is_conky_field(var, "config")
 }
 
-/// La variable est-elle `conky.<field>` ?
+/// Is the variable `conky.<field>`?
 pub(crate) fn is_conky_field(var: &Var, field: &str) -> bool {
     let Var::Expression(ve) = var else {
         return false;
@@ -207,7 +207,7 @@ pub(crate) fn is_conky_field(var: &Var, field: &str) -> bool {
         )
 }
 
-/// Valeur littérale d'une expression (chaîne, nombre, booléen, nombre négatif).
+/// Literal value of an expression (string, number, boolean, negative number).
 fn literal(expr: &Expression) -> Option<Value> {
     match expr {
         Expression::String(tok) => match tok.token_type() {
@@ -232,7 +232,7 @@ fn literal(expr: &Expression) -> Option<Value> {
     }
 }
 
-/// Ancienne syntaxe : `clé valeur` par ligne, jusqu'à la ligne `TEXT`.
+/// Old syntax: `key value` per line, up to the `TEXT` line.
 pub fn parse_legacy(src: &str) -> ThemeConfig {
     let mut cfg = ThemeConfig::default();
     for line in src.lines() {
@@ -310,12 +310,11 @@ mod tests {
 
     #[test]
     fn reads_legacy_syntax() {
-        let cfg = parse_legacy(
-            "# thème 1.9\nalignment br\ngap_x 25 # commentaire\nown_window_transparent yes\nTEXT\ngap_y 99",
-        );
+        let cfg =
+            parse_legacy("# theme 1.9\nalignment br\ngap_x 25 # comment\nown_window_transparent yes\nTEXT\ngap_y 99");
         assert_eq!(cfg.alignment, Some(Alignment::BottomRight));
         assert_eq!(cfg.gap_x, Some(25));
-        assert_eq!(cfg.gap_y, None, "rien n'est lu après TEXT");
+        assert_eq!(cfg.gap_y, None, "nothing is read after TEXT");
         assert_eq!(cfg.opacity(), 0);
     }
 }

@@ -1,8 +1,8 @@
-//! Petites lignes de réglage réutilisées par le panneau des propriétés.
+//! Small setting rows reused by the properties panel.
 
 use super::*;
 
-/// Ligne avec un curseur d'opacité de 0 à 100 % (`set` reçoit 0 à 1).
+/// Row with an opacity slider from 0 to 100 % (`set` receives 0 to 1).
 pub(super) fn opacity_row(title: String, alpha: f64, set: impl Fn(f64) + 'static) -> adw::ActionRow {
     let row = adw::ActionRow::builder().title(title).build();
     let scale = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 100.0, 1.0);
@@ -17,7 +17,7 @@ pub(super) fn opacity_row(title: String, alpha: f64, set: impl Fn(f64) + 'static
     row
 }
 
-/// Ligne avec des boutons de fraction (1/4 … full), comme `w-1/2` de Tailwind.
+/// Row with fraction buttons (1/4 … full), like Tailwind's `w-1/2`.
 pub(super) fn fractions_row(title: String, subtitle: Option<String>, pick: impl Fn(f64) + 'static) -> adw::ActionRow {
     let row = adw::ActionRow::builder().title(title).build();
     if let Some(sub) = subtitle {

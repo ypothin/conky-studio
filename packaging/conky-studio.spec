@@ -1,5 +1,5 @@
-# Paquet RPM de conky-studio. Construit hors ligne : les crates Rust sont
-# fournies dans une archive « vendor » (voir packaging/build-rpm.sh).
+# RPM package of conky-studio. Built offline: the Rust crates are
+# shipped in a "vendor" archive (see packaging/build-rpm.sh).
 
 %global app_id io.github.conky_studio.ConkyStudio
 

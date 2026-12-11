@@ -1,18 +1,18 @@
-//! Import de thèmes depuis une archive (zip, tar, tar.gz, tar.bz2, tar.xz, 7z),
-//! un dossier ou un fichier de config isolé, vers
-//! `~/.local/share/conky-studio/themes/<nom>/`.
+//! Imports themes from an archive (zip, tar, tar.gz, tar.bz2, tar.xz, 7z),
+//! a folder or a single config file, into
+//! `~/.local/share/conky-studio/themes/<name>/`.
 //!
-//! Les archives viennent d'Internet : elles ne sont pas dignes de confiance.
+//! Archives come from the Internet: they are not trustworthy.
 //!
-//! - chemins absolus ou contenant `..` : archive refusée (« zip slip ») ;
-//! - liens symboliques et fichiers spéciaux : ignorés, jamais créés ;
-//! - taille totale, taille par fichier et nombre d'entrées plafonnés, en
-//!   comptant les octets réellement décompressés (bombes de décompression) ;
-//! - droits réduits à 0644 / 0755 (pas de setuid) ;
-//! - extraction dans un dossier temporaire, supprimé en cas d'échec, puis
-//!   déplacement atomique ;
-//! - rien n'est exécuté. Le rapport signale en revanche les commandes que le
-//!   thème lancera quand on l'activera (`${exec}`, `lua_load`, `os.execute`…).
+//! - absolute paths or paths containing `..`: archive refused ("zip slip");
+//! - symbolic links and special files: skipped, never created;
+//! - total size, size per file and number of entries capped, counting
+//!   the bytes actually decompressed (decompression bombs);
+//! - permissions reduced to 0644 / 0755 (no setuid);
+//! - extraction into a temporary folder, removed on failure, then
+//!   moved atomically;
+//! - nothing is run. The report does list the commands the theme
+//!   will run once it is enabled (`${exec}`, `lua_load`, `os.execute`…).
 
 use crate::n_;
 
@@ -29,20 +29,20 @@ use walkdir::WalkDir;
 use crate::theme::{self, IMPORT_TMP_PREFIX, Theme};
 use crate::{Error, Result};
 
-/// Taille décompressée maximale d'un thème.
+/// Maximum decompressed size of a theme.
 pub const MAX_TOTAL_SIZE: u64 = 256 * 1024 * 1024;
-/// Taille maximale d'un fichier.
+/// Maximum size of a file.
 pub const MAX_FILE_SIZE: u64 = 64 * 1024 * 1024;
-/// Nombre maximal de fichiers et dossiers.
+/// Maximum number of files and folders.
 pub const MAX_ENTRIES: usize = 20_000;
-/// Taille maximale d'un fichier analysé à la recherche de commandes.
+/// Maximum size of a file scanned for commands.
 const MAX_SCAN_SIZE: u64 = 1024 * 1024;
-/// Nombre maximal de commandes signalées.
+/// Maximum number of commands reported.
 const MAX_FINDINGS: usize = 100;
 
 const FONT_EXTENSIONS: &[&str] = &["ttf", "otf", "ttc"];
 
-/// Motifs signalant qu'un thème exécute des commandes, et leur description.
+/// Patterns showing that a theme runs commands, and their description.
 const COMMAND_PATTERNS: &[(&str, &str)] = &[
     ("${exec", n_!("shell command")),
     ("$exec", n_!("shell command")),
@@ -54,20 +54,20 @@ const COMMAND_PATTERNS: &[(&str, &str)] = &[
     ("io.popen", n_!("command run from Lua")),
 ];
 
-/// Commande ou script que le thème exécutera une fois lancé.
+/// Command or script the theme will run once started.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Finding {
-    /// Fichier, relatif au dossier du thème.
+    /// File, relative to the theme folder.
     pub file: PathBuf,
-    /// Ligne (à partir de 1), ou 0 pour un fichier entier (script).
+    /// Line (from 1), or 0 for a whole file (script).
     pub line: usize,
-    /// Texte anglais : à traduire à l'affichage avec `i18n::gettext`.
+    /// English text: translate it for display with `i18n::gettext`.
     pub what: &'static str,
-    /// Extrait de la ligne, tronqué.
+    /// Excerpt of the line, truncated.
     pub excerpt: String,
 }
 
-/// Bilan d'un import réussi.
+/// Summary of a successful import.
 #[derive(Debug, Clone)]
 pub struct ImportReport {
     pub name: String,
@@ -75,13 +75,13 @@ pub struct ImportReport {
     pub configs: Vec<Theme>,
     pub fonts: Vec<PathBuf>,
     pub findings: Vec<Finding>,
-    /// Liens symboliques et fichiers spéciaux ignorés.
+    /// Symbolic links and special files skipped.
     pub skipped: usize,
-    /// Chemins codés en dur réécrits vers le dossier du thème.
+    /// Hard-coded paths rewritten to the theme folder.
     pub paths_fixed: usize,
 }
 
-/// Dossier des thèmes importés.
+/// Folder of imported themes.
 pub fn themes_root() -> Result<PathBuf> {
     dirs::data_dir()
         .map(|d| d.join("conky-studio").join("themes"))
@@ -100,7 +100,7 @@ enum Kind {
     ConfigFile,
 }
 
-/// Extensions reconnues, de la plus longue à la plus courte.
+/// Recognised extensions, from longest to shortest.
 const EXTENSIONS: &[(&str, Kind)] = &[
     (".cmtp.7z", Kind::SevenZ),
     (".tar.gz", Kind::TarGz),
@@ -144,7 +144,7 @@ fn detect_kind(path: &Path) -> Result<(Kind, String)> {
     Err(Error::UnsupportedArchive(path.to_owned()))
 }
 
-/// Nom de dossier sûr et lisible.
+/// Safe, readable folder name.
 fn sanitize_name(raw: &str) -> String {
     let cleaned: String = raw
         .chars()
@@ -161,12 +161,12 @@ fn sanitize_name(raw: &str) -> String {
     if name.is_empty() { "theme".into() } else { name }
 }
 
-/// Chemin relatif sûr : uniquement des composants normaux.
+/// Safe relative path: only normal components.
 fn safe_relative(path: &Path) -> Option<PathBuf> {
     let mut out = PathBuf::new();
     for c in path.components() {
         match c {
-            // Pas de caractères de contrôle dans les noms (retours à la ligne…).
+            // No control characters in names (line breaks…).
             Component::Normal(part) if part.to_string_lossy().chars().any(char::is_control) => {
                 return None;
             }
@@ -178,7 +178,7 @@ fn safe_relative(path: &Path) -> Option<PathBuf> {
     (!out.as_os_str().is_empty()).then_some(out)
 }
 
-/// Écrit les entrées d'une archive sous `root` en appliquant les limites.
+/// Writes the entries of an archive under `root`, enforcing the limits.
 struct Extractor {
     root: PathBuf,
     total: u64,
@@ -223,8 +223,8 @@ impl Extractor {
         }
         let limit = MAX_FILE_SIZE.min(MAX_TOTAL_SIZE - self.total);
         let mut out = File::create(&dest)?;
-        // On lit au plus `limit + 1` octets : un octet de trop signale le dépassement,
-        // quelle que soit la taille annoncée par l'archive.
+        // Read at most `limit + 1` bytes: one byte too many reveals the overflow,
+        // whatever size the archive announces.
         let written = io::copy(&mut reader.take(limit + 1), &mut out)?;
         if written > limit {
             return Err(Error::ArchiveTooLarge);
@@ -276,7 +276,7 @@ fn extract_tar(reader: impl Read, ex: &mut Extractor) -> Result<()> {
             let executable = entry.header().mode().is_ok_and(|m| m & 0o111 != 0);
             ex.file(&path, &mut entry, executable)?;
         } else {
-            // Liens, périphériques, FIFO… et métadonnées : ignorés.
+            // Links, devices, FIFOs… and metadata: skipped.
             ex.skip();
         }
     }
@@ -289,7 +289,7 @@ fn extract_7z(path: &Path, ex: &mut Extractor) -> Result<()> {
     let mut failure: Option<Error> = None;
     reader
         .for_each_entries_with_decision(|entry, data| {
-            // Les archives créées sous Windows peuvent utiliser `\`.
+            // Archives created on Windows may use `\`.
             let name = PathBuf::from(entry.name().replace('\\', "/"));
             let result = if entry.is_anti_item() {
                 Ok(())
@@ -310,7 +310,7 @@ fn extract_7z(path: &Path, ex: &mut Extractor) -> Result<()> {
     failure.map_or(Ok(()), Err)
 }
 
-/// Copie un dossier en appliquant les mêmes règles qu'une archive.
+/// Copies a folder, applying the same rules as for an archive.
 fn copy_dir(src: &Path, ex: &mut Extractor) -> Result<()> {
     for entry in WalkDir::new(src).min_depth(1).follow_links(false) {
         let entry = entry.map_err(|e| Error::Io(e.into()))?;
@@ -328,7 +328,7 @@ fn copy_dir(src: &Path, ex: &mut Extractor) -> Result<()> {
     Ok(())
 }
 
-/// Supprime le dossier temporaire si l'import n'est pas allé au bout.
+/// Removes the temporary folder if the import did not complete.
 struct TempDir(Option<PathBuf>);
 
 impl Drop for TempDir {
@@ -349,13 +349,13 @@ pub(crate) fn unique_dest(root: &Path, name: &str) -> (PathBuf, String) {
     (root.join(&candidate), candidate)
 }
 
-/// Importe un thème. Rien n'est exécuté.
+/// Imports a theme. Nothing is run.
 pub(crate) fn import(source: &Path) -> Result<ImportReport> {
     let root = themes_root()?;
     import_into(source, &root)
 }
 
-/// Comme [`import`], vers un dossier de thèmes donné (tests).
+/// Like [`import`], into a given themes folder (tests).
 pub(crate) fn import_into(source: &Path, root: &Path) -> Result<ImportReport> {
     let (kind, stem) = detect_kind(source)?;
     fs::create_dir_all(root)?;
@@ -378,14 +378,14 @@ pub(crate) fn import_into(source: &Path, root: &Path) -> Result<ImportReport> {
         Kind::Directory => copy_dir(source, &mut ex)?,
         Kind::ConfigFile => {
             let file_name = source.file_name().unwrap_or(OsStr::new("conky.conf"));
-            // Un fichier caché (.conkyrc) ne serait pas visible dans le dossier.
+            // A hidden file (.conkyrc) would not be visible in the folder.
             let name = file_name.to_string_lossy().trim_start_matches('.').to_owned();
             let name = if name.is_empty() { "conky.conf".into() } else { name };
             ex.file(Path::new(&name), &mut File::open(source)?, false)?;
         }
     }
 
-    // Une archive contient souvent un unique dossier racine : on le prend tel quel.
+    // An archive often contains a single root folder: take it as is.
     let entries: Vec<PathBuf> = fs::read_dir(&tmp)?.filter_map(|e| e.ok()).map(|e| e.path()).collect();
     let (content, raw_name) = match entries.as_slice() {
         [single] if single.is_dir() => (
@@ -399,8 +399,8 @@ pub(crate) fn import_into(source: &Path, root: &Path) -> Result<ImportReport> {
     };
 
     if theme::scan_dir(&content, &content).is_empty() {
-        // Des modèles et un script pour les remplir : le dire plutôt que
-        // « rien trouvé ».
+        // Templates and a script to fill them: say so rather than
+        // "nothing found".
         let mut templates = false;
         let mut script = None;
         for e in files(&content) {
@@ -429,7 +429,7 @@ pub(crate) fn import_into(source: &Path, root: &Path) -> Result<ImportReport> {
 
     let configs = theme::scan_dir(&dest, root);
     unpack_font_zips(&dest);
-    // Chemins de l'installation de l'auteur (~/.config/conky/<thème>/…).
+    // Paths of the author's installation (~/.config/conky/<theme>/…).
     let paths_fixed = configs
         .iter()
         .map(|c| crate::paths::fix_theme(c, false).unwrap_or(0))
@@ -466,7 +466,7 @@ fn find_fonts(dir: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Recherche les commandes que le thème exécutera.
+/// Looks for the commands the theme will run.
 pub fn scan_commands(dir: &Path) -> Vec<Finding> {
     let mut findings = Vec::new();
     for entry in files(dir) {
@@ -516,7 +516,7 @@ pub fn scan_commands(dir: &Path) -> Vec<Finding> {
     findings
 }
 
-/// Dossier des polices installées pour un thème importé.
+/// Folder of the fonts installed for an imported theme.
 fn fonts_dir(theme_name: &str) -> Result<PathBuf> {
     dirs::font_dir()
         .or_else(|| dirs::data_dir().map(|d| d.join("fonts")))
@@ -524,15 +524,15 @@ fn fonts_dir(theme_name: &str) -> Result<PathBuf> {
         .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "fonts directory not found").into())
 }
 
-/// Taille maximale d'une police extraite d'une archive.
+/// Maximum size of a font extracted from an archive.
 const MAX_FONT_SIZE: u64 = 32 * 1024 * 1024;
 
-/// Extrait, à côté de l'archive, les polices des `.zip` d'un thème (souvent
-/// fournies ainsi, avec leur licence). Seuls les fichiers de police sont
-/// écrits, sous leur seul nom de fichier, sans écraser l'existant.
+/// Extracts, next to the archive, the fonts from a theme's `.zip` files (often
+/// shipped that way, with their licence). Only font files are written,
+/// under their bare file name, without overwriting existing files.
 pub(crate) fn unpack_font_zips(dir: &Path) -> usize {
-    // Plafonds globaux : un zip interne peut être une bombe de décompression
-    // (des centaines d'entrées de 32 Mio très compressées).
+    // Global caps: an inner zip can be a decompression bomb
+    // (hundreds of highly compressed 32 MiB entries).
     const MAX_TOTAL: u64 = 128 * 1024 * 1024;
     const MAX_FILES: usize = 200;
     let mut count = 0;
@@ -578,8 +578,8 @@ pub(crate) fn unpack_font_zips(dir: &Path) -> usize {
     count
 }
 
-/// Polices fournies par un thème importé qui ne sont pas installées (aucune
-/// police connue de fontconfig ne porte leur nom de fichier).
+/// Fonts shipped with an imported theme that are not installed (no font
+/// known to fontconfig has their file name).
 pub(crate) fn missing_fonts(theme: &Theme) -> Vec<PathBuf> {
     let Some(dir) = imported_dir(theme) else {
         return Vec::new();
@@ -604,8 +604,8 @@ pub(crate) fn missing_fonts(theme: &Theme) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Extrait les polices zippées d'un thème importé et installe celles qui
-/// manquent. Renvoie le nombre de polices installées.
+/// Extracts the zipped fonts of an imported theme and installs the missing
+/// ones. Returns the number of fonts installed.
 pub(crate) fn install_theme_fonts(theme: &Theme) -> Result<usize> {
     let dir = imported_dir(theme).ok_or_else(|| Error::NotImported(theme.path.display().to_string()))?;
     unpack_font_zips(&dir);
@@ -617,8 +617,8 @@ pub(crate) fn install_theme_fonts(theme: &Theme) -> Result<usize> {
     install_font_files(&name, &fonts)
 }
 
-/// Installe les polices d'un thème importé pour l'utilisateur.
-/// Renvoie le nombre de polices copiées.
+/// Installs the fonts of an imported theme for the user.
+/// Returns the number of fonts copied.
 pub(crate) fn install_fonts(report: &ImportReport) -> Result<usize> {
     install_font_files(&report.name, &report.fonts)
 }
@@ -635,12 +635,12 @@ fn install_font_files(theme_name: &str, fonts: &[PathBuf]) -> Result<usize> {
             fs::set_permissions(dest.join(name), fs::Permissions::from_mode(0o644))?;
         }
     }
-    // Mise à jour du cache des polices ; sans fc-cache, elles seront vues au prochain démarrage.
+    // Updates the font cache; without fc-cache, they will be seen at the next start.
     let _ = Command::new("fc-cache").arg("-f").arg(&dest).status();
     Ok(fonts.len())
 }
 
-/// Si le thème a été importé, renvoie son dossier (enfant direct de [`themes_root`]).
+/// If the theme was imported, returns its folder (direct child of [`themes_root`]).
 pub fn imported_dir(theme: &Theme) -> Option<PathBuf> {
     let root = themes_root().ok()?.canonicalize().ok()?;
     let rel = theme.path.strip_prefix(&root).ok()?;
@@ -651,8 +651,8 @@ pub fn imported_dir(theme: &Theme) -> Option<PathBuf> {
     }
 }
 
-/// Supprime un thème importé et ses polices. Refuse tout dossier qui n'est pas
-/// directement dans [`themes_root`].
+/// Removes an imported theme and its fonts. Refuses any folder that is not
+/// directly inside [`themes_root`].
 pub fn remove_imported_dir(dir: &Path) -> Result<()> {
     let root = themes_root()?.canonicalize()?;
     let dir = dir.canonicalize()?;
@@ -682,9 +682,9 @@ mod tests {
         for (path, data) in entries {
             let mut header = tar::Header::new_gnu();
             header.set_size(data.len() as u64);
-            header.set_mode(0o4755); // setuid : doit être retiré
+            header.set_mode(0o4755); // setuid: must be removed
             header.set_entry_type(tar::EntryType::Regular);
-            // set_path refuse `..` : on écrit le nom brut pour simuler une archive malveillante.
+            // set_path refuses `..`: write the raw name to simulate a malicious archive.
             let name = header.as_old_mut().name.as_mut();
             name[..path.len()].copy_from_slice(path.as_bytes());
             header.set_cksum();
@@ -718,8 +718,8 @@ mod tests {
             .unwrap()
             .permissions()
             .mode();
-        assert_eq!(mode & 0o7777, 0o755, "setuid retiré");
-        // Aucun dossier temporaire ne reste.
+        assert_eq!(mode & 0o7777, 0o755, "setuid removed");
+        // No temporary folder is left behind.
         assert_eq!(fs::read_dir(&root).unwrap().count(), 1);
     }
 
@@ -734,7 +734,7 @@ mod tests {
         let root = tmp.path().join("themes");
         assert!(matches!(import_into(&archive, &root), Err(Error::UnsafeArchive(_))));
         assert!(!tmp.path().join("evil.conf").exists());
-        assert_eq!(fs::read_dir(&root).unwrap().count(), 0, "dossier temporaire supprimé");
+        assert_eq!(fs::read_dir(&root).unwrap().count(), 0, "temporary folder removed");
     }
 
     #[test]

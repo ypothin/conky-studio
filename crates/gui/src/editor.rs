@@ -1,10 +1,10 @@
-//! Éditeur de thème : onglets « Réglages » (formulaire) et « Code », avec le
-//! widget qui suit chaque modification (voir `core::editor::Session`).
+//! Theme editor: "Settings" (form) and "Code" tabs, with the
+//! widget following each change (see `core::editor::Session`).
 //!
-//! Le tampon de code est la seule source de vérité pour la config : le
-//! formulaire le lit, et chaque réglage modifié y est réécrit à sa place.
-//! L'onglet « Disposition » (voir `layout_view`) a son propre modèle, enregistré
-//! à côté de la config et branché dans celle-ci.
+//! The code buffer is the single source of truth for the config: the
+//! form reads it, and each changed setting is rewritten in place there.
+//! The "Layout" tab (see `layout_view`) has its own model, saved
+//! next to the config and wired into it.
 
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
@@ -25,24 +25,24 @@ use sourceview5::prelude::*;
 use crate::layout_view::LayoutView;
 use crate::window::{debounce, spawn};
 
-/// Attente après la dernière frappe avant d'envoyer le texte au widget.
+/// Wait after the last keystroke before sending the text to the widget.
 const LIVE_DELAY: Duration = Duration::from_millis(500);
-/// Attente après un déplacement de bloc avant de mettre le widget à jour.
+/// Wait after a block move before updating the widget.
 const LAYOUT_DELAY: Duration = Duration::from_millis(250);
-/// Délai laissé à conky pour recharger avant de lire son journal.
+/// Time given to conky to reload before reading its log.
 const LOG_DELAY: Duration = Duration::from_millis(1500);
 
-/// Définition de coloration et mots pour l'autocomplétion.
+/// Highlighting definition and words for autocompletion.
 const LANG: &str = include_str!("../../../data/conky.lang");
 const WORDS: &str = include_str!("../../../data/conky-words.txt");
 
 #[derive(Clone, Copy)]
 enum Kind {
-    /// Interrupteur ; valeur par défaut de conky.
+    /// Switch; conky's default value.
     Bool(bool),
-    /// Nombre : min, max, pas, décimales, défaut.
+    /// Number: min, max, step, decimals, default.
     Num(f64, f64, f64, u32, f64),
-    /// Couleur ; défaut.
+    /// Colour; default.
     Colour(&'static str),
     Font,
 }
@@ -57,7 +57,7 @@ const fn spec(key: &'static str, title: &'static str, kind: Kind) -> Spec {
     Spec { key, title, kind }
 }
 
-/// Réglages proposés dans le formulaire, par groupe.
+/// Settings offered in the form, by group.
 const GROUPS: &[(&str, &[Spec])] = &[
     (
         n_!("General"),
@@ -142,7 +142,7 @@ const GROUPS: &[(&str, &[Spec])] = &[
     ),
 ];
 
-/// Action du bouton de la bannière.
+/// Action of the banner button.
 #[derive(Clone, Copy, PartialEq)]
 enum BannerAction {
     None,
@@ -151,13 +151,13 @@ enum BannerAction {
     Copy,
 }
 
-/// Rappels vers la fenêtre principale.
+/// Callbacks to the main window.
 pub struct Callbacks {
-    /// Message à afficher (erreur…).
+    /// Message to show (error…).
     pub toast: Box<dyn Fn(&str)>,
-    /// L'éditeur est fermé (le thème a pu changer).
+    /// The editor is closed (the theme may have changed).
     pub closed: Box<dyn Fn()>,
-    /// Une copie modifiable a été créée (la liste des thèmes doit être relue).
+    /// An editable copy was created (the theme list must be reloaded).
     pub copied: Box<dyn Fn()>,
 }
 
@@ -174,20 +174,20 @@ struct Editor {
     save: gtk::Button,
     session: RefCell<Option<Session>>,
     read_only: bool,
-    /// Variables et réglages conky proposés à l'autocomplétion.
+    /// conky variables and settings offered for autocompletion.
     _dictionary: gtk::TextBuffer,
     live_pending: Rc<RefCell<Option<glib::SourceId>>>,
     callbacks: Rc<Callbacks>,
-    /// Fermeture confirmée : ne plus demander.
+    /// Closing confirmed: do not ask again.
     closing: Cell<bool>,
     layout_view: Rc<LayoutView>,
     catalog: Rc<Vec<Block>>,
     layout_pending: Rc<RefCell<Option<glib::SourceId>>>,
-    /// Dernier avertissement affiché (remplacé par le suivant).
+    /// Last warning shown (replaced by the next one).
     warning: RefCell<Option<adw::Toast>>,
 }
 
-/// Prépare GtkSourceView (définition « conky ») une seule fois.
+/// Sets up GtkSourceView (the "conky" definition) only once.
 fn language() -> Option<sourceview5::Language> {
     thread_local! {
         static READY: Cell<bool> = const { Cell::new(false) };
@@ -212,8 +212,8 @@ fn apply_scheme(buffer: &sourceview5::Buffer) {
     buffer.set_style_scheme(scheme.as_ref());
 }
 
-/// Ouvre l'éditeur pour un thème (en arrière-plan : la session arrête et
-/// relance des widgets). `initial` remplace le texte du fichier s'il est donné.
+/// Opens the editor for a theme (in the background: the session stops and
+/// restarts widgets). `initial`, if given, replaces the file's text.
 pub fn open(parent: &adw::ApplicationWindow, theme: Theme, initial: Option<String>, callbacks: Rc<Callbacks>) {
     let parent = parent.clone();
     spawn(
@@ -253,7 +253,7 @@ fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<Stri
     view.set_top_margin(6);
     view.set_bottom_margin(6);
     view.set_left_margin(6);
-    // Autocomplétion : mots du texte et variables / réglages conky.
+    // Autocompletion: words from the text and conky variables / settings.
     let words = sourceview5::CompletionWords::new(Some(&tr!("conky")));
     words.set_minimum_word_size(2);
     let dictionary = gtk::TextBuffer::new(None);
@@ -264,10 +264,10 @@ fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<Stri
 
     let scrolled = gtk::ScrolledWindow::builder().child(&view).vexpand(true).build();
 
-    // Réglages.
+    // Settings.
     let settings_page = adw::PreferencesPage::new();
 
-    // Disposition : prévient l'éditeur, créé juste après.
+    // Layout: notifies the editor, created right after.
     let catalog = Rc::new(blocks::catalog());
     let initial_layout = session.saved_layout.clone().unwrap_or_else(|| {
         let src = initial.as_deref().unwrap_or(&session.saved);
@@ -339,7 +339,7 @@ fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<Stri
         .build();
     let header = adw::HeaderBar::builder().title_widget(&switcher).build();
     header.pack_end(&save);
-    // Annuler / rétablir de la disposition, visibles sur son onglet.
+    // Layout undo / redo, shown on its tab.
     let history = gtk::Box::builder().css_classes(["linked"]).visible(false).build();
     history.append(&layout_view.undo_button);
     history.append(&layout_view.redo_button);
@@ -395,11 +395,11 @@ fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<Stri
         ed.show_read_only();
     }
     if initial.is_some() {
-        // Texte repris d'une autre session : à appliquer et à enregistrer.
+        // Text taken over from another session: to apply and save.
         ed.schedule_live();
     }
-    // Thème sans disposition dont le contenu est du texte conky : conversion
-    // proposée dans l'onglet Disposition.
+    // Theme without a layout whose content is conky text: conversion
+    // offered in the Layout tab.
     if ed.layout_view.layout.borrow().is_empty() && text_import::has_text(&ed.text()) {
         let weak = Rc::downgrade(&ed);
         ed.layout_view.set_convert(Some(Rc::new(move || {
@@ -409,14 +409,14 @@ fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<Stri
         })));
     }
 
-    // Modifications du code : widget en direct, titre, formulaire.
+    // Code changes: live widget, title, form.
     let weak = Rc::downgrade(&ed);
     buffer.connect_changed(move |_| {
         let Some(ed) = weak.upgrade() else { return };
         ed.update_title();
         ed.schedule_live();
     });
-    // Le formulaire est relu en revenant sur son onglet.
+    // The form is reloaded when coming back to its tab.
     let weak = Rc::downgrade(&ed);
     stack.connect_visible_child_name_notify(move |stack| {
         if stack.visible_child_name().as_deref() == Some("settings")
@@ -452,7 +452,7 @@ fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<Stri
     ));
     window.add_controller(shortcuts);
 
-    // Fermeture : confirmation si des modifications ne sont pas enregistrées.
+    // Closing: ask for confirmation if there are unsaved changes.
     let keep_alive = RefCell::new(Some(ed.clone()));
     let weak = Rc::downgrade(&ed);
     window.connect_close_request(move |_| {
@@ -472,7 +472,7 @@ fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<Stri
 }
 
 impl Editor {
-    /// La disposition a changé : widget mis à jour après une courte pause.
+    /// The layout changed: widget updated after a short pause.
     fn layout_changed(self: &Rc<Self>) {
         self.update_title();
         let weak = Rc::downgrade(self);
@@ -483,7 +483,7 @@ impl Editor {
         });
     }
 
-    /// Branche la disposition dans la config (si besoin) et l'envoie au widget.
+    /// Wires the layout into the config (if needed) and sends it to the widget.
     fn apply_layout(self: &Rc<Self>) {
         let Some(script) = self.session.borrow().as_ref().map(|s| s.layout_script().to_owned()) else {
             return;
@@ -517,8 +517,8 @@ impl Editor {
         self.update_title();
     }
 
-    /// Convertit le texte du thème en éléments de disposition (enregistrés
-    /// avec le thème ; la config d'origine est d'abord copiée en .bak).
+    /// Converts the theme's text into layout elements (saved
+    /// with the theme; the original config is first copied to .bak).
     fn convert_text(self: &Rc<Self>) {
         let Some(theme) = self.session.borrow().as_ref().map(|s| s.theme.clone()) else {
             return;
@@ -536,8 +536,8 @@ impl Editor {
         self.buffer.set_text(&converted.source);
         self.buffer.end_user_action();
         *self.layout_view.layout.borrow_mut() = converted.layout;
-        // La conversion touche aussi le code : elle n'entre pas dans
-        // l'historique de la disposition (fermer sans enregistrer l'annule).
+        // The conversion also changes the code: it does not go into the
+        // layout history (closing without saving cancels it).
         self.layout_view.reset_history();
         self.layout_view.set_convert(None);
         self.layout_view.refresh();
@@ -560,7 +560,7 @@ impl Editor {
         self.toast(&message);
     }
 
-    /// Widget placé dans le coin haut-gauche de la zone utilisable (plein écran).
+    /// Widget placed in the top-left corner of the usable area (full screen).
     fn place_top_left(&self) {
         let margin = layout::window_margin(&self.text());
         let result = self.session.borrow_mut().as_mut().map(|s| s.place_top_left(margin));
@@ -572,7 +572,7 @@ impl Editor {
         self.update_title();
     }
 
-    /// La disposition diffère-t-elle de celle enregistrée ?
+    /// Does the layout differ from the saved one?
     fn layout_modified(&self) -> bool {
         let layout = self.layout_view.layout.borrow();
         match self.session.borrow().as_ref().and_then(|s| s.saved_layout.as_ref()) {
@@ -617,7 +617,7 @@ impl Editor {
         self.toasts.add_toast(adw::Toast::new(message));
     }
 
-    /// Avertissement : remplace le précédent au lieu de s'empiler.
+    /// Warning: replaces the previous one instead of piling up.
     fn warn(&self, message: &str) {
         if let Some(old) = self.warning.borrow_mut().take() {
             old.dismiss();
@@ -651,7 +651,7 @@ impl Editor {
         );
     }
 
-    /// Envoie le texte au widget après une pause dans la frappe.
+    /// Sends the text to the widget after a pause in typing.
     fn schedule_live(self: &Rc<Self>) {
         let weak = Rc::downgrade(self);
         debounce(&self.live_pending, LIVE_DELAY, move || {
@@ -676,7 +676,7 @@ impl Editor {
             Err(e) => self.show_banner(&e.message, None, BannerAction::None),
             Ok(()) => {
                 self.hide_banner();
-                // Ce que conky en dit, une fois rechargé.
+                // What conky says about it, once reloaded.
                 let weak = Rc::downgrade(self);
                 glib::timeout_add_local_once(LOG_DELAY, move || {
                     if let Some(ed) = weak.upgrade() {
@@ -769,7 +769,7 @@ impl Editor {
                 "save" => {
                     ed.save();
                     if ed.is_modified() {
-                        return; // échec : rester ouvert
+                        return; // failed: stay open
                     }
                 }
                 "discard" => {}
@@ -781,7 +781,7 @@ impl Editor {
         dialog.present(Some(&self.window));
     }
 
-    /// Ferme la session (arrêt de la copie de travail, relance du widget).
+    /// Closes the session (stops the working copy, restarts the widget).
     fn finish(&self) {
         let Some(session) = self.session.borrow_mut().take() else {
             return;
@@ -798,8 +798,8 @@ impl Editor {
         );
     }
 
-    /// Copie modifiable du thème, puis éditeur rouvert sur la copie avec le
-    /// texte en cours.
+    /// Editable copy of the theme, then the editor reopened on the copy with the
+    /// current text.
     fn make_copy(self: &Rc<Self>) {
         let Some(theme) = self.theme() else { return };
         let text = self.text();
@@ -825,11 +825,11 @@ impl Editor {
         );
     }
 
-    /// Réécrit un réglage dans le code (`None` : retour au défaut de conky).
+    /// Rewrites a setting in the code (`None`: back to conky's default).
     fn set_value(self: &Rc<Self>, key: &str, lua: Option<String>) {
         match editor::set_config(&self.text(), key, lua.as_deref()) {
             Ok(new) => {
-                // Une seule étape d'annulation (Ctrl+Z) par modification.
+                // A single undo step (Ctrl+Z) per change.
                 self.buffer.begin_user_action();
                 self.buffer.set_text(&new);
                 self.buffer.end_user_action();
@@ -857,7 +857,7 @@ impl Editor {
         for (title, specs) in GROUPS {
             let group = adw::PreferencesGroup::builder().title(i18n::gettext(title)).build();
             for spec in specs.iter() {
-                // Polices numérotées : seulement celles que le thème utilise.
+                // Numbered fonts: only those the theme uses.
                 if matches!(spec.kind, Kind::Font) && spec.key != "font" && value(spec.key).is_none() {
                     continue;
                 }
@@ -878,7 +878,7 @@ impl Editor {
         };
         let key = spec.key;
 
-        // Valeur calculée : affichée, pas modifiable ici.
+        // Computed value: shown, not editable here.
         if let Some(ConfigValue::Other(expr)) = &value {
             return adw::ActionRow::builder()
                 .title(title)

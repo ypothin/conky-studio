@@ -1,7 +1,7 @@
-# Paquet Arch Linux de conky-studio.
-# Construction locale : ../build-arch.sh (prépare l'archive des sources ici).
-# Pour l'AUR : remplir url, faire pointer source vers l'archive publiée de la
-# version (et remplacer 'SKIP' par sa somme sha256, avec updpkgsums).
+# Arch Linux package for conky-studio.
+# Local build: ../build-arch.sh (prepares the source archive here).
+# For the AUR: fill in url, point source to the published archive of the
+# release (and replace 'SKIP' with its sha256 sum, using updpkgsums).
 
 pkgname=conky-studio
 pkgver=0.1.0
@@ -10,8 +10,8 @@ pkgdesc='Conky widget manager and theme editor'
 arch=('x86_64' 'aarch64')
 url=''
 license=('GPL-3.0-or-later')
-# conky et fontconfig (fc-match, fc-list) sont lancés à l'exécution : namcap ne
-# les voit pas, mais ils sont nécessaires.
+# conky and fontconfig (fc-match, fc-list) are run at runtime: namcap does not
+# see them, but they are required.
 depends=('conky' 'fontconfig' 'gtk4' 'libadwaita' 'gtksourceview5' 'glib2' 'cairo' 'pango' 'gdk-pixbuf2'
          'hicolor-icon-theme' 'libgcc' 'glibc')
 makedepends=('cargo' 'gettext')
@@ -31,7 +31,7 @@ prepare() {
 build() {
   cd "$pkgname-$pkgver"
   export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
-  # Pas de chemin du dossier de construction dans les binaires.
+  # No build folder path in the binaries.
   export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$srcdir=/build"
   cargo build --frozen --release -p conky-studio -p conky-studio-gui
   for lang in $(grep -v '^[[:space:]]*$' po/LINGUAS); do

@@ -1,10 +1,10 @@
-//! Écrans et position réelle des widgets, lus auprès du serveur X (X11 ou
-//! XWayland), pour l'aperçu de placement. Sans serveur X, tout est vide.
+//! Screens and actual widget positions, read from the X server (X11 or
+//! XWayland), for the placement preview. Without an X server, everything is empty.
 
 use crate::process;
 use crate::theme::Theme;
 
-/// Rectangle en pixels X, coordonnées absolues.
+/// Rectangle in X pixels, absolute coordinates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rect {
     pub x: i32,
@@ -36,8 +36,8 @@ impl Rect {
     }
 }
 
-/// Identifiant de la fenêtre créée par conky, d'après son journal
-/// (« drawing to created window 0x600002 ») : la dernière, après un rechargement.
+/// Identifier of the window created by conky, from its log
+/// ("drawing to created window 0x600002"): the last one, after a reload.
 pub fn window_id_from_log(log: &str) -> Option<u32> {
     log.lines()
         .rev()
@@ -48,7 +48,7 @@ pub fn window_id_from_log(log: &str) -> Option<u32> {
         })
 }
 
-/// Image RGBA (alpha non prémultiplié), lignes de haut en bas.
+/// RGBA image (non-premultiplied alpha), rows from top to bottom.
 #[derive(Debug, Clone)]
 pub struct Image {
     pub width: u32,
@@ -63,7 +63,7 @@ mod imp {
     use x11rb::protocol::xinerama::ConnectionExt as _;
     use x11rb::protocol::xproto::ConnectionExt as _;
 
-    /// Écrans dans l'ordre de Xinerama, celui de `xinerama_head` dans conky.
+    /// Screens in Xinerama order, the order of `xinerama_head` in conky.
     pub fn monitors() -> Vec<Rect> {
         let Ok((conn, screen)) = x11rb::connect(None) else {
             return Vec::new();
@@ -94,8 +94,8 @@ mod imp {
         }]
     }
 
-    /// Contenu d'une fenêtre (32 bits par pixel, cas de XWayland et des
-    /// serveurs X actuels). Profondeur 32 : ARGB prémultiplié ; 24 : opaque.
+    /// Content of a window (32 bits per pixel, the case for XWayland and
+    /// current X servers). Depth 32: premultiplied ARGB; 24: opaque.
     pub fn capture(window: u32) -> Option<Image> {
         use x11rb::protocol::xproto::{ImageFormat, ImageOrder};
         let (conn, _) = x11rb::connect(None).ok()?;
@@ -111,7 +111,7 @@ mod imp {
             .ok()?;
         let pixels = usize::from(w) * usize::from(h);
         if reply.data.len() < pixels * 4 {
-            return None; // format inattendu (moins de 32 bits par pixel)
+            return None; // unexpected format (fewer than 32 bits per pixel)
         }
         let little = conn.setup().image_byte_order == ImageOrder::LSB_FIRST;
         let mut rgba = Vec::with_capacity(pixels * 4);
@@ -139,9 +139,9 @@ mod imp {
         })
     }
 
-    /// Zones utilisables du bureau courant (écran moins barres et panneaux),
-    /// publiées par le gestionnaire de fenêtres : une par écran avec GNOME
-    /// (`_GTK_WORKAREAS_D<n>`), sinon une seule (`_NET_WORKAREA`).
+    /// Usable areas of the current desktop (screen minus bars and panels),
+    /// published by the window manager: one per screen with GNOME
+    /// (`_GTK_WORKAREAS_D<n>`), otherwise a single one (`_NET_WORKAREA`).
     pub fn work_areas() -> Vec<Rect> {
         use x11rb::protocol::xproto::AtomEnum;
         let Ok((conn, screen)) = x11rb::connect(None) else {
@@ -216,13 +216,13 @@ mod imp {
     }
 }
 
-/// Écrans connus du serveur X (vide sans serveur X).
+/// Screens known to the X server (empty without an X server).
 pub fn monitors() -> Vec<Rect> {
     imp::monitors()
 }
 
-/// Partie utilisable d'un écran : sa plus grande intersection avec les zones
-/// utilisables du bureau (l'écran entier si on n'en sait rien).
+/// Usable part of a screen: its largest intersection with the usable
+/// areas of the desktop (the whole screen if nothing is known).
 pub fn usable_area(monitor: &Rect, work_areas: &[Rect]) -> Rect {
     work_areas
         .iter()
@@ -231,18 +231,18 @@ pub fn usable_area(monitor: &Rect, work_areas: &[Rect]) -> Rect {
         .unwrap_or(*monitor)
 }
 
-/// Zones utilisables du bureau courant (vide sans serveur X).
+/// Usable areas of the current desktop (empty without an X server).
 pub fn work_areas() -> Vec<Rect> {
     imp::work_areas()
 }
 
-/// Fenêtre actuelle du widget d'un thème, d'après son journal.
+/// Current window of a theme's widget, from its log.
 pub fn widget_window(theme: &Theme) -> Option<u32> {
     let log = std::fs::read_to_string(process::log_path(theme)).ok()?;
     window_id_from_log(&log)
 }
 
-/// Capture le contenu du widget d'un thème qui tourne.
+/// Captures the content of a running theme's widget.
 pub fn capture_widget(theme: &Theme) -> Option<Image> {
     if !process::is_running(theme) {
         return None;
@@ -250,7 +250,7 @@ pub fn capture_widget(theme: &Theme) -> Option<Image> {
     imp::capture(widget_window(theme)?)
 }
 
-/// Position et taille actuelles du widget d'un thème, s'il tourne.
+/// Current position and size of a theme's widget, if it is running.
 pub fn widget_rect(theme: &Theme) -> Option<Rect> {
     if !process::is_running(theme) {
         return None;
@@ -268,11 +268,11 @@ mod tests {
         let r = |x, y, w, h| Rect { x, y, w, h };
         let laptop = r(0, 0, 1920, 1080);
         let big = r(1920, 0, 3440, 1440);
-        // GNOME : une zone par écran, barre du haut de 38 px.
+        // GNOME: one area per screen, 38 px top bar.
         let areas = [r(0, 38, 1920, 1042), r(1920, 38, 3440, 1402)];
         assert_eq!(usable_area(&laptop, &areas), r(0, 38, 1920, 1042));
         assert_eq!(usable_area(&big, &areas), r(1920, 38, 3440, 1402));
-        // Rien de connu : l'écran entier.
+        // Nothing known: the whole screen.
         assert_eq!(usable_area(&laptop, &[]), laptop);
     }
 

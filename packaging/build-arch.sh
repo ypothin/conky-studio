@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Fabrique le paquet Arch de conky-studio depuis ce dépôt. À lancer SUR Arch
-# (ou une dérivée) : ./packaging/build-arch.sh → target/arch/conky-studio-*.pkg.tar.zst
-# Prérequis : sudo pacman -S --needed base-devel cargo gettext
+# Builds the Arch package of conky-studio from this repository. Run it ON Arch
+# (or a derivative): ./packaging/build-arch.sh → target/arch/conky-studio-*.pkg.tar.zst
+# Requirements: sudo pacman -S --needed base-devel cargo gettext
 set -euo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -10,13 +10,13 @@ VERSION="$(sed -n 's/^pkgver=//p' "$SRC/packaging/arch/PKGBUILD")"
 WORK="$SRC/target/arch"
 
 command -v makepkg >/dev/null || {
-    echo "✗ makepkg introuvable : ce script se lance sur Arch Linux" >&2
+    echo "✗ makepkg not found: run this script on Arch Linux" >&2
     exit 1
 }
 
 rm -rf "$WORK"
 mkdir -p "$WORK/stage/$NAME-$VERSION"
-echo "→ Archive des sources (fichiers du dépôt, hors fichiers ignorés)"
+echo "→ Source archive (repository files, ignored files excluded)"
 git -C "$SRC" ls-files -z --cached --others --exclude-standard \
     | (cd "$SRC" && xargs -0 cp --parents -t "$WORK/stage/$NAME-$VERSION")
 tar -C "$WORK/stage" -czf "$WORK/$NAME-$VERSION.tar.gz" "$NAME-$VERSION"
@@ -25,4 +25,4 @@ cp "$SRC/packaging/arch/PKGBUILD" "$WORK/"
 
 echo "→ makepkg"
 (cd "$WORK" && makepkg --force --cleanbuild)
-echo "✓ Installation : sudo pacman -U $WORK/$NAME-$VERSION-*.pkg.tar.zst"
+echo "✓ Install with: sudo pacman -U $WORK/$NAME-$VERSION-*.pkg.tar.zst"

@@ -1,12 +1,12 @@
-//! Disposition libre dans la fenêtre du widget : des **blocs** (cadres avec
-//! fond, bordure et coins arrondis) placés dans le widget, chacun contenant
-//! des **éléments** (processeur, mémoire…) placés à l'intérieur du bloc.
+//! Free layout in the widget window: **blocks** (frames with a
+//! background, border and rounded corners) placed in the widget, each containing
+//! **elements** (CPU, memory…) placed inside the block.
 //!
-//! La disposition est enregistrée à côté de la config (`<config>.layout.toml`)
-//! et dessinée par un script généré (`<config>.layout.lua`, chargé avec
-//! `lua_load` et appelé par `lua_draw_hook_post`). La géométrie des éléments
-//! est calculée ici, une seule fois : l'aperçu de l'éditeur et le script
-//! placent donc tout aux mêmes endroits.
+//! The layout is saved next to the config (`<config>.layout.toml`)
+//! and drawn by a generated script (`<config>.layout.lua`, loaded with
+//! `lua_load` and called by `lua_draw_hook_post`). The geometry of the elements
+//! is computed here, only once: the editor preview and the script
+//! therefore place everything at the same spots.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -22,7 +22,7 @@ use crate::{Error, Result, tr};
 
 const RENDERER: &str = include_str!("../../../data/layout.lua");
 
-/// Fractions proposées pour les tailles, comme `w-1/2` de Tailwind.
+/// Fractions offered for sizes, like Tailwind's `w-1/2`.
 pub const FRACTIONS: &[(&str, f64)] = &[
     ("1/4", 0.25),
     ("1/3", 1.0 / 3.0),
@@ -32,8 +32,8 @@ pub const FRACTIONS: &[(&str, f64)] = &[
     ("full", 1.0),
 ];
 
-/// Pixels que conky ajoute à la taille minimale de la fenêtre (marges
-/// intérieure et extérieure, bordure, des deux côtés).
+/// Pixels conky adds to the minimum window size (inner and outer
+/// margins, border, on both sides).
 pub fn window_margin(src: &str) -> u32 {
     let get = |key: &str, default: f64| {
         editor::config_value(src, key)
@@ -45,34 +45,34 @@ pub fn window_margin(src: &str) -> u32 {
     (2.0 * one_side).round() as u32
 }
 
-/// Taille du cadre pour occuper `fraction` de la zone utilisable de l'écran :
-/// marges de conky ôtées, plus 1 px que conky ajoute parfois (une fenêtre
-/// qui couvrirait tout l'écran passerait en plein écran chez GNOME).
+/// Frame size to fill `fraction` of the usable area of the screen:
+/// conky's margins removed, plus 1 px that conky sometimes adds (a window
+/// covering the whole screen would go full screen on GNOME).
 pub fn frame_size(screen: u32, fraction: f64, margin: u32) -> u32 {
     ((f64::from(screen) * fraction).floor() as u32)
         .saturating_sub(margin + 1)
         .max(50)
 }
 
-/// Fonction de dessin appelée par conky.
+/// Drawing function called by conky.
 pub const HOOK: &str = "conky_studio_layout";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Layout {
-    /// Taille du cadre (taille minimale de la fenêtre), en pixels.
+    /// Frame size (minimum window size), in pixels.
     pub width: u32,
     pub height: u32,
-    /// Hook que le thème avait avant nous, toujours appelé.
+    /// Hook the theme had before us, still called.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub previous_hook: Option<String>,
-    /// Dessin Lua du thème (son ancien `lua_draw_hook_pre`, comme des
-    /// anneaux) : appelé après les fonds et les images, avant le reste, pour
-    /// ne pas être caché par les images.
+    /// The theme's Lua drawing (its former `lua_draw_hook_pre`, such as
+    /// rings): called after the backgrounds and images, before the rest, so it
+    /// is not hidden by the images.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub under_hook: Option<String>,
     #[serde(default)]
     pub panels: Vec<Panel>,
-    /// Ancien format (éléments sans bloc) : repris dans un bloc au chargement.
+    /// Old format (elements without a block): moved into a block on load.
     #[serde(default, skip_serializing)]
     blocks: Vec<Placed>,
 }
@@ -91,7 +91,7 @@ impl Default for Layout {
 }
 
 impl Layout {
-    /// Ancien format : les éléments vont dans un bloc transparent couvrant le cadre.
+    /// Old format: the elements go into a transparent block covering the frame.
     fn migrate(&mut self) {
         if !self.blocks.is_empty() {
             let mut panel = Panel::new(String::new(), 0, 0);
@@ -105,8 +105,8 @@ impl Layout {
         }
     }
 
-    /// Ramène les blocs dans le cadre (taille réduite, puis position) et
-    /// leurs éléments dans leur bloc. Renvoie ce qui a été modifié.
+    /// Brings the blocks back inside the frame (size reduced, then position) and
+    /// their elements inside their block. Returns what was changed.
     pub fn constrain(&mut self, catalog: &[Block]) -> Constrained {
         let (fw, fh) = (self.width.max(40), self.height.max(30));
         let mut report = Constrained::default();
@@ -126,18 +126,18 @@ impl Layout {
         report
     }
 
-    /// Y a-t-il quelque chose à dessiner ?
+    /// Is there anything to draw?
     pub fn is_empty(&self) -> bool {
         self.panels.is_empty()
     }
 }
 
-/// Ce que [`Layout::constrain`] a dû modifier.
+/// What [`Layout::constrain`] had to change.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub struct Constrained {
     pub panels: usize,
     pub elements: usize,
-    /// Éléments plus hauts que leur bloc : ils dépassent toujours.
+    /// Elements taller than their block: they still overflow.
     pub too_tall: usize,
 }
 
@@ -147,7 +147,7 @@ impl Constrained {
     }
 }
 
-/// Bloc : un cadre placé dans le widget, avec ses éléments.
+/// Block: a frame placed in the widget, with its elements.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Panel {
     #[serde(default)]
@@ -156,17 +156,17 @@ pub struct Panel {
     pub y: i32,
     pub width: u32,
     pub height: u32,
-    /// Couleurs « #rrggbbaa ».
+    /// Colours "#rrggbbaa".
     pub background: String,
     pub border: String,
     pub border_width: f64,
     pub radius: f64,
-    /// Effet de matière (brillant, verre) et son intensité (0 à 1).
+    /// Material effect (gloss, glass) and its strength (0 to 1).
     #[serde(default)]
     pub effect: Effect,
     #[serde(default = "default_strength")]
     pub effect_strength: f64,
-    /// Éléments, positionnés relativement au coin haut-gauche du bloc.
+    /// Elements, positioned relative to the top-left corner of the block.
     #[serde(default)]
     pub elements: Vec<Placed>,
 }
@@ -193,8 +193,8 @@ impl Panel {
         }
     }
 
-    /// Ramène les éléments dans le bloc. Renvoie (éléments modifiés, éléments
-    /// plus hauts que le bloc, qui dépassent encore).
+    /// Brings the elements back inside the block. Returns (elements changed,
+    /// elements taller than the block, which still overflow).
     pub fn constrain(&mut self, catalog: &[Block]) -> (usize, usize) {
         let (pw, ph) = (self.width as i32, f64::from(self.height));
         let (mut changed, mut too_tall) = (0, 0);
@@ -216,7 +216,7 @@ impl Panel {
         (changed, too_tall)
     }
 
-    /// Taille ajustée aux éléments (marge de 10 px).
+    /// Size fitted to the elements (10 px margin).
     pub fn fit(&mut self, catalog: &[Block]) {
         if self.elements.is_empty() {
             return;
@@ -231,7 +231,7 @@ impl Panel {
     }
 }
 
-/// Hauteur d'un élément.
+/// Height of an element.
 pub fn element_height(e: &Placed, catalog: &[Block]) -> f64 {
     catalog
         .iter()
@@ -239,7 +239,7 @@ pub fn element_height(e: &Placed, catalog: &[Block]) -> f64 {
         .map_or(20.0, |b| geometry(e, b).1.max(10.0))
 }
 
-/// Un élément placé dans un bloc.
+/// An element placed in a block.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Placed {
     pub kind: String,
@@ -247,13 +247,13 @@ pub struct Placed {
     pub y: i32,
     pub width: u32,
     pub font: String,
-    /// Taille du texte, en pixels.
+    /// Text size, in pixels.
     pub size: f64,
-    /// Couleurs « #rrggbbaa » (ou « #rrggbb ») : valeurs, libellés, barres et traits.
+    /// Colours "#rrggbbaa" (or "#rrggbb"): values, labels, bars and lines.
     pub colour: String,
     pub label_colour: String,
     pub accent: String,
-    /// Valeurs alignées sur le bord droit du bloc.
+    /// Values aligned on the right edge of the block.
     pub align_right: bool,
     #[serde(default)]
     pub values: BTreeMap<String, OptValue>,
@@ -288,10 +288,10 @@ impl Placed {
     }
 }
 
-/// Élément positionné, relativement au coin haut-gauche du bloc.
+/// Positioned element, relative to the top-left corner of the block.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Drawn {
-    /// `y` : ligne de base du texte.
+    /// `y`: text baseline.
     Text {
         y: f64,
         size: f64,
@@ -301,16 +301,16 @@ pub enum Drawn {
         sample: String,
         label_sample: String,
         rule: bool,
-        /// Valeur seule (sans libellé) : 0 à gauche, 0,5 centrée, 1 à droite.
+        /// Value alone (without a label): 0 left, 0.5 centered, 1 right.
         anchor: f64,
     },
-    /// `y` : haut de l'image ; elle occupe la largeur de l'élément.
+    /// `y`: top of the image; it fills the element's width.
     Image {
         y: f64,
         h: f64,
         path: String,
     },
-    /// `y` : haut de la barre.
+    /// `y`: top of the bar.
     Bar {
         y: f64,
         h: f64,
@@ -322,7 +322,7 @@ pub enum Drawn {
         value: String,
         max: Option<f64>,
     },
-    /// `y` : milieu du trait.
+    /// `y`: middle of the stroke.
     Rule {
         y: f64,
         thickness: f64,
@@ -331,30 +331,30 @@ pub enum Drawn {
     Ring(RingGeometry),
 }
 
-/// Jauge placée : centre relatif au bloc, rayons, textes autour du centre.
+/// Placed gauge: center relative to the block, radii, texts around the center.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RingGeometry {
     pub cx: f64,
     pub cy: f64,
-    /// Rayon (milieu du trait) de chaque anneau, du plus grand au plus petit.
+    /// Radius (middle of the stroke) of each ring, from largest to smallest.
     pub radii: Vec<f64>,
     pub tracks: Vec<Track>,
     pub thickness: f64,
-    /// Angles en degrés, 0 en haut, sens horaire.
+    /// Angles in degrees, 0 at the top, clockwise.
     pub start: f64,
     pub end: f64,
     pub round: bool,
     pub text: String,
     pub text_sample: String,
     pub text_size: f64,
-    /// Lignes de base, relatives au centre.
+    /// Baselines, relative to the center.
     pub text_y: f64,
     pub label: String,
     pub label_size: f64,
     pub label_y: f64,
 }
 
-/// Éléments du bloc placés de haut en bas, et hauteur totale.
+/// Elements of the block placed from top to bottom, and total height.
 pub fn geometry(placed: &Placed, block: &Block) -> (Vec<Drawn>, f64) {
     let s = placed.size.max(4.0);
     let mut top = 0.0;
@@ -484,7 +484,7 @@ pub fn geometry(placed: &Placed, block: &Block) -> (Vec<Drawn>, f64) {
                 let has_text = !ring.text.is_empty();
                 let has_label = !ring.label.is_empty();
                 let (text_y, label_y, height) = if ring.half {
-                    // Valeur juste au-dessus de la ligne du centre, libellé dessous.
+                    // Value just above the center line, label below.
                     (
                         -th * 0.3,
                         label_size * 1.2,
@@ -525,7 +525,7 @@ pub fn geometry(placed: &Placed, block: &Block) -> (Vec<Drawn>, f64) {
     (out, top.ceil())
 }
 
-/// « #rrggbb » ou « #rrggbbaa » → composantes de 0 à 1 (blanc si illisible).
+/// "#rrggbb" or "#rrggbbaa" → components from 0 to 1 (white if unreadable).
 pub fn parse_rgba(s: &str) -> [f64; 4] {
     let hex = s.trim().trim_start_matches('#');
     let byte = |i: usize| {
@@ -544,7 +544,7 @@ pub fn parse_rgba(s: &str) -> [f64; 4] {
     }
 }
 
-/// Chaîne Lua entre guillemets, tout caractère de contrôle échappé.
+/// Quoted Lua string, every control character escaped.
 fn lua_quote(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     out.push('"');
@@ -662,7 +662,7 @@ fn render_element(out: &mut String, p: &Placed, block: &Block, dx: i32, dy: i32,
     out.push_str("      } },\n");
 }
 
-/// Script Lua qui dessine la disposition.
+/// Lua script that draws the layout.
 pub fn render_lua(layout: &Layout, catalog: &[Block]) -> String {
     let mut out = String::from("-- Generated by conky-studio (theme editor): do not edit by hand.\n");
     out.push_str("L = {\n");
@@ -701,7 +701,7 @@ pub fn render_lua(layout: &Layout, catalog: &[Block]) -> String {
     out
 }
 
-/// Nom du script de la disposition pour une config (« horloge.conf.layout.lua »).
+/// Name of the layout script for a config ("clock.conf.layout.lua").
 pub fn lua_file_name(config: &Path) -> String {
     format!(
         "{}.layout.lua",
@@ -709,7 +709,7 @@ pub fn lua_file_name(config: &Path) -> String {
     )
 }
 
-/// Fichier de la disposition d'une config (`<config>.layout.toml`).
+/// Layout file of a config (`<config>.layout.toml`).
 pub fn toml_file(config: &Path) -> PathBuf {
     toml_path(config)
 }
@@ -721,7 +721,7 @@ fn toml_path(config: &Path) -> PathBuf {
     ))
 }
 
-/// Disposition enregistrée à côté de la config, s'il y en a une.
+/// Layout saved next to the config, if there is one.
 pub fn load(config: &Path) -> Result<Option<Layout>> {
     let path = toml_path(config);
     if !path.exists() {
@@ -733,7 +733,7 @@ pub fn load(config: &Path) -> Result<Option<Layout>> {
     Ok(Some(layout))
 }
 
-/// Enregistre la disposition et son script à côté de la config.
+/// Saves the layout and its script next to the config.
 pub fn save(config: &Path, layout: &Layout, catalog: &[Block]) -> Result<()> {
     let toml = toml::to_string_pretty(layout).map_err(|e| Error::Layout(e.to_string()))?;
     editor::write_file(&toml_path(config), &toml)?;
@@ -744,10 +744,10 @@ pub fn save(config: &Path, layout: &Layout, catalog: &[Block]) -> Result<()> {
     Ok(())
 }
 
-/// Branche la disposition dans `conky.config` : script dans `lua_load`, hook
-/// de dessin (l'ancien est retenu dans `layout` pour être appelé aussi),
-/// taille minimale de la fenêtre, double tampon. Le texte n'est modifié que
-/// là où il le faut.
+/// Wires the layout into `conky.config`: script in `lua_load`, drawing
+/// hook (the old one is kept in `layout` to be called too),
+/// minimum window size, double buffering. The text is only changed
+/// where needed.
 pub fn attach(src: &str, layout: &mut Layout, lua_name: &str) -> Result<String> {
     let mut out = src.to_owned();
     let computed = || {
@@ -775,8 +775,8 @@ pub fn attach(src: &str, layout: &mut Layout, lua_name: &str) -> Result<String> 
         Some(ConfigValue::Other(_)) => return Err(computed()),
         _ => out = editor::set_config(&out, "lua_draw_hook_post", Some(&editor::lua_string(HOOK)))?,
     }
-    // Dessin « pre » du thème : appelé par la disposition, entre les fonds
-    // et les éléments (sinon les fonds des blocs le cacheraient).
+    // The theme's "pre" drawing: called by the layout, between the backgrounds
+    // and the elements (otherwise the block backgrounds would hide it).
     match editor::config_value(&out, "lua_draw_hook_pre") {
         Some(ConfigValue::Str(h)) if !h.trim().is_empty() => {
             layout.under_hook = Some(h.trim().to_owned());
@@ -820,7 +820,7 @@ mod tests {
         let catalog = blocks::catalog();
         let mem = catalog.iter().find(|b| b.id == "memory").unwrap();
         let (items, height) = geometry(&Placed::new(mem, 0, 0), mem);
-        // Ligne, barre, ligne du swap, barre du swap.
+        // Line, bar, swap line, swap bar.
         assert_eq!(items.len(), 4);
         assert!(matches!(items[1], Drawn::Bar { y, .. } if y > 13.0));
         assert!(height > 50.0 && height < 80.0, "{height}");
@@ -852,7 +852,7 @@ mod tests {
         assert!(lua.contains("t = 'bar'") && lua.contains("value = \"${memperc}\""));
         assert!(lua.contains("function conky_studio_layout()"));
         assert!(lua.contains("bs = 'flat'") && lua.contains("lv = nil"));
-        // Coordonnées absolues : bloc (100, 50) + élément (10, 20).
+        // Absolute coordinates: block (100, 50) + element (10, 20).
         assert!(lua.contains("{ x = 110, y = 70,"), "{lua}");
         assert!(editor::check_syntax(&lua).is_ok());
     }
@@ -876,7 +876,7 @@ mod tests {
             editor::config_value(&out, "minimum_width"),
             Some(ConfigValue::Num(300.0))
         );
-        // Déjà branché : rien ne change.
+        // Already wired: nothing changes.
         assert_eq!(attach(&out, &mut l, "x.conf.layout.lua").unwrap(), out);
         assert_eq!(l.previous_hook.as_deref(), Some("main"));
     }
@@ -916,7 +916,7 @@ mod tests {
     #[test]
     fn shrinking_the_frame_constrains_blocks() {
         let catalog = blocks::catalog();
-        let mut l = sample(); // bloc en (100, 50), 280 × 160
+        let mut l = sample(); // block at (100, 50), 280 × 160
         l.width = 400;
         assert!(l.constrain(&catalog).is_empty());
         l.width = 200;
@@ -925,7 +925,7 @@ mod tests {
         let p = &l.panels[0];
         assert_eq!((p.x, p.y, p.width, p.height), (0, 0, 200, 100));
         assert_eq!(report.panels, 1);
-        // Éléments de 260 px ramenés à 200 ; la mémoire (≈ 70 px) descendait trop bas.
+        // 260 px elements brought back to 200; the memory (≈ 70 px) went too low.
         assert_eq!(report.elements, 2);
         assert!(p.elements.iter().all(|e| e.width == 200 && e.x == 0));
         assert_eq!(report.too_tall, 0);

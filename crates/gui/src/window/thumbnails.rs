@@ -1,8 +1,8 @@
-//! Images d'aperçu d'un thème : miniature dans la liste, grande image dans la fiche.
+//! Preview images of a theme: thumbnail in the list, large image in the card.
 
 use super::*;
 
-/// Miniature de la ligne et grande image du détail d'un thème.
+/// Row thumbnail and large image in a theme's details.
 #[derive(Clone)]
 pub(super) struct PreviewWidgets {
     pub(super) thumb: gtk::Stack,
@@ -10,7 +10,7 @@ pub(super) struct PreviewWidgets {
     pub(super) big: gtk::Stack,
     pub(super) big_picture: gtk::Picture,
     pub(super) button: gtk::Button,
-    /// Image affichée, ouverte en grand au clic.
+    /// Displayed image, opened full size on click.
     pub(super) current: Rc<RefCell<Option<PathBuf>>>,
 }
 
@@ -71,14 +71,14 @@ impl PreviewWidgets {
         widgets
     }
 
-    /// Clic sur l'image : ouverture dans la visionneuse d'images du système.
+    /// Click on the image: opens it in the system image viewer.
     pub(super) fn make_clickable(&self, picture: &gtk::Picture) {
         picture.set_cursor_from_name(Some("pointer"));
         picture.set_tooltip_text(Some(&tr!("Click to enlarge")));
         let click = gtk::GestureClick::new();
         let current = self.current.clone();
-        // Sur la miniature, le clic ne doit pas aussi déplier la ligne : il
-        // est réservé dès l'appui (s'il y a une image à ouvrir).
+        // On the thumbnail, the click must not also expand the row: it
+        // is claimed on press (if there is an image to open).
         let has_image = self.current.clone();
         click.connect_pressed(move |gesture, _, _, _| {
             if has_image.borrow().is_some() {
@@ -102,10 +102,10 @@ impl PreviewWidgets {
         picture.add_controller(click);
     }
 
-    /// Affiche l'image `path`, ou l'emplacement vide.
+    /// Shows the image `path`, or the empty placeholder.
     pub(super) fn show(&self, path: Option<&Path>, bundled: bool) {
-        // Lecture directe du fichier : une image régénérée au même chemin
-        // n'est pas resservie depuis un cache.
+        // Read the file directly: an image regenerated at the same path
+        // is not served again from a cache.
         let texture = path.and_then(|p| gtk::gdk::Texture::from_filename(p).ok());
         *self.current.borrow_mut() = texture.as_ref().and(path.map(Path::to_path_buf));
         let page = if texture.is_some() { "image" } else { "none" };
@@ -113,7 +113,7 @@ impl PreviewWidgets {
         self.big_picture.set_paintable(texture.as_ref());
         self.thumb.set_visible_child_name(page);
         self.big.set_visible_child_name(page);
-        // Un aperçu fourni par le thème n'est pas remplacé.
+        // A preview shipped with the theme is not replaced.
         self.button.set_visible(!bundled);
         self.button.set_label(&if texture.is_some() {
             tr!("Regenerate the preview")

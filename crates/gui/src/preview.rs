@@ -1,6 +1,6 @@
-//! Aperçu de placement : les écrans en miniature et le widget, que l'on fait
-//! glisser à la souris. Le glisser modifie les décalages (gap_x / gap_y) du
-//! bord choisi ; conky recharge sa config et l'aperçu suit la vraie fenêtre.
+//! Placement preview: the screens in miniature and the widget, dragged
+//! with the mouse. Dragging changes the gaps (gap_x / gap_y) from the
+//! chosen edge; conky reloads its config and the preview follows the real window.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -13,28 +13,28 @@ use conky_studio_core::theme::Theme;
 use conky_studio_core::tr;
 use gtk::glib;
 
-/// Fréquence de lecture de la position réelle (seulement quand l'aperçu est visible).
+/// How often the actual position is read (only while the preview is visible).
 const REFRESH: Duration = Duration::from_millis(700);
-/// Délai au-delà duquel on cesse d'attendre que conky ait déplacé la fenêtre.
+/// Delay after which we stop waiting for conky to move the window.
 const SETTLE: Duration = Duration::from_secs(3);
-/// Taille minimale de la zone cliquable du widget, en pixels d'aperçu.
+/// Minimum size of the widget's clickable area, in preview pixels.
 const MIN_HIT: f64 = 14.0;
 
 #[derive(Default)]
 struct State {
     monitors: Vec<Rect>,
     widget: Option<Rect>,
-    /// Déplacement affiché par-dessus la position réelle, en pixels X : pendant
-    /// le glisser, puis jusqu'à ce que conky ait effectivement déplacé la fenêtre.
+    /// Offset shown over the actual position, in X pixels: during
+    /// the drag, then until conky has actually moved the window.
     offset: (i32, i32),
-    /// Position réelle au début du glisser.
+    /// Actual position at the start of the drag.
     base: Option<Rect>,
     released: Option<Instant>,
     start_gaps: (i32, i32),
     alignment: Option<Alignment>,
 }
 
-/// Correspondance pixels X → pixels de l'aperçu.
+/// Mapping from X pixels to preview pixels.
 struct Layout {
     scale: f64,
     dx: f64,
@@ -70,7 +70,7 @@ impl Layout {
     }
 }
 
-/// Zone cliquable du widget, agrandie s'il est minuscule à l'échelle.
+/// Clickable area of the widget, enlarged if it is tiny at this scale.
 fn hit_box((x, y, w, h): (f64, f64, f64, f64)) -> (f64, f64, f64, f64) {
     let (gw, gh) = ((MIN_HIT - w).max(0.0) / 2.0, (MIN_HIT - h).max(0.0) / 2.0);
     (x - gw, y - gh, w + 2.0 * gw, h + 2.0 * gh)
@@ -86,10 +86,10 @@ fn rounded(cr: &gtk::cairo::Context, (x, y, w, h): (f64, f64, f64, f64), r: f64)
     cr.close_path();
 }
 
-/// Construit la ligne d'aperçu.
+/// Builds the preview row.
 ///
-/// `alignment` donne le bord de référence actuel ; `gaps` lit les décalages
-/// affichés et `set_gaps` les modifie (ce qui applique la nouvelle position).
+/// `alignment` gives the current reference edge; `gaps` reads the gaps
+/// shown and `set_gaps` changes them (which applies the new position).
 pub fn row(
     theme: &Theme,
     alignment: impl Fn() -> Alignment + 'static,
@@ -148,7 +148,7 @@ pub fn row(
             let _ = cr.stroke();
         }
         if let Some(w) = &st.widget {
-            // Couleur d'accentuation de libadwaita.
+            // libadwaita accent colour.
             let r = hit_box(layout.rect(w, st.offset));
             rounded(cr, r, 3.0);
             cr.set_source_rgba(0.21, 0.52, 0.89, 0.85);
@@ -159,7 +159,7 @@ pub fn row(
         }
     });
 
-    // Glisser.
+    // Drag.
     let drag = gtk::GestureDrag::new();
     {
         let (s, area) = (state.clone(), area.clone());
@@ -178,8 +178,8 @@ pub fn row(
                 return;
             }
             gesture.set_state(gtk::EventSequenceState::Claimed);
-            // Repartir de la position affichée (un glisser précédent peut ne
-            // pas encore être appliqué par conky).
+            // Start from the displayed position (a previous drag may not
+            // have been applied by conky yet).
             st.base = st.widget.map(|w| Rect {
                 x: w.x + st.offset.0,
                 y: w.y + st.offset.1,
@@ -219,7 +219,7 @@ pub fn row(
     }
     area.add_controller(drag);
 
-    // Lecture périodique des écrans et de la position réelle.
+    // Periodic reading of the screens and of the actual position.
     let refresh = {
         let (s, area, hint, theme) = (state.clone(), area.downgrade(), hint.clone(), theme.clone());
         move || -> glib::ControlFlow {
@@ -236,7 +236,7 @@ pub fn row(
                 let dragging = st.alignment.is_some();
                 if !dragging {
                     if let Some(base) = st.base {
-                        // conky a appliqué la position voulue (ou on cesse d'attendre).
+                        // conky applied the requested position (or we stop waiting).
                         let target = (base.x + st.offset.0, base.y + st.offset.1);
                         let arrived = widget.is_some_and(|w| (w.x, w.y) == target);
                         let expired = st.released.is_some_and(|t| t.elapsed() > SETTLE);
@@ -261,7 +261,7 @@ pub fn row(
         }
     };
     let first = refresh.clone();
-    // Premier affichage dès que l'aperçu est visible.
+    // First display as soon as the preview is visible.
     area.connect_map(move |_| {
         let _ = first();
     });

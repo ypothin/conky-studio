@@ -1,5 +1,5 @@
-//! Aperçus des thèmes : image fournie avec le thème si elle existe, sinon
-//! capture du widget mise en cache dans `~/.cache/conky-studio/previews`.
+//! Theme previews: the image shipped with the theme if there is one, otherwise
+//! a capture of the widget cached in `~/.cache/conky-studio/previews`.
 
 use std::fs;
 use std::io::BufWriter;
@@ -11,7 +11,7 @@ use crate::theme::{self, Theme};
 use crate::{Error, Result, tr};
 
 const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "webp"];
-/// Mots qui désignent une image d'aperçu dans un nom de fichier.
+/// Words that mark a preview image in a file name.
 const HINTS: &[&str] = &[
     "preview",
     "screenshot",
@@ -28,9 +28,9 @@ fn is_image(path: &Path) -> bool {
         .is_some_and(|e| IMAGE_EXTENSIONS.contains(&e.to_lowercase().as_str()))
 }
 
-/// Image d'aperçu fournie avec le thème, dans le dossier de sa config.
-/// Dans un dossier partagé par plusieurs thèmes (`~/.config/conky`, le
-/// dossier personnel…), seule une image portant le nom de la config compte.
+/// Preview image shipped with the theme, in its config's folder.
+/// In a folder shared by several themes (`~/.config/conky`, the
+/// home folder…), only an image named after the config counts.
 pub fn bundled(theme: &Theme) -> Option<PathBuf> {
     let dir = theme.path.parent()?;
     let stem = theme.path.file_stem()?.to_string_lossy().to_lowercase();
@@ -56,7 +56,7 @@ pub fn bundled(theme: &Theme) -> Option<PathBuf> {
     candidates.into_iter().next().map(|(_, p)| p)
 }
 
-/// Emplacement de l'aperçu généré d'un thème.
+/// Location of a theme's generated preview.
 pub fn cache_path(theme: &Theme) -> Option<PathBuf> {
     Some(
         dirs::cache_dir()?
@@ -65,22 +65,22 @@ pub fn cache_path(theme: &Theme) -> Option<PathBuf> {
     )
 }
 
-/// Aperçu généré, s'il existe.
+/// Generated preview, if it exists.
 pub fn cached(theme: &Theme) -> Option<PathBuf> {
     cache_path(theme).filter(|p| p.is_file())
 }
 
-/// Aperçu à afficher : celui du thème, sinon celui généré.
+/// Preview to show: the theme's own, otherwise the generated one.
 pub fn find(theme: &Theme) -> Option<PathBuf> {
     bundled(theme).or_else(|| cached(theme))
 }
 
-/// Une image entièrement transparente n'apprend rien : on ne l'enregistre pas.
+/// A fully transparent image tells nothing: it is not saved.
 fn is_blank(image: &Image) -> bool {
     image.rgba.as_chunks::<4>().0.iter().all(|px| px[3] == 0)
 }
 
-/// Enregistre une capture comme aperçu du thème (écriture atomique).
+/// Saves a capture as the theme's preview (atomic write).
 pub fn save(theme: &Theme, image: &Image) -> Result<PathBuf> {
     if is_blank(image) {
         return Err(Error::Preview(tr!("the widget has not drawn anything yet")));
@@ -104,7 +104,7 @@ pub fn save(theme: &Theme, image: &Image) -> Result<PathBuf> {
     Ok(path)
 }
 
-/// Capture le widget s'il tourne et enregistre l'aperçu.
+/// Captures the widget if it is running and saves the preview.
 pub fn capture_running(theme: &Theme) -> Result<PathBuf> {
     let image = geometry::capture_widget(theme)
         .ok_or_else(|| Error::Preview(tr!("the widget window could not be captured")))?;
@@ -132,15 +132,11 @@ mod tests {
         let t = theme_in(tmp.path(), "gotham.conf");
         assert_eq!(bundled(&t), None);
         fs::write(tmp.path().join("background.png"), b"x").unwrap();
-        assert_eq!(bundled(&t), None, "une image quelconque n'est pas un aperçu");
+        assert_eq!(bundled(&t), None, "an arbitrary image is not a preview");
         fs::write(tmp.path().join("Screenshot-1.jpg"), b"x").unwrap();
         assert_eq!(bundled(&t), Some(tmp.path().join("Screenshot-1.jpg")));
         fs::write(tmp.path().join("gotham.png"), b"x").unwrap();
-        assert_eq!(
-            bundled(&t),
-            Some(tmp.path().join("gotham.png")),
-            "le nom de la config prime"
-        );
+        assert_eq!(bundled(&t), Some(tmp.path().join("gotham.png")), "the config name wins");
     }
 
     #[test]

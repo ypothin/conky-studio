@@ -1,11 +1,11 @@
-//! Édition d'un thème Lua avec aperçu en direct.
+//! Editing a Lua theme with a live preview.
 //!
-//! - Les réglages de `conky.config` sont lus et modifiés **dans le texte** :
-//!   full_moon donne la position exacte de chaque valeur, que l'on remplace
-//!   sans toucher au reste (commentaires et mise en forme conservés).
-//! - Une [`Session`] fait tourner le widget sur une copie de travail : conky
-//!   recharge sa config dès qu'elle change, et le thème lui-même n'est écrit
-//!   qu'à l'enregistrement.
+//! - The `conky.config` settings are read and changed **in the text**:
+//!   full_moon gives the exact position of each value, which is replaced
+//!   without touching the rest (comments and formatting are kept).
+//! - A [`Session`] runs the widget on a working copy: conky
+//!   reloads its config as soon as it changes, and the theme itself is only
+//!   written on save.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -26,13 +26,13 @@ use crate::settings::Settings;
 use crate::theme::{self, ConfigFormat, Theme};
 use crate::{Error, Result, tr};
 
-/// Valeur d'un réglage telle qu'écrite dans le thème.
+/// Value of a setting as written in the theme.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ConfigValue {
     Str(String),
     Num(f64),
     Bool(bool),
-    /// Expression calculée (variable, appel, concaténation…) : texte brut.
+    /// Computed expression (variable, call, concatenation…): raw text.
     Other(String),
 }
 
@@ -59,7 +59,7 @@ impl ConfigValue {
     }
 }
 
-/// Erreur de syntaxe Lua, avec sa ligne (à partir de 1).
+/// Lua syntax error, with its line (from 1).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SyntaxError {
     pub line: usize,
@@ -72,7 +72,7 @@ impl std::fmt::Display for SyntaxError {
     }
 }
 
-/// Vérifie que le texte est du Lua valide.
+/// Checks that the text is valid Lua.
 pub fn check_syntax(src: &str) -> std::result::Result<(), SyntaxError> {
     match full_moon::parse(src) {
         Ok(_) => Ok(()),
@@ -86,22 +86,22 @@ pub fn check_syntax(src: &str) -> std::result::Result<(), SyntaxError> {
     }
 }
 
-/// Un réglage de `conky.config` et l'emplacement de sa valeur dans le texte.
+/// A `conky.config` setting and the location of its value in the text.
 struct Entry {
     key: String,
     value: ConfigValue,
-    /// Octets de la valeur.
+    /// Bytes of the value.
     value_span: (usize, usize),
-    /// Octets du champ entier (`clé = valeur`), et de sa virgule éventuelle.
+    /// Bytes of the whole field (`key = value`), and of its comma if any.
     field_span: (usize, usize),
     comma_end: Option<usize>,
 }
 
-/// Table `conky.config = { … }` : ses champs et la position de `}`.
+/// The `conky.config = { … }` table: its fields and the position of `}`.
 struct ConfigTable {
     entries: Vec<Entry>,
     close_brace: usize,
-    /// Le dernier champ est-il suivi d'une virgule ?
+    /// Is the last field followed by a comma?
     trailing_separator: bool,
 }
 
@@ -109,7 +109,7 @@ fn span(node: &impl Node) -> Option<(usize, usize)> {
     Some((node.start_position()?.bytes(), node.end_position()?.bytes()))
 }
 
-/// Contenu d'une chaîne Lua littérale (échappements simples décodés).
+/// Content of a literal Lua string (simple escapes decoded).
 fn string_literal(expr: &Expression) -> Option<String> {
     let Expression::String(token) = expr else {
         return None;
@@ -197,8 +197,8 @@ fn config_table(src: &str) -> Option<ConfigTable> {
     None
 }
 
-/// Réglages de `conky.config`, dans l'ordre du fichier (`None` si la table
-/// est introuvable ou le texte invalide).
+/// Settings of `conky.config`, in file order (`None` if the table
+/// cannot be found or the text is invalid).
 pub fn config_entries(src: &str) -> Option<Vec<(String, ConfigValue)>> {
     Some(
         config_table(src)?
@@ -209,7 +209,7 @@ pub fn config_entries(src: &str) -> Option<Vec<(String, ConfigValue)>> {
     )
 }
 
-/// Valeur d'un réglage.
+/// Value of a setting.
 pub fn config_value(src: &str, key: &str) -> Option<ConfigValue> {
     config_entries(src)?
         .into_iter()
@@ -218,7 +218,7 @@ pub fn config_value(src: &str, key: &str) -> Option<ConfigValue> {
         .map(|(_, v)| v)
 }
 
-/// Chaîne Lua pour `s` : entre apostrophes si possible, sinon chaîne longue.
+/// Lua string for `s`: in single quotes if possible, otherwise a long string.
 pub fn lua_string(s: &str) -> String {
     if !s.contains(['\n', '\r', '\'', '\\']) {
         return format!("'{s}'");
@@ -227,20 +227,20 @@ pub fn lua_string(s: &str) -> String {
     while s.contains(&format!("]{level}]")) {
         level.push('=');
     }
-    // Lua ignore un saut de ligne juste après `[[` : on en ajoute un pour le garder.
+    // Lua drops a line break right after `[[`: add one to keep it.
     let lead = if s.starts_with('\n') { "\n" } else { "" };
     format!("[{level}[{lead}{s}]{level}]")
 }
 
-/// Indentation de la ligne qui contient l'octet `at`.
+/// Indentation of the line containing byte `at`.
 fn indent_at(src: &str, at: usize) -> &str {
     let line_start = src[..at].rfind('\n').map_or(0, |i| i + 1);
     let line = &src[line_start..];
     &line[..line.len() - line.trim_start().len()]
 }
 
-/// Remplace (ou ajoute) la valeur d'un réglage par `lua` (code Lua déjà
-/// formé, par exemple `lua_string(..)`), ou le retire avec `None`.
+/// Replaces (or adds) the value of a setting with `lua` (Lua code already
+/// formed, for example `lua_string(..)`), or removes it with `None`.
 pub fn set_config(src: &str, key: &str, lua: Option<&str>) -> Result<String> {
     let table =
         config_table(src).ok_or_else(|| Error::InvalidConfig(tr!("no conky.config table found (or invalid Lua)")))?;
@@ -253,7 +253,7 @@ pub fn set_config(src: &str, key: &str, lua: Option<&str>) -> Result<String> {
             out.push_str(&src[e.value_span.1..]);
         }
         (Some(e), None) => {
-            // Retire le champ, sa virgule et, s'il est seul sur sa ligne, la ligne.
+            // Remove the field, its comma and, if it is alone on its line, the line.
             let mut start = e.field_span.0;
             let mut end = e.comma_end.unwrap_or(e.field_span.1);
             let line_start = src[..start].rfind('\n').map_or(0, |i| i + 1);
@@ -274,7 +274,7 @@ pub fn set_config(src: &str, key: &str, lua: Option<&str>) -> Result<String> {
                 .entries
                 .last()
                 .map_or("    ".to_owned(), |e| indent_at(src, e.field_span.0).to_owned());
-            // Après le dernier champ (et sa virgule), avant les blancs qui précèdent `}`.
+            // After the last field (and its comma), before the blanks preceding `}`.
             let insert_at = table
                 .entries
                 .last()
@@ -295,7 +295,7 @@ pub fn set_config(src: &str, key: &str, lua: Option<&str>) -> Result<String> {
     Ok(out)
 }
 
-/// Police conky (« DejaVu Sans Mono:size=10:bold ») → famille, taille, gras, italique.
+/// Conky font ("DejaVu Sans Mono:size=10:bold") → family, size, bold, italic.
 pub fn parse_font(s: &str) -> (String, Option<f64>, bool, bool) {
     let mut parts = s.split(':');
     let family = parts.next().unwrap_or("").trim().to_owned();
@@ -316,7 +316,7 @@ pub fn parse_font(s: &str) -> (String, Option<f64>, bool, bool) {
     (family, size, bold, italic)
 }
 
-/// Famille, taille, gras, italique → police conky.
+/// Family, size, bold, italic → conky font.
 pub fn format_font(family: &str, size: Option<f64>, bold: bool, italic: bool) -> String {
     let mut s = family.trim().to_owned();
     if let Some(size) = size {
@@ -332,14 +332,14 @@ pub fn format_font(family: &str, size: Option<f64>, bold: bool, italic: bool) ->
     s
 }
 
-/// Le fichier du thème peut-il être modifié ?
+/// Can the theme file be modified?
 pub fn is_writable(theme: &Theme) -> bool {
     nix::unistd::access(&theme.path, nix::unistd::AccessFlags::W_OK).is_ok()
 }
 
-/// Copie modifiable d'un thème dans les thèmes de conky-studio. Le dossier du
-/// thème est copié en entier, sauf s'il est partagé (`~/.config/conky`,
-/// dossier personnel…) : seul le fichier l'est alors.
+/// Editable copy of a theme in conky-studio's themes. The theme folder
+/// is copied whole, unless it is shared (`~/.config/conky`, home
+/// folder…): then only the file is copied.
 pub fn editable_copy(theme: &Theme) -> Result<Theme> {
     let dir = theme.dir();
     let shared = dirs::home_dir().as_deref() == Some(dir)
@@ -359,7 +359,7 @@ pub fn editable_copy(theme: &Theme) -> Result<Theme> {
         .ok_or(Error::NoConfigFound)
 }
 
-/// Écrit `content` dans `path` de façon atomique, en gardant ses droits.
+/// Writes `content` to `path` atomically, keeping its permissions.
 fn write_atomic(path: &Path, content: &str) -> Result<()> {
     let tmp = path.with_extension("conky-studio-edit.tmp");
     let _ = fs::remove_file(&tmp);
@@ -378,30 +378,30 @@ fn write_atomic(path: &Path, content: &str) -> Result<()> {
     Ok(())
 }
 
-/// Session d'édition : le widget tourne sur une copie de travail, depuis le
-/// dossier du thème (pour ses chemins relatifs), et suit chaque modification.
+/// Editing session: the widget runs on a working copy, from the theme
+/// folder (for its relative paths), and follows each change.
 pub struct Session {
     pub theme: Theme,
     working: Theme,
     was_running: bool,
     backend: backend::Backend,
     options: backend::LaunchOptions,
-    /// Script de la disposition : nom dans la config, copie de travail.
+    /// Layout script: name in the config, working copy.
     lua_name: String,
     working_lua: PathBuf,
-    /// Disposition enregistrée avec le thème.
+    /// Layout saved with the theme.
     pub saved_layout: Option<Layout>,
-    /// Écran choisi pour le thème (numéro xinerama).
+    /// Screen chosen for the theme (xinerama number).
     screen: Option<u32>,
-    /// Position changée dans l'éditeur, à enregistrer avec le thème.
+    /// Position changed in the editor, to be saved with the theme.
     placement_changed: bool,
-    /// Texte enregistré pour la dernière fois dans le thème.
+    /// Text last saved to the theme.
     pub saved: String,
 }
 
 impl Session {
-    /// Ouvre un thème Lua : arrête son widget s'il tourne et lance la copie
-    /// de travail (au premier plan, pour la voir pendant l'édition).
+    /// Opens a Lua theme: stops its widget if it is running and starts the working
+    /// copy (in the foreground, to see it while editing).
     pub fn open(theme: &Theme) -> Result<Session> {
         if theme.format != ConfigFormat::Lua {
             return Err(Error::InvalidConfig(tr!(
@@ -455,7 +455,7 @@ impl Session {
         Ok(session)
     }
 
-    /// Applique le texte au widget, s'il est du Lua valide.
+    /// Applies the text to the widget, if it is valid Lua.
     pub fn update(&self, src: &str) -> std::result::Result<(), SyntaxError> {
         check_syntax(src)?;
         let io = |e: Error| SyntaxError {
@@ -467,15 +467,15 @@ impl Session {
             &working_source(src, &self.lua_name, &self.working_lua),
         )
         .map_err(io)?;
-        // conky ne surveille que son wrapper : on le réécrit pour qu'il recharge.
+        // conky only watches its wrapper: rewrite it so conky reloads.
         if process::is_running(&self.working) {
             process::refresh(&self.working, self.backend, &self.options).map_err(io)?;
         }
         Ok(())
     }
 
-    /// Écran du widget (celui où il s'affiche, sinon celui choisi pour le
-    /// thème, sinon le premier) et sa zone utilisable (sans la barre du haut…).
+    /// Screen of the widget (the one it is shown on, otherwise the one chosen for
+    /// the theme, otherwise the first) and its usable area (without the top bar…).
     pub fn screen(&self) -> Option<(Rect, Rect)> {
         let monitors = geometry::monitors();
         let chosen = self.screen.and_then(|i| monitors.get(i as usize));
@@ -487,20 +487,20 @@ impl Session {
         Some((monitor, geometry::usable_area(&monitor, &geometry::work_areas())))
     }
 
-    /// Place le widget dans le coin haut-gauche de la zone utilisable de son
-    /// écran (pour un cadre qui l'occupe entièrement). Appliqué tout de
-    /// suite, enregistré dans les réglages du thème avec [`Session::save`].
+    /// Places the widget in the top-left corner of the usable area of its
+    /// screen (for a frame that fills it). Applied right away,
+    /// saved in the theme's settings with [`Session::save`].
     pub fn place_top_left(&mut self, margin: u32) -> Result<()> {
         let Some((monitor, usable)) = self.screen() else {
             return Ok(());
         };
-        // Sans écran choisi, conky aligne sur tout l'écran X : décalages absolus.
+        // Without a chosen screen, conky aligns on the whole X screen: absolute gaps.
         let (ox, oy) = if self.screen.is_some() {
             (monitor.x, monitor.y)
         } else {
             (0, 0)
         };
-        // conky place la fenêtre à « décalage − marge/2 ».
+        // conky places the window at "gap − margin/2".
         let half = (margin / 2) as i32;
         self.options.alignment = Some(backend::Alignment::TopLeft);
         self.options.gap_x = Some(usable.x - ox + half);
@@ -512,17 +512,17 @@ impl Session {
         Ok(())
     }
 
-    /// La position a-t-elle changé depuis le dernier enregistrement ?
+    /// Has the position changed since the last save?
     pub fn placement_changed(&self) -> bool {
         self.placement_changed
     }
 
-    /// Nom du script de la disposition, tel qu'écrit dans `lua_load`.
+    /// Name of the layout script, as written in `lua_load`.
     pub fn layout_script(&self) -> &str {
         &self.lua_name
     }
 
-    /// Applique une disposition au widget (copie de travail du script).
+    /// Applies a layout to the widget (working copy of the script).
     pub fn update_layout(&self, layout: &Layout, catalog: &[Block]) -> Result<()> {
         write_atomic(&self.working_lua, &layout::render_lua(layout, catalog))?;
         if process::is_running(&self.working) {
@@ -531,14 +531,14 @@ impl Session {
         Ok(())
     }
 
-    /// Enregistre le texte dans le thème, et la disposition s'il y en a une.
-    /// Enregistre le thème. `Ok(Some(e))` : enregistré, mais la version
-    /// précédente n'a pas pu être gardée dans l'historique.
+    /// Saves the text to the theme, and the layout if there is one.
+    /// Saves the theme. `Ok(Some(e))`: saved, but the previous version
+    /// could not be kept in the history.
     pub fn save(&mut self, src: &str, layout: Option<&Layout>, catalog: &[Block]) -> Result<Option<Error>> {
         if let Err(e) = check_syntax(src) {
             return Err(Error::InvalidConfig(e.to_string()));
         }
-        // L'état précédent part dans l'historique (sans bloquer l'enregistrement).
+        // The previous state goes into the history (without blocking the save).
         let history_error = crate::history::snapshot(&self.theme.path).err();
         write_atomic(&self.theme.path, src)?;
         self.saved = src.to_owned();
@@ -559,12 +559,12 @@ impl Session {
         Ok(history_error)
     }
 
-    /// Le widget de la copie de travail tourne-t-il encore ?
+    /// Is the working copy's widget still running?
     pub fn is_running(&self) -> bool {
         process::is_running(&self.working)
     }
 
-    /// Relance le widget de la copie de travail (après une erreur fatale).
+    /// Restarts the working copy's widget (after a fatal error).
     pub fn restart(&self) -> Result<()> {
         if self.is_running() {
             return Ok(());
@@ -573,12 +573,12 @@ impl Session {
         Ok(())
     }
 
-    /// Dernières erreurs et avertissements de conky pour la copie de travail.
+    /// Latest conky errors and warnings for the working copy.
     pub fn log_problems(&self) -> Vec<String> {
         let Ok(log) = fs::read_to_string(process::log_path(&self.working)) else {
             return Vec::new();
         };
-        // Seulement depuis le dernier (re)chargement.
+        // Only since the last (re)load.
         let start = log
             .rfind("modified, reloading")
             .or_else(|| log.rfind("created window"))
@@ -587,14 +587,14 @@ impl Session {
             .lines()
             .filter(|l| l.contains("[error") || l.contains("llua") || l.contains("[critical"))
             .map(|l| {
-                // « [date] [error ] [src/…] message » → message
+                // "[date] [error ] [src/…] message" → message
                 l.rsplit("] ").next().unwrap_or(l).trim().to_owned()
             })
             .collect()
     }
 
-    /// Ferme la session : arrête la copie de travail et relance le widget du
-    /// thème s'il tournait à l'ouverture.
+    /// Closes the session: stops the working copy and restarts the theme's
+    /// widget if it was running when the session opened.
     pub fn close(self) -> Result<()> {
         let _ = process::stop_and_wait(&self.working, Duration::from_secs(5));
         let _ = fs::remove_file(&self.working.path);
@@ -608,7 +608,7 @@ impl Session {
     }
 }
 
-/// Écrit un fichier, atomiquement s'il existe déjà.
+/// Writes a file, atomically if it already exists.
 pub(crate) fn write_file(path: &Path, content: &str) -> Result<()> {
     write_atomic_or_create(path, content)
 }
@@ -622,8 +622,8 @@ fn write_atomic_or_create(path: &Path, content: &str) -> Result<()> {
     }
 }
 
-/// Config de la copie de travail : le script de la disposition y désigne sa
-/// copie de travail (le nom seul serait cherché dans le dossier du thème).
+/// Config of the working copy: the layout script in it points to its
+/// working copy (the bare name would be looked up in the theme folder).
 fn working_source(src: &str, lua_name: &str, working_lua: &Path) -> String {
     let path = working_lua.to_string_lossy();
     let mut out = String::with_capacity(src.len());
@@ -644,7 +644,7 @@ fn working_source(src: &str, lua_name: &str, working_lua: &Path) -> String {
     out
 }
 
-/// Chemin de la copie de travail (utile pour les tests et le débogage).
+/// Path of the working copy (useful for tests and debugging).
 pub fn working_path(session: &Session) -> &PathBuf {
     &session.working.path
 }
@@ -654,13 +654,13 @@ mod tests {
     use super::*;
 
     const SRC: &str = "\
--- Mon thème
+-- My theme
 conky.config = {
-    alignment = 'top_right', -- coin
+    alignment = 'top_right', -- corner
     gap_x = 40,
     double_buffer = true,
     font = 'DejaVu Sans:size=10',
-    own_window_colour = theme_colour, -- calculé
+    own_window_colour = theme_colour, -- computed
 }
 
 conky.text = [[
@@ -686,8 +686,8 @@ ${time %H:%M}
         assert!(out.contains("    gap_x = 12,\n"));
         let out = set_config(SRC, "alignment", Some(&lua_string("bottom_left"))).unwrap();
         assert!(
-            out.contains("    alignment = 'bottom_left', -- coin\n"),
-            "commentaire conservé"
+            out.contains("    alignment = 'bottom_left', -- corner\n"),
+            "comment kept"
         );
         assert_eq!(out.len(), SRC.len() + 2);
     }
@@ -696,12 +696,12 @@ ${time %H:%M}
     fn adds_missing_setting_after_last_field() {
         let out = set_config(SRC, "color1", Some("'#ff0000'")).unwrap();
         assert!(
-            out.contains("    own_window_colour = theme_colour,\n    color1 = '#ff0000', -- calculé"),
+            out.contains("    own_window_colour = theme_colour,\n    color1 = '#ff0000', -- computed"),
             "{out}"
         );
         assert_eq!(config_value(&out, "color1"), Some(ConfigValue::Str("#ff0000".into())));
         check_syntax(&out).unwrap();
-        // Table sans virgule finale ni champ.
+        // Table with neither a trailing comma nor a field.
         let out = set_config("conky.config = { a = 1 }", "b", Some("2")).unwrap();
         check_syntax(&out).unwrap();
         assert_eq!(config_value(&out, "b"), Some(ConfigValue::Num(2.0)));
@@ -714,7 +714,7 @@ ${time %H:%M}
     fn removes_setting_and_its_line() {
         let out = set_config(SRC, "gap_x", None).unwrap();
         assert!(!out.contains("gap_x"));
-        assert!(out.contains("-- coin\n    double_buffer = true,"));
+        assert!(out.contains("-- corner\n    double_buffer = true,"));
         check_syntax(&out).unwrap();
     }
 

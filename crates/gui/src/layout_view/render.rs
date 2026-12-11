@@ -1,10 +1,10 @@
-//! Dessin de l'aperçu : le miroir en Rust de `data/layout.lua` (mêmes
-//! fonctions, même ordre). Toute modification de l'un doit être reportée
-//! dans l'autre.
+//! Preview drawing: the Rust mirror of `data/layout.lua` (same
+//! functions, same order). Any change to one must be carried over
+//! to the other.
 
 use super::*;
 
-/// Rectangle aux coins arrondis (même tracé que le script Lua).
+/// Rounded rectangle (same path as the Lua script).
 pub(super) fn rounded(cr: &Context, x: f64, y: f64, w: f64, h: f64, r: f64) {
     let r = r.min(w / 2.0).min(h / 2.0);
     if r <= 0.0 {
@@ -22,7 +22,7 @@ pub(super) fn rounded(cr: &Context, x: f64, y: f64, w: f64, h: f64, r: f64) {
 
 pub(super) const WHITE: Rgba = [1.0, 1.0, 1.0, 1.0];
 
-/// Reflet brillant : dégradé blanc sur la moitié haute d'une forme.
+/// Glossy highlight: white gradient on the top half of a shape.
 pub(super) fn gloss(cr: &Context, x: f64, y: f64, w: f64, h: f64, r: f64, strength: f64) {
     let _ = cr.save();
     rounded(cr, x, y, w, h, r);
@@ -107,7 +107,7 @@ pub(super) fn advance(cr: &Context, s: &str) -> f64 {
     cr.text_extents(s).map_or(0.0, |e| e.x_advance())
 }
 
-// ——— Styles (mêmes règles que le script Lua) ———
+// ——— Styles (same rules as the Lua script) ———
 
 pub(super) type Rgba = [f64; 4];
 
@@ -119,7 +119,7 @@ pub(super) fn set(cr: &Context, c: Rgba, alpha: f64) {
     cr.set_source_rgba(c[0], c[1], c[2], c[3] * alpha);
 }
 
-/// Couleur selon le niveau, si l'élément le demande.
+/// Colour by level, if the element asks for it.
 pub(super) fn level(p: &Placed, pct: f64, default: Rgba) -> Rgba {
     let st = &p.style;
     if st.levels {
@@ -217,7 +217,7 @@ pub(super) fn draw_graph(cr: &Context, p: &Placed, x: f64, y: f64, w: f64, h: f6
         if p.style.graph == GraphStyle::Columns { 0.0 } else { 3.0 },
     );
     let _ = cr.fill();
-    // Historique d'exemple.
+    // Sample history.
     let n = ((w / 3.0).max(2.0)) as usize;
     let step = w / (n - 1) as f64;
     let pts: Vec<(f64, f64)> = (0..n)
@@ -377,11 +377,11 @@ pub(super) fn draw_ring(cr: &Context, p: &Placed, cx: f64, cy: f64, g: &layout::
 }
 
 thread_local! {
-    /// Images de l'aperçu, chargées une fois (`None` : illisible).
+    /// Preview images, loaded once (`None`: unreadable).
     static IMAGES: RefCell<std::collections::HashMap<String, Option<gtk::gdk_pixbuf::Pixbuf>>> = RefCell::default();
 }
 
-/// Image d'un élément, étirée à sa taille ; un cadre pointillé si elle est illisible.
+/// Image of an element, stretched to its size; a dotted frame if it is unreadable.
 pub(super) fn draw_image(cr: &Context, path: &str, x: f64, y: f64, w: f64, h: f64) {
     let pixbuf = IMAGES.with(|cache| {
         cache
@@ -392,7 +392,7 @@ pub(super) fn draw_image(cr: &Context, path: &str, x: f64, y: f64, w: f64, h: f6
                     Some(rest) => glib::home_dir().join(rest),
                     None => std::path::PathBuf::from(path),
                 };
-                // Le widget ne dessine que du PNG : l'aperçu non plus (signature vérifiée).
+                // The widget only draws PNG: neither does the preview (signature checked).
                 let mut magic = [0u8; 8];
                 let png = std::fs::File::open(&full)
                     .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut magic))
@@ -426,7 +426,7 @@ pub(super) fn draw_image(cr: &Context, path: &str, x: f64, y: f64, w: f64, h: f6
     }
 }
 
-/// Dessine un bloc avec des valeurs d'exemple (mêmes règles que le script Lua).
+/// Draws a block with sample values (same rules as the Lua script).
 pub(super) fn draw_block(cr: &Context, p: &Placed, items: &[Drawn]) {
     let (x, y, w) = (f64::from(p.x), f64::from(p.y), f64::from(p.width));
     for d in items {

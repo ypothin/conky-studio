@@ -1,4 +1,4 @@
-//! Fiche d'un thème : réglages de placement, éditeur, réparations, versions, fichiers.
+//! Theme card: placement settings, editor, repairs, versions, files.
 
 use super::*;
 
@@ -22,7 +22,7 @@ impl Ui {
             .use_markup(false)
             .build();
 
-        // Aperçu : miniature dans la ligne, grande image dans le détail.
+        // Preview: thumbnail in the row, large image in the details.
         let preview = PreviewWidgets::new();
         let bundled = preview::bundled(&theme);
         preview.show(
@@ -30,13 +30,13 @@ impl Ui {
             bundled.is_some(),
         );
         if !self.backend.supports_layer() {
-            // Sans serveur X, pas de capture possible.
+            // Without an X server, no capture is possible.
             preview.button.set_visible(false);
         }
         row.add_prefix(&preview.thumb);
         row.add_row(&self.preview_row(&theme, &preview));
 
-        // Interrupteur lancé / arrêté.
+        // Started / stopped switch.
         let switch = gtk::Switch::builder()
             .valign(gtk::Align::Center)
             .active(running)
@@ -51,7 +51,7 @@ impl Ui {
         });
         row.add_suffix(&switch);
 
-        // Couche d'affichage.
+        // Display layer.
         let layer_names: Vec<String> = LAYERS.iter().map(|(_, n)| i18n::gettext(n)).collect();
         let layer_names: Vec<&str> = layer_names.iter().map(String::as_str).collect();
         let layer_row = adw::ComboRow::builder()
@@ -70,7 +70,7 @@ impl Ui {
         });
         row.add_row(&layer_row);
 
-        // Écran (index Xinerama à partir de 0, affiché à partir de 1).
+        // Screen (Xinerama index from 0, shown from 1).
         let count = monitors.max(w.screen.map_or(0, |s| s + 1));
         let mut screens = vec![tr!("Automatic")];
         screens.extend((1..=count).map(|n| tr!("Screen {}", n)));
@@ -97,9 +97,9 @@ impl Ui {
 
         row.add_row(&self.editor_row(&theme));
 
-        // Le reste de la fiche (chemins cassés, polices, versions, fichiers)
-        // demande des lectures de fichiers et `fc-list` : il n'est préparé qu'à
-        // la première ouverture, en arrière-plan.
+        // The rest of the card (broken paths, fonts, versions, files)
+        // needs file reads and `fc-list`: it is only prepared on
+        // first expand, in the background.
         let (weak, t, loaded) = (Rc::downgrade(self), theme.clone(), Cell::new(false));
         row.connect_expanded_notify(move |row| {
             if !row.is_expanded() || loaded.replace(true) {
@@ -121,7 +121,7 @@ impl Ui {
         row
     }
 
-    /// Grande image d'aperçu et bouton pour la (re)générer.
+    /// Large preview image and a button to (re)generate it.
     pub(super) fn preview_row(self: &Rc<Self>, theme: &Theme, preview: &PreviewWidgets) -> adw::PreferencesRow {
         let content = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)
@@ -160,8 +160,8 @@ impl Ui {
             .build()
     }
 
-    /// Lignes position, décalages et opacité du fond. Une valeur non modifiée
-    /// reste celle du thème (affichée en sous-titre).
+    /// Position, gaps and background opacity rows. A value left unchanged
+    /// stays the theme's (shown as a subtitle).
     pub(super) fn add_placement_rows(
         self: &Rc<Self>,
         row: &adw::ExpanderRow,
@@ -197,7 +197,7 @@ impl Ui {
         });
         row.add_row(&align_row);
 
-        // Décalages (en pixels depuis le bord choisi).
+        // Gaps (in pixels from the chosen edge).
         let gap_row = |title: &str, current: Option<i32>, theme_value: Option<i32>| {
             let spin = adw::SpinRow::with_range(-2000.0, 8000.0, 1.0);
             spin.set_title(title);
@@ -227,7 +227,7 @@ impl Ui {
             row.add_row(spin);
         }
 
-        // Placement à la souris (X11 / XWayland).
+        // Placement with the mouse (X11 / XWayland).
         if !ignored && self.backend.supports_layer() {
             let combo = align_row.clone();
             let theme_alignment = cfg.alignment;
@@ -251,7 +251,7 @@ impl Ui {
             ));
         }
 
-        // Opacité du fond (le texte reste opaque).
+        // Background opacity (the text stays opaque).
         let scale = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 100.0, 5.0);
         scale.set_value(f64::from(w.opacity.unwrap_or_else(|| cfg.opacity())));
         scale.set_digits(0);
@@ -276,7 +276,7 @@ impl Ui {
         });
         row.add_row(&opacity_row);
 
-        // Retour aux valeurs du thème.
+        // Back to the theme's values.
         let reset = gtk::Button::builder()
             .label(tr!("Reset"))
             .valign(gtk::Align::Center)
@@ -300,7 +300,7 @@ impl Ui {
                     if let Err(e) = res {
                         ui.toast(&tr!("Error: {}", e));
                     }
-                    // Recrée la liste pour afficher les valeurs du thème.
+                    // Rebuild the list to show the theme's values.
                     ui.reload_themes();
                     ui.expand(&t);
                 },
@@ -309,7 +309,7 @@ impl Ui {
         row.add_row(&reset_row);
     }
 
-    /// Ligne proposant de convertir une config 1.9 en syntaxe Lua.
+    /// Row offering to convert a 1.9 config to the Lua syntax.
     pub(super) fn convert_row(self: &Rc<Self>, theme: &Theme) -> adw::ActionRow {
         let row = adw::ActionRow::builder()
             .title(tr!("Old syntax (conky 1.9)"))
@@ -362,8 +362,7 @@ impl Ui {
         row
     }
 
-    /// Ligne « Fichiers » : modifier la config, ouvrir le dossier, journal.
-    /// Ouverture de l'éditeur de thème.
+    /// Row that opens the theme editor.
     pub(super) fn editor_row(self: &Rc<Self>, theme: &Theme) -> adw::ActionRow {
         let lua = theme.format == ConfigFormat::Lua;
         let row = adw::ActionRow::builder()
@@ -385,7 +384,7 @@ impl Ui {
                 ui.open_editor(t.clone());
                 return;
             }
-            // Ancienne syntaxe : conversion en Lua (copie de sauvegarde), puis éditeur.
+            // Old syntax: conversion to Lua (backup copy), then the editor.
             button.set_sensitive(false);
             let (weak, button, t) = (Rc::downgrade(&ui), button.clone(), t.clone());
             let theme = t.clone();
@@ -417,10 +416,8 @@ impl Ui {
         row
     }
 
-    /// Polices fournies par le thème mais pas installées : le texte serait
-    /// dessiné avec une autre police, et décalé.
-    /// Lignes de la fiche préparées à son ouverture : la recherche se fait en
-    /// arrière-plan, les lignes sont ajoutées ensuite, dans l'ordre.
+    /// Card rows prepared when it is first opened: the lookup runs in the
+    /// background, then the rows are added, in order.
     pub(super) fn load_details(self: &Rc<Self>, row: &adw::ExpanderRow, theme: &Theme) {
         let (weak, row, t) = (Rc::downgrade(self), row.clone(), theme.clone());
         let theme = theme.clone();
@@ -481,7 +478,7 @@ impl Ui {
                     match res {
                         Ok(n) => {
                             ui.toast(&trn!("{} font installed", "{} fonts installed", n, n));
-                            // Relance pour que conky prenne les nouvelles polices.
+                            // Restart so conky picks up the new fonts.
                             apply(&Rc::downgrade(&ui), &t, |_| {});
                             ui.reload_themes();
                             ui.expand(&t);
@@ -495,7 +492,7 @@ impl Ui {
         Some(row)
     }
 
-    /// Chemins de l'installation de l'auteur qui ne mènent nulle part.
+    /// Paths of the author's installation that lead nowhere.
     pub(super) fn paths_row(self: &Rc<Self>, theme: &Theme, broken: &[paths::Broken]) -> Option<adw::ActionRow> {
         let first = broken.first()?;
         let row = adw::ActionRow::builder()
@@ -525,7 +522,7 @@ impl Ui {
             match manager::repair_paths(&t) {
                 Ok(n) => {
                     ui.toast(&trn!("{} path repaired", "{} paths repaired", n, n));
-                    // Relance le widget s'il tourne, pour qu'il retrouve ses fichiers.
+                    // Restarts the widget if it is running, so it finds its files again.
                     apply(&Rc::downgrade(&ui), &t, |_| {});
                     ui.reload_themes();
                     ui.expand(&t);
@@ -537,7 +534,7 @@ impl Ui {
         Some(row)
     }
 
-    /// Versions gardées à chaque enregistrement dans l'éditeur.
+    /// Versions kept at each save in the editor.
     pub(super) fn versions_row(self: &Rc<Self>, theme: &Theme, versions: &[history::Version]) -> adw::ActionRow {
         let row = adw::ActionRow::builder()
             .title(tr!("Versions"))
@@ -739,7 +736,7 @@ impl Ui {
         row
     }
 
-    /// Demande confirmation avant de supprimer un thème importé.
+    /// Asks for confirmation before removing an imported theme.
     pub(super) fn confirm_remove(self: &Rc<Self>, theme: &Theme) {
         let dir = import::imported_dir(theme).map(|d| pretty(&d)).unwrap_or_default();
         let dialog = adw::AlertDialog::new(

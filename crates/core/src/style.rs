@@ -1,5 +1,5 @@
-//! Styles des éléments de la disposition (barres, graphiques, jauges) et
-//! ambiances toutes faites qui règlent couleurs et styles d'un coup.
+//! Styles of the layout elements (bars, graphs, gauges) and
+//! ready-made looks that set colours and styles in one go.
 
 use serde::{Deserialize, Serialize};
 
@@ -9,28 +9,28 @@ use crate::tr;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum BarStyle {
-    /// Rectangle plein.
+    /// Solid rectangle.
     #[default]
     Flat,
-    /// Pilule aux bouts arrondis.
+    /// Pill with rounded ends.
     Rounded,
-    /// Pilule remplie d'un dégradé (couleur → seconde couleur).
+    /// Pill filled with a gradient (colour → second colour).
     Gradient,
-    /// Segments façon LED.
+    /// LED-like segments.
     Segments,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum GraphStyle {
-    /// Aire remplie sous une ligne brisée.
+    /// Area filled under a polyline.
     #[default]
     Area,
-    /// Courbe lissée, aire en fondu.
+    /// Smoothed curve, faded area.
     Smooth,
-    /// Ligne seule.
+    /// Line only.
     Line,
-    /// Colonnes.
+    /// Columns.
     Columns,
 }
 
@@ -39,21 +39,21 @@ pub enum GraphStyle {
 pub enum RingStyle {
     #[default]
     Solid,
-    /// Dégradé le long de l'arc.
+    /// Gradient along the arc.
     Gradient,
-    /// Arc découpé en segments.
+    /// Arc cut into segments.
     Segments,
 }
 
-/// Effet de matière d'un bloc.
+/// Material effect of a block.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Effect {
     #[default]
     None,
-    /// Reflet blanc sur la moitié haute, liseré clair : façon Aqua.
+    /// White highlight on the top half, light rim: Aqua-like.
     Gloss,
-    /// Verre : reflet en diagonale et bord lumineux, clair en haut.
+    /// Glass: diagonal highlight and luminous edge, light at the top.
     Glass,
 }
 
@@ -143,25 +143,25 @@ impl RingStyle {
     }
 }
 
-/// Style d'un élément, en plus de ses trois couleurs.
+/// Style of an element, on top of its three colours.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Style {
-    /// Seconde couleur des dégradés.
+    /// Second colour of gradients.
     pub accent2: String,
     pub bar: BarStyle,
     pub graph: GraphStyle,
     pub ring: RingStyle,
-    /// Hauteur des barres et des graphiques (0 : selon la taille du texte).
+    /// Height of bars and graphs (0: based on the text size).
     pub bar_height: f64,
     pub graph_height: f64,
-    /// Nombre de segments (barres et jauges segmentées).
+    /// Number of segments (segmented bars and gauges).
     pub segments: u32,
-    /// Halo lumineux autour des barres, graphiques et jauges.
+    /// Glow around bars, graphs and gauges.
     pub glow: bool,
-    /// Reflet brillant sur les barres et les jauges.
+    /// Glossy highlight on bars and gauges.
     pub gloss: bool,
-    /// Couleur selon le niveau : attention au-delà de `warn_at` %, alerte au-delà de `crit_at` %.
+    /// Colour by level: warning above `warn_at` %, alert above `crit_at` %.
     pub levels: bool,
     pub warn_at: f64,
     pub crit_at: f64,
@@ -190,7 +190,7 @@ impl Default for Style {
     }
 }
 
-/// Ambiance : couleurs et styles des éléments, fond et bordure des blocs.
+/// Look: colours and styles of the elements, background and border of the blocks.
 pub struct Look {
     pub id: &'static str,
     pub name: String,
@@ -235,7 +235,7 @@ impl Look {
     }
 }
 
-/// Ambiances proposées.
+/// Looks offered.
 pub fn looks() -> Vec<Look> {
     vec![
         Look {

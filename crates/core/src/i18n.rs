@@ -42,8 +42,8 @@ fn locale_dir() -> Option<PathBuf> {
     if has_ours(&installed) {
         return Some(installed);
     }
-    // Dossier de construction : seulement en développement, pour ne pas
-    // inscrire ce chemin dans les binaires distribués.
+    // Build directory: only in development, so that this path is not
+    // embedded in distributed binaries.
     #[cfg(debug_assertions)]
     {
         let dev = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/locale");

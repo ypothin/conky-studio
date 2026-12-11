@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Installe conky-studio pour l'utilisateur courant (sans sudo) :
-#   - binaires conky-studio et conky-studio-gui dans $PREFIX/bin
-#   - entrée du menu Applications et icônes dans $PREFIX/share
+# Installs conky-studio for the current user (without sudo):
+#   - conky-studio and conky-studio-gui binaries in $PREFIX/bin
+#   - Applications menu entry and icons in $PREFIX/share
 #
-# Usage :
-#   ./install.sh               installe dans ~/.local
-#   ./install.sh --uninstall   désinstalle
-#   PREFIX=/chemin ./install.sh
+# Usage:
+#   ./install.sh               installs into ~/.local
+#   ./install.sh --uninstall   uninstalls
+#   PREFIX=/path ./install.sh
 set -euo pipefail
 
 APP_ID="io.github.conky_studio.ConkyStudio"
@@ -43,36 +43,36 @@ do_uninstall() {
         rm -fv "$LOCALE_DIR/$lang/LC_MESSAGES/conky-studio.mo"
     done
     refresh_caches
-    echo "✓ conky studio désinstallé."
-    echo "  Le démarrage automatique et ~/.config/conky-studio ne sont pas touchés :"
-    echo "  lance d'abord \`conky-studio autostart disable\` si besoin."
+    echo "✓ conky studio uninstalled."
+    echo "  Autostart and ~/.config/conky-studio are left untouched:"
+    echo "  run \`conky-studio autostart disable\` first if needed."
 }
 
 do_install() {
-    # Le chemin est écrit dans le fichier .desktop : on refuse ce qui demanderait
-    # un échappement (voir la spécification Desktop Entry).
+    # The path is written into the .desktop file: refuse anything that would need
+    # escaping (see the Desktop Entry specification).
     if [[ "$BINDIR" =~ [[:space:]\"\'\\\$\`%\;] ]]; then
-        echo "✗ PREFIX contient des caractères non pris en charge : $PREFIX" >&2
+        echo "✗ PREFIX contains unsupported characters: $PREFIX" >&2
         exit 1
     fi
 
-    # Compilation dans le dossier target/ du projet : les compilations suivantes
-    # réutilisent le cache (contrairement à `cargo install`).
-    echo "→ Compilation (release)"
+    # Build in the project's target/ folder: later builds
+    # reuse the cache (unlike `cargo install`).
+    echo "→ Build (release)"
     cargo build --release --locked --manifest-path "$SRC/Cargo.toml" \
         -p conky-studio -p conky-studio-gui
 
-    echo "→ Installation des binaires dans $BINDIR"
+    echo "→ Installing the binaries into $BINDIR"
     command install -Dm755 "$SRC/target/release/conky-studio" "$BINDIR/conky-studio"
     command install -Dm755 "$SRC/target/release/conky-studio-gui" "$BINDIR/conky-studio-gui"
 
-    echo "→ Traductions"
+    echo "→ Translations"
     for lang in $(languages); do
         mkdir -p "$LOCALE_DIR/$lang/LC_MESSAGES"
         msgfmt --check -o "$LOCALE_DIR/$lang/LC_MESSAGES/conky-studio.mo" "$SRC/po/$lang.po"
     done
 
-    echo "→ Entrée du menu Applications et icônes"
+    echo "→ Applications menu entry and icons"
     command install -Dm644 "$SRC/data/icons/hicolor/scalable/apps/$APP_ID.svg" "$ICON_FILE"
     command install -Dm644 "$SRC/data/icons/hicolor/symbolic/apps/$APP_ID-symbolic.svg" "$SYMBOLIC_FILE"
     mkdir -p "$APPS_DIR"
@@ -83,15 +83,15 @@ do_install() {
     fi
     refresh_caches
 
-    echo "✓ conky studio installé. Cherche « conky studio » dans le menu Applications."
+    echo "✓ conky studio installed. Look for \"conky studio\" in the Applications menu."
     case ":$PATH:" in
         *":$BINDIR:"*) ;;
-        *) echo "ℹ $BINDIR n'est pas dans ton PATH : ajoute-le pour utiliser la commande conky-studio." ;;
+        *) echo "ℹ $BINDIR is not in your PATH: add it to use the conky-studio command." ;;
     esac
 }
 
 case "${1:-}" in
     "") do_install ;;
     --uninstall) do_uninstall ;;
-    *) echo "Usage : $0 [--uninstall]" >&2; exit 2 ;;
+    *) echo "Usage: $0 [--uninstall]" >&2; exit 2 ;;
 esac

@@ -1,9 +1,9 @@
-//! Historique des versions d'un thème et export en archive.
+//! Version history of a theme, and export to an archive.
 //!
-//! Avant chaque enregistrement depuis l'éditeur, la config et sa disposition
-//! sont copiées dans `~/.local/share/conky-studio/history/<clé>/<horodatage>/`.
-//! Les `HISTORY_MAX` dernières versions sont gardées ; une version identique à
-//! la précédente n'est pas recopiée.
+//! Before each save from the editor, the config and its layout are copied
+//! to `~/.local/share/conky-studio/history/<key>/<timestamp>/`.
+//! The last `HISTORY_MAX` versions are kept; a version identical to the
+//! previous one is not copied again.
 
 use std::fs::{self, File};
 use std::io::{self, Write};
@@ -16,20 +16,20 @@ use crate::layout;
 use crate::theme::Theme;
 use crate::{Error, Result};
 
-/// Nombre de versions gardées par thème.
+/// Number of versions kept per theme.
 pub const HISTORY_MAX: usize = 30;
 
-/// Fichier qui retient la config d'origine dans le dossier d'historique.
+/// File that records the original config in the history folder.
 const ORIGIN: &str = "origin.txt";
 
-/// Une version enregistrée.
+/// A saved version.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Version {
-    /// Identifiant : millisecondes depuis l'époque Unix.
+    /// Identifier: milliseconds since the Unix epoch.
     pub id: String,
-    /// Secondes depuis l'époque Unix.
+    /// Seconds since the Unix epoch.
     pub time: u64,
-    /// La version contient une disposition.
+    /// The version includes a layout.
     pub has_layout: bool,
 }
 
@@ -39,7 +39,7 @@ fn history_root() -> Result<PathBuf> {
         .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "data directory not found").into())
 }
 
-/// Clé stable d'un chemin de config (FNV-1a 64 bits), plus son nom lisible.
+/// Stable key of a config path (64-bit FNV-1a), plus its readable name.
 fn key(config: &Path) -> String {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for b in config.as_os_str().as_encoded_bytes() {
@@ -63,7 +63,7 @@ fn dir_in(root: &Path, config: &Path) -> PathBuf {
     root.join(key(config))
 }
 
-/// Fichiers suivis : la config et, s'il existe, son `.layout.toml`.
+/// Tracked files: the config and, if it exists, its `.layout.toml`.
 fn tracked(config: &Path) -> Vec<PathBuf> {
     let toml = layout::toml_file(config);
     let mut files = vec![config.to_path_buf()];
@@ -79,8 +79,8 @@ fn file_name(p: &Path) -> String {
         .unwrap_or_default()
 }
 
-/// Copie l'état actuel (sur disque) de la config dans l'historique. Renvoie
-/// l'identifiant créé, ou `None` si rien n'a changé depuis la dernière version.
+/// Copies the current (on-disk) state of the config into the history. Returns
+/// the identifier created, or `None` if nothing changed since the last version.
 pub(crate) fn snapshot(config: &Path) -> Result<Option<String>> {
     snapshot_in(&history_root()?, config)
 }
@@ -104,7 +104,7 @@ fn snapshot_in(root: &Path, config: &Path) -> Result<Option<String>> {
     let mut millis = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_millis());
-    // Deux enregistrements dans la même milliseconde : identifiant suivant.
+    // Two saves in the same millisecond: use the next identifier.
     while dir.join(millis.to_string()).exists() {
         millis += 1;
     }
@@ -139,7 +139,7 @@ fn version_ids(dir: &Path) -> Vec<u128> {
         .collect()
 }
 
-/// Versions d'une config, de la plus récente à la plus ancienne.
+/// Versions of a config, from newest to oldest.
 pub fn list(config: &Path) -> Result<Vec<Version>> {
     list_in(&history_root()?, config)
 }
@@ -159,8 +159,8 @@ fn list_in(root: &Path, config: &Path) -> Result<Vec<Version>> {
         .collect())
 }
 
-/// Revient à une version. L'état actuel est d'abord gardé dans l'historique,
-/// pour pouvoir annuler la restauration.
+/// Goes back to a version. The current state is first kept in the history,
+/// so the restore can be undone.
 pub(crate) fn restore(config: &Path, id: &str, catalog: &[crate::blocks::Block]) -> Result<()> {
     restore_in(&history_root()?, config, id, catalog)
 }
@@ -180,18 +180,18 @@ fn restore_in(root: &Path, config: &Path, id: &str, catalog: &[crate::blocks::Bl
     let saved_toml = version.join(file_name(&toml));
     if saved_toml.is_file() {
         crate::editor::write_file(&toml, &fs::read_to_string(&saved_toml)?)?;
-        // Le script de dessin est regénéré depuis la disposition restaurée.
+        // The drawing script is regenerated from the restored layout.
         if let Some(l) = layout::load(config)? {
             layout::save(config, &l, catalog)?;
         }
     } else if toml.is_file() {
-        // La version n'avait pas de disposition : on garde le fichier de côté.
+        // The version had no layout: set the file aside.
         fs::rename(&toml, toml.with_extension("toml.bak"))?;
     }
     Ok(())
 }
 
-/// Date et heure locales d'un horodatage (« 2026-12-10 14:05 »).
+/// Local date and time of a timestamp ("2026-12-10 14:05").
 pub fn local_time(secs: u64) -> String {
     let t = secs as nix::libc::time_t;
     // SAFETY: `tm` is a plain C struct of integers (and a pointer that
@@ -213,13 +213,13 @@ pub fn local_time(secs: u64) -> String {
     )
 }
 
-/// Fichier ignoré à l'export : sauvegardes et fichiers cachés.
+/// File skipped on export: backups and hidden files.
 fn skipped(name: &str) -> bool {
     name.starts_with('.') || name.ends_with(".bak") || name.ends_with('~')
 }
 
-/// Exporte le dossier du thème dans une archive zip, prête à être importée
-/// ailleurs (par conky-studio ou à la main). Renvoie le nombre de fichiers.
+/// Exports the theme folder to a zip archive, ready to be imported
+/// elsewhere (by conky-studio or by hand). Returns the number of files.
 pub(crate) fn export(theme: &Theme, dest: &Path) -> Result<usize> {
     let dir = theme.dir();
     let base = dir
@@ -240,7 +240,7 @@ pub(crate) fn export(theme: &Theme, dest: &Path) -> Result<usize> {
             .filter_entry(|e| e.depth() == 0 || !skipped(&e.file_name().to_string_lossy()));
         for entry in walker {
             let entry = entry.map_err(|e| io::Error::other(e.to_string()))?;
-            // Les liens symboliques ne sont pas suivis : ils pourraient sortir du thème.
+            // Symbolic links are not followed: they could lead outside the theme.
             if !entry.file_type().is_file() {
                 continue;
             }
@@ -280,7 +280,7 @@ mod tests {
         let config = themes.path().join("t.conf");
         fs::write(&config, "conky.config = {}\nconky.text = [[v1]]\n").unwrap();
         let first = snapshot_in(root.path(), &config).unwrap().expect("first version");
-        // Rien n'a changé : pas de nouvelle version.
+        // Nothing changed: no new version.
         assert_eq!(snapshot_in(root.path(), &config).unwrap(), None);
         fs::write(&config, "conky.config = {}\nconky.text = [[v2]]\n").unwrap();
         snapshot_in(root.path(), &config).unwrap().expect("second version");
@@ -292,7 +292,7 @@ mod tests {
         fs::write(&config, "conky.config = {}\nconky.text = [[v3]]\n").unwrap();
         restore_in(root.path(), &config, &first, &[]).unwrap();
         assert!(fs::read_to_string(&config).unwrap().contains("v1"));
-        // v3 a été gardée avant la restauration.
+        // v3 was kept before the restore.
         assert_eq!(list_in(root.path(), &config).unwrap().len(), 3);
         assert!(restore_in(root.path(), &config, "../x", &[]).is_err());
     }

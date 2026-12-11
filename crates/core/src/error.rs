@@ -40,25 +40,25 @@ pub enum Error {
 
     NoConfigFound,
 
-    /// Seulement des modèles à remplir (`#{{ CPU }}`) : le thème se génère
-    /// avec son script.
+    /// Only fill-in templates (`#{{ CPU }}`): the theme is generated
+    /// by its script.
     TemplateOnly(String),
 
     Convert(String),
 
-    /// Config Lua illisible ou impossible à modifier.
+    /// Lua config that cannot be read or modified.
     InvalidConfig(String),
 
-    /// Disposition (`.layout.toml`) illisible ou impossible à brancher.
+    /// Layout (`.layout.toml`) that cannot be read or wired in.
     Layout(String),
 
-    /// Version absente de l'historique.
+    /// Version missing from the history.
     UnknownVersion(String),
 
-    /// Nom de thème refusé.
+    /// Theme name refused.
     InvalidName(String),
 
-    /// L'archive d'export serait écrite dans le dossier exporté.
+    /// The export archive would be written inside the exported folder.
     ExportInsideTheme,
 
     NotImported(String),

@@ -1,9 +1,9 @@
-//! Dialogues de la fenêtre principale : nouveau thème, import et son bilan.
+//! Main window dialogs: new theme, import and its summary.
 
 use super::*;
 
 impl Ui {
-    /// Nouveau thème : nom et modèle, puis ouverture dans l'éditeur.
+    /// New theme: name and template, then opened in the editor.
     pub(super) fn new_theme_dialog(self: &Rc<Self>) {
         let dialog = adw::AlertDialog::new(
             Some(&tr!("New theme")),
@@ -103,7 +103,7 @@ impl Ui {
         crate::editor::open(&self.window, theme, None, Rc::new(callbacks));
     }
 
-    /// Sélecteur de fichier pour importer une archive ou une config.
+    /// File chooser to import an archive or a config.
     pub(super) fn choose_import_file(self: &Rc<Self>) {
         let filter = gtk::FileFilter::new();
         filter.set_name(Some(&tr!("Conky themes (archives and configs)")));
@@ -135,7 +135,7 @@ impl Ui {
             });
     }
 
-    /// Importe un thème en arrière-plan puis affiche le bilan.
+    /// Imports a theme in the background, then shows the summary.
     pub(super) fn import_path(self: &Rc<Self>, path: PathBuf) {
         let weak = Rc::downgrade(self);
         spawn(
@@ -159,7 +159,7 @@ impl Ui {
         );
     }
 
-    /// Bilan d'un import : configs trouvées, commandes exécutées, polices.
+    /// Import summary: configs found, commands run, fonts.
     pub(super) fn show_import_report(self: &Rc<Self>, report: ImportReport) {
         let n = report.configs.len();
         let mut body = trn!("{} configuration found.", "{} configurations found.", n, n);
