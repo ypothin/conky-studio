@@ -27,6 +27,7 @@ crates/gui/src/layout_view/render.rs
 crates/gui/src/layout_view/widgets.rs
 crates/gui/src/main.rs
 crates/gui/src/preview.rs
+crates/gui/src/screenshot.rs
 crates/gui/src/window/dialogs.rs
 crates/gui/src/window/mod.rs
 crates/gui/src/window/theme_card.rs
