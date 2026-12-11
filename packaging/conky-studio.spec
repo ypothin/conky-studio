@@ -4,7 +4,7 @@
 %global app_id io.github.conky_studio.ConkyStudio
 
 Name:           conky-studio
-Version:        0.1.0
+Version:        0.2.0
 Release:        1%{?dist}
 Summary:        Conky widget manager and theme editor
 
@@ -81,5 +81,9 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{app_id}.desktop
 %{_datadir}/icons/hicolor/symbolic/apps/%{app_id}-symbolic.svg
 
 %changelog
+* Sat Dec 12 2026 potpot - 0.2.0-1
+- Proportional resizing of elements and blocks in the layout editor
+- Analog clock element
+
 * Thu Dec 10 2026 potpot - 0.1.0-1
 - First package

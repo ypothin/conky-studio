@@ -4,7 +4,7 @@
 # release (and replace 'SKIP' with its sha256 sum, using updpkgsums).
 
 pkgname=conky-studio
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
 pkgdesc='Conky widget manager and theme editor'
 arch=('x86_64' 'aarch64')
