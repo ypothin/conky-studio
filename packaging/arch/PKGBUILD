@@ -16,7 +16,7 @@ depends=('conky' 'fontconfig' 'gtk4' 'libadwaita' 'gtksourceview5' 'glib2' 'cair
          'hicolor-icon-theme' 'libgcc' 'glibc')
 makedepends=('cargo' 'gettext')
 optdepends=('iw: name of the Wi-Fi network in the network elements')
-options=('!lto')
+options=('!lto' '!debug')
 source=("$pkgname-$pkgver.tar.gz")
 sha256sums=('SKIP')
 

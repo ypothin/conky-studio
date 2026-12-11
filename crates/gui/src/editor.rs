@@ -469,6 +469,41 @@ fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<Stri
     });
 
     window.present();
+
+    #[cfg(debug_assertions)]
+    if crate::screenshot::folder().is_some() {
+        screenshots(&ed);
+    }
+}
+
+/// Captures each tab of the editor, then quits (see `screenshot`).
+#[cfg(debug_assertions)]
+fn screenshots(ed: &Rc<Editor>) {
+    use crate::screenshot::{save, sequence};
+    let tab = |name: &'static str, file: &'static str| -> Box<dyn FnOnce()> {
+        let ed = ed.clone();
+        Box::new(move || {
+            ed.stack.set_visible_child_name(name);
+            if name == "layout" {
+                ed.layout_view.select_element(0, 0);
+            }
+            gtk::prelude::GtkWindowExt::set_focus(&ed.window, None::<&gtk::Widget>);
+            let ed = ed.clone();
+            glib::timeout_add_local_once(Duration::from_millis(2000), move || save(&ed.window, file));
+        })
+    };
+    let ed2 = ed.clone();
+    sequence(vec![
+        tab("layout", "editor-layout"),
+        tab("settings", "editor-settings"),
+        // Closing the editor stops its live widget; then quit.
+        Box::new(move || ed2.window.close()),
+        Box::new(|| {
+            if let Some(app) = gtk::gio::Application::default() {
+                app.quit();
+            }
+        }),
+    ]);
 }
 
 impl Editor {

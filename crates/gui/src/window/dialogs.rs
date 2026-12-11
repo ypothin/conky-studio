@@ -79,7 +79,7 @@ impl Ui {
         dialog.present(Some(&self.window));
     }
 
-    pub(super) fn open_editor(self: &Rc<Self>, theme: Theme) {
+    pub(crate) fn open_editor(self: &Rc<Self>, theme: Theme) {
         let (w1, w2, w3) = (Rc::downgrade(self), Rc::downgrade(self), Rc::downgrade(self));
         let t = theme.clone();
         let callbacks = crate::editor::Callbacks {

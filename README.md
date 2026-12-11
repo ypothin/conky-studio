@@ -9,6 +9,22 @@
 A modern [Conky](https://github.com/brndnmtthws/conky) theme manager, written in Rust,
 that aims to work in as many environments as possible: X11, Wayland (layer-shell) and GNOME.
 
+## Screenshots
+
+The theme list, with a preview of each theme:
+
+![Main window: theme list with previews](docs/screenshots/main-window.png)
+
+The layout editor: blocks and elements placed freely, here with the analog clock selected:
+
+![Theme editor, Layout tab](docs/screenshots/editor-layout.png)
+
+The theme settings, as a form:
+
+![Theme editor, Settings tab](docs/screenshots/editor-settings.png)
+
+What changed in each version: [CHANGELOG.md](CHANGELOG.md).
+
 ## Structure
 
 ```
@@ -251,6 +267,21 @@ otherwise from a capture of the widget: automatic while it runs, or on demand (t
 conky-studio preview Gotham                # shows or generates the preview
 conky-studio preview Gotham --regenerate   # captures it again
 ```
+
+## Screenshots for the README
+
+Development builds can capture their own windows, without showing them.
+With a throwaway HOME holding sample themes (`conky-studio new … -t sidebar`):
+
+```bash
+gtk4-broadwayd :7 &
+HOME=/tmp/shots-home GDK_BACKEND=broadway BROADWAY_DISPLAY=:7 \
+CONKY_STUDIO_SCREENSHOTS=docs/screenshots dbus-run-session -- target/debug/conky-studio-gui
+```
+
+This saves the main window, then the editor of the "Sidebar" theme
+(`CONKY_STUDIO_SCREENSHOTS_THEME` to choose another), and quits. The editor's
+live widget is started on the current display while it is open.
 
 ## Translations
 

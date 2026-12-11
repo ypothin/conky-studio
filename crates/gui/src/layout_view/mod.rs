@@ -485,6 +485,12 @@ impl LayoutView {
         }
     }
 
+    /// Selects an element (screenshots of the editor).
+    #[cfg(debug_assertions)]
+    pub fn select_element(self: &Rc<Self>, panel: usize, element: usize) {
+        self.select(Some(Sel::Element(panel, element)));
+    }
+
     fn select(self: &Rc<Self>, sel: Option<Sel>) {
         self.selected.set(sel);
         self.area.queue_draw();

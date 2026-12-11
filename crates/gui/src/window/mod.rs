@@ -258,6 +258,23 @@ pub fn build(app: &adw::Application) {
     });
 
     window.present();
+
+    #[cfg(debug_assertions)]
+    if crate::screenshot::folder().is_some() {
+        let ui = ui.clone();
+        crate::screenshot::sequence(vec![
+            Box::new({
+                let ui = ui.clone();
+                move || crate::screenshot::save(&ui.window, "main-window")
+            }),
+            Box::new(
+                move || match theme::find(&theme::discover(), &crate::screenshot::theme()) {
+                    Ok(t) => ui.open_editor(t),
+                    Err(e) => eprintln!("screenshot: {e}"),
+                },
+            ),
+        ]);
+    }
 }
 
 fn add_actions(ui: &Rc<Ui>) {

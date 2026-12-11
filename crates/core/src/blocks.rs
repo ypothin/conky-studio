@@ -500,7 +500,7 @@ fn gen_dial(v: &Values) -> Vec<Item> {
 fn gen_system(v: &Values) -> Vec<Item> {
     let mut items = vec![item_line(text(v, "label"), "${nodename}", "fedora")];
     if flag(v, "kernel") {
-        items.push(item_line(tr!("Kernel"), "${kernel}", "7.3.8"));
+        items.push(item_line(tr!("Kernel"), "${kernel}", "6.12.0"));
     }
     items.push(item_line(tr!("Uptime"), "${uptime_short}", "2h 14m"));
     items
@@ -510,7 +510,7 @@ fn gen_cpu(v: &Values) -> Vec<Item> {
     let mut items = vec![item_line(text(v, "label"), "${cpu cpu0}%", "12%")];
     meter(v, "${cpu cpu0}", &mut items);
     if flag(v, "freq") {
-        items.push(item_line(tr!("Frequency"), "${freq_g 1} GHz", "2,40 GHz"));
+        items.push(item_line(tr!("Frequency"), "${freq_g 1} GHz", "2.40 GHz"));
     }
     let sensor = choice(v, "sensor");
     if !sensor.is_empty() {
@@ -536,10 +536,10 @@ fn gen_cores(v: &Values) -> Vec<Item> {
 }
 
 fn gen_memory(v: &Values) -> Vec<Item> {
-    let mut items = vec![item_line(text(v, "label"), "${mem} / ${memmax}", "4,2GiB / 31,0GiB")];
+    let mut items = vec![item_line(text(v, "label"), "${mem} / ${memmax}", "4.2GiB / 16.0GiB")];
     meter(v, "${memperc}", &mut items);
     if flag(v, "swap") {
-        items.push(item_line(tr!("Swap"), "${swap} / ${swapmax}", "0B / 8,0GiB"));
+        items.push(item_line(tr!("Swap"), "${swap} / ${swapmax}", "0B / 8.0GiB"));
         if choice(v, "style") == "bar" {
             items.push(bar("${swapperc}"));
         }
@@ -556,7 +556,7 @@ fn gen_disk(v: &Values) -> Vec<Item> {
     let mut items = vec![item_line(
         label,
         format!("${{fs_used {mount}}} / ${{fs_size {mount}}}"),
-        "94GiB / 474GiB",
+        "120GiB / 500GiB",
     )];
     if choice(v, "style") == "bar" {
         items.push(bar(format!("${{fs_used_perc {mount}}}")));
@@ -565,7 +565,7 @@ fn gen_disk(v: &Values) -> Vec<Item> {
         items.push(item_line(
             tr!("Read / write"),
             "${diskio_read} / ${diskio_write}",
-            "1,2MiB / 300KiB",
+            "1.2MiB / 300KiB",
         ));
     }
     items
@@ -583,13 +583,13 @@ fn gen_network(v: &Values) -> Vec<Item> {
         });
     }
     if flag(v, "address") {
-        items.push(item_line(tr!("Address"), format!("${{addr {iface}}}"), "192.168.1.43"));
+        items.push(item_line(tr!("Address"), format!("${{addr {iface}}}"), "192.168.1.10"));
     }
-    items.push(item_line(tr!("Down"), format!("${{downspeed {iface}}}"), "2,9KiB"));
+    items.push(item_line(tr!("Down"), format!("${{downspeed {iface}}}"), "2.9KiB"));
     if graphs {
         items.push(graph(format!("${{downspeedf {iface}}}"), None));
     }
-    items.push(item_line(tr!("Up"), format!("${{upspeed {iface}}}"), "1,1KiB"));
+    items.push(item_line(tr!("Up"), format!("${{upspeed {iface}}}"), "1.1KiB"));
     if graphs {
         items.push(graph(format!("${{upspeedf {iface}}}"), None));
     }
@@ -597,7 +597,7 @@ fn gen_network(v: &Values) -> Vec<Item> {
         items.push(item_line(
             tr!("Total"),
             format!("↓ ${{totaldown {iface}}}  ↑ ${{totalup {iface}}}"),
-            "↓ 1,2GiB  ↑ 300MiB",
+            "↓ 1.2GiB  ↑ 300MiB",
         ));
     }
     items

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: conky-studio\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-12 00:11+0100\n"
+"POT-Creation-Date: 2026-12-12 00:46+0100\n"
 "PO-Revision-Date: 2026-12-10 09:09+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: French\n"
@@ -219,13 +219,13 @@ msgstr "Affiche ce message ou l'aide de la ou des sous-commandes indiquées"
 msgid "Commands"
 msgstr "Commandes"
 
-#: crates/cli/src/main.rs:380 crates/gui/src/editor.rs:512
-#: crates/gui/src/editor.rs:528 crates/gui/src/editor.rs:533
-#: crates/gui/src/editor.rs:568 crates/gui/src/editor.rs:714
-#: crates/gui/src/editor.rs:794 crates/gui/src/window/dialogs.rs:74
-#: crates/gui/src/window/mod.rs:284 crates/gui/src/window/mod.rs:309
-#: crates/gui/src/window/mod.rs:382 crates/gui/src/window/mod.rs:563
-#: crates/gui/src/window/mod.rs:584 crates/gui/src/window/theme_card.rs:301
+#: crates/cli/src/main.rs:380 crates/gui/src/editor.rs:547
+#: crates/gui/src/editor.rs:563 crates/gui/src/editor.rs:568
+#: crates/gui/src/editor.rs:603 crates/gui/src/editor.rs:749
+#: crates/gui/src/editor.rs:829 crates/gui/src/window/dialogs.rs:74
+#: crates/gui/src/window/mod.rs:301 crates/gui/src/window/mod.rs:326
+#: crates/gui/src/window/mod.rs:399 crates/gui/src/window/mod.rs:580
+#: crates/gui/src/window/mod.rs:601 crates/gui/src/window/theme_card.rs:301
 #: crates/gui/src/window/theme_card.rs:410
 #: crates/gui/src/window/theme_card.rs:486
 #: crates/gui/src/window/theme_card.rs:530
@@ -379,7 +379,7 @@ msgstr "appliqués à chaud (conky recharge sa config)"
 msgid "restarted (PID {})"
 msgstr "relancé (PID {})"
 
-#: crates/cli/src/main.rs:591 crates/gui/src/window/mod.rs:283
+#: crates/cli/src/main.rs:591 crates/gui/src/window/mod.rs:300
 #, rust-format
 msgid "{} conky stopped"
 msgid_plural "{} conky stopped"
@@ -1687,7 +1687,7 @@ msgstr "Disposition"
 msgid "Code"
 msgstr "Code"
 
-#: crates/gui/src/editor.rs:335 crates/gui/src/editor.rs:760
+#: crates/gui/src/editor.rs:335 crates/gui/src/editor.rs:795
 msgid "Save"
 msgstr "Enregistrer"
 
@@ -1695,103 +1695,103 @@ msgstr "Enregistrer"
 msgid "Save the theme (Ctrl+S)"
 msgstr "Enregistrer le thème (Ctrl+S)"
 
-#: crates/gui/src/editor.rs:546
+#: crates/gui/src/editor.rs:581
 #, rust-format
 msgid "{} element created. Check the positions, then save."
 msgid_plural "{} elements created. Check the positions, then save."
 msgstr[0] "{} élément créé. Vérifie les positions, puis enregistre."
 msgstr[1] "{} éléments créés. Vérifie les positions, puis enregistre."
 
-#: crates/gui/src/editor.rs:554
+#: crates/gui/src/editor.rs:589
 #, rust-format
 msgid "{} image that is not a PNG stays in the code."
 msgid_plural "{} images that are not PNG stay in the code."
 msgstr[0] "{} image qui n'est pas en PNG reste dans le code."
 msgstr[1] "{} images qui ne sont pas en PNG restent dans le code."
 
-#: crates/gui/src/editor.rs:569
+#: crates/gui/src/editor.rs:604
 msgid "Widget placed in the top-left corner (saved with the theme)"
 msgstr "Widget placé dans le coin haut-gauche (enregistré avec le thème)"
 
-#: crates/gui/src/editor.rs:612
+#: crates/gui/src/editor.rs:647
 #, rust-format
 msgid "Editing “{}”"
 msgstr "Édition de « {} »"
 
-#: crates/gui/src/editor.rs:648
+#: crates/gui/src/editor.rs:683
 msgid "This theme is read-only: changes show live but cannot be saved."
 msgstr ""
 "Ce thème est en lecture seule : les modifications s'affichent en direct mais "
 "ne peuvent pas être enregistrées."
 
-#: crates/gui/src/editor.rs:649
+#: crates/gui/src/editor.rs:684
 msgid "Create an editable copy"
 msgstr "Créer une copie modifiable"
 
-#: crates/gui/src/editor.rs:672
+#: crates/gui/src/editor.rs:707
 #, rust-format
 msgid "Syntax error, line {}: {}"
 msgstr "Erreur de syntaxe, ligne {} : {}"
 
-#: crates/gui/src/editor.rs:673
+#: crates/gui/src/editor.rs:708
 msgid "Go to the line"
 msgstr "Aller à la ligne"
 
-#: crates/gui/src/editor.rs:698
+#: crates/gui/src/editor.rs:733
 #, rust-format
 msgid "The widget stopped: {}"
 msgstr "Le widget s'est arrêté : {}"
 
-#: crates/gui/src/editor.rs:699
+#: crates/gui/src/editor.rs:734
 msgid "Restart"
 msgstr "Relancer"
 
-#: crates/gui/src/editor.rs:703
+#: crates/gui/src/editor.rs:738
 #, rust-format
 msgid "conky: {}"
 msgstr "conky : {}"
 
-#: crates/gui/src/editor.rs:746
+#: crates/gui/src/editor.rs:781
 msgid "Theme saved"
 msgstr "Thème enregistré"
 
-#: crates/gui/src/editor.rs:747
+#: crates/gui/src/editor.rs:782
 #, rust-format
 msgid "Theme saved, but the previous version was not kept: {}"
 msgstr "Thème enregistré, mais la version précédente n'a pas été gardée : {}"
 
-#: crates/gui/src/editor.rs:748
+#: crates/gui/src/editor.rs:783
 #, rust-format
 msgid "Not saved: {}"
 msgstr "Non enregistré : {}"
 
-#: crates/gui/src/editor.rs:755
+#: crates/gui/src/editor.rs:790
 msgid "Save the changes?"
 msgstr "Enregistrer les modifications ?"
 
-#: crates/gui/src/editor.rs:756
+#: crates/gui/src/editor.rs:791
 msgid "Unsaved changes will be lost."
 msgstr "Les modifications non enregistrées seront perdues."
 
-#: crates/gui/src/editor.rs:758 crates/gui/src/window/dialogs.rs:46
+#: crates/gui/src/editor.rs:793 crates/gui/src/window/dialogs.rs:46
 #: crates/gui/src/window/theme_card.rs:749
 msgid "Cancel"
 msgstr "Annuler"
 
-#: crates/gui/src/editor.rs:759
+#: crates/gui/src/editor.rs:794
 msgid "Discard"
 msgstr "Abandonner"
 
-#: crates/gui/src/editor.rs:822
+#: crates/gui/src/editor.rs:857
 #, rust-format
 msgid "Copy failed: {}"
 msgstr "Copie impossible : {}"
 
-#: crates/gui/src/editor.rs:847
+#: crates/gui/src/editor.rs:882
 msgid "Settings unavailable"
 msgstr "Réglages indisponibles"
 
-#: crates/gui/src/editor.rs:849
+#: crates/gui/src/editor.rs:884
 msgid ""
 "No conky.config table found, or the code has a syntax error: fix it in the "
 "Code tab."
@@ -1799,20 +1799,20 @@ msgstr ""
 "Table conky.config introuvable, ou erreur de syntaxe dans le code : corrige-"
 "la dans l'onglet Code."
 
-#: crates/gui/src/editor.rs:875
+#: crates/gui/src/editor.rs:910
 msgid "Set by the theme"
 msgstr "Défini par le thème"
 
-#: crates/gui/src/editor.rs:877
+#: crates/gui/src/editor.rs:912
 msgid "conky default"
 msgstr "Valeur par défaut de conky"
 
-#: crates/gui/src/editor.rs:885
+#: crates/gui/src/editor.rs:920
 #, rust-format
 msgid "Computed value: {}"
 msgstr "Valeur calculée : {}"
 
-#: crates/gui/src/editor.rs:896
+#: crates/gui/src/editor.rs:931
 msgid "Back to the conky default"
 msgstr "Revenir à la valeur par défaut de conky"
 
@@ -1853,11 +1853,11 @@ msgid_plural "{} elements are taller than their block and overflow"
 msgstr[0] "{} élément est plus haut que son bloc et dépasse"
 msgstr[1] "{} éléments sont plus hauts que leur bloc et dépassent"
 
-#: crates/gui/src/layout_view/mod.rs:524
+#: crates/gui/src/layout_view/mod.rs:530
 msgid "Add a block, then elements inside it"
 msgstr "Ajoute un bloc, puis des éléments dedans"
 
-#: crates/gui/src/layout_view/mod.rs:829
+#: crates/gui/src/layout_view/mod.rs:835
 #, rust-format
 msgid "Block {}"
 msgstr "Bloc {}"
@@ -2373,55 +2373,55 @@ msgstr "Nouveau thème…"
 msgid "No local file received: use the “+” button to import"
 msgstr "Aucun fichier local reçu : utilise le bouton « + » pour importer"
 
-#: crates/gui/src/window/mod.rs:269
+#: crates/gui/src/window/mod.rs:286
 msgid "Conky theme manager for X11, Wayland and GNOME"
 msgstr "Gestionnaire de thèmes Conky pour X11, Wayland et GNOME"
 
-#: crates/gui/src/window/mod.rs:298
+#: crates/gui/src/window/mod.rs:315
 msgid "No enabled widget to restart"
 msgstr "Aucun widget actif à relancer"
 
-#: crates/gui/src/window/mod.rs:304
+#: crates/gui/src/window/mod.rs:321
 #, rust-format
 msgid "{} started, {} already running"
 msgstr "{} lancé(s), {} déjà en cours"
 
-#: crates/gui/src/window/mod.rs:321
+#: crates/gui/src/window/mod.rs:338
 msgid "Import a conky theme folder"
 msgstr "Importer un dossier de thème conky"
 
-#: crates/gui/src/window/mod.rs:342
+#: crates/gui/src/window/mod.rs:359
 msgid "systemd user service"
 msgstr "Service utilisateur systemd"
 
-#: crates/gui/src/window/mod.rs:343
+#: crates/gui/src/window/mod.rs:360
 msgid "XDG autostart file"
 msgstr "Fichier XDG autostart"
 
-#: crates/gui/src/window/mod.rs:344 crates/gui/src/window/mod.rs:370
-#: crates/gui/src/window/mod.rs:373
+#: crates/gui/src/window/mod.rs:361 crates/gui/src/window/mod.rs:387
+#: crates/gui/src/window/mod.rs:390
 #, rust-format
 msgid "Method: {}"
 msgstr "Méthode : {}"
 
-#: crates/gui/src/window/mod.rs:348
+#: crates/gui/src/window/mod.rs:365
 msgid "Start the widgets at login"
 msgstr "Lancer les widgets à l'ouverture de session"
 
-#: crates/gui/src/window/mod.rs:367
+#: crates/gui/src/window/mod.rs:384
 #, rust-format
 msgid "conky-studio command not found: install it with {}"
 msgstr "commande conky-studio introuvable : installe-la avec {}"
 
-#: crates/gui/src/window/mod.rs:393
+#: crates/gui/src/window/mod.rs:410
 msgid "Autostart"
 msgstr "Démarrage automatique"
 
-#: crates/gui/src/window/mod.rs:422
+#: crates/gui/src/window/mod.rs:439
 msgid "Themes"
 msgstr "Thèmes"
 
-#: crates/gui/src/window/mod.rs:425
+#: crates/gui/src/window/mod.rs:442
 msgid ""
 "On GNOME, a widget “on the desktop” is hidden by windows: choose “above "
 "windows” to keep it visible."
@@ -2429,26 +2429,26 @@ msgstr ""
 "Sous GNOME, un widget « sur le bureau » est caché par les fenêtres : choisis "
 "« au premier plan » pour le garder visible."
 
-#: crates/gui/src/window/mod.rs:432
+#: crates/gui/src/window/mod.rs:449
 #, rust-format
 msgid "Unreadable settings: {}"
 msgstr "Réglages illisibles : {}"
 
-#: crates/gui/src/window/mod.rs:441
+#: crates/gui/src/window/mod.rs:458
 msgid "No theme found"
 msgstr "Aucun thème trouvé"
 
-#: crates/gui/src/window/mod.rs:442
+#: crates/gui/src/window/mod.rs:459
 #, rust-format
 msgid "Folders searched: {}"
 msgstr "Dossiers parcourus : {}"
 
-#: crates/gui/src/window/mod.rs:473 crates/gui/src/window/thumbnails.rs:97
+#: crates/gui/src/window/mod.rs:490 crates/gui/src/window/thumbnails.rs:97
 #, rust-format
 msgid "Could not open the file: {}"
 msgstr "Impossible d'ouvrir le fichier : {}"
 
-#: crates/gui/src/window/mod.rs:580
+#: crates/gui/src/window/mod.rs:597
 msgid "Widget restarted with the new settings"
 msgstr "Widget relancé avec les nouveaux réglages"
 

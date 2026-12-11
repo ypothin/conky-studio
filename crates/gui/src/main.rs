@@ -3,6 +3,8 @@
 mod editor;
 mod layout_view;
 mod preview;
+#[cfg(debug_assertions)]
+mod screenshot;
 mod window;
 
 use adw::prelude::*;
