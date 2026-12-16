@@ -218,9 +218,12 @@ then opened in the editor (`conky-studio new "My theme" --template cards`).
   and formatting kept; ↺ goes back to conky's default value.
 - **Code**: GtkSourceView, highlighting of `${…}` variables (`${exec…}` commands in
   red), autocompletion of conky variables and settings, line numbers.
-- **Live preview**: the widget runs on a working copy and follows each
-  change; the theme is only written on save (Ctrl+S). Syntax and conky
-  errors are shown in a banner ("Go to the line", "Restart").
+- **Preview on the desktop**: nothing is started while you design. The
+  **Preview** button shows the theme with conky, on its own layer and
+  position, and the widget follows each change until you press it again
+  (the theme's own widget is paused meanwhile). The theme is only written
+  on save (Ctrl+S). Syntax and conky errors are shown in a banner ("Go to
+  the line", "Restart").
 - Read-only theme (`/etc/conky`…): "Create an editable copy".
 - **Layout**: the widget frame to scale, where you place with the mouse
   **blocks** (frames with a background, border, rounded corners) containing **elements**
@@ -280,8 +283,7 @@ CONKY_STUDIO_SCREENSHOTS=docs/screenshots dbus-run-session -- target/debug/conky
 ```
 
 This saves the main window, then the editor of the "Sidebar" theme
-(`CONKY_STUDIO_SCREENSHOTS_THEME` to choose another), and quits. The editor's
-live widget is started on the current display while it is open.
+(`CONKY_STUDIO_SCREENSHOTS_THEME` to choose another), and quits.
 
 ## Translations
 

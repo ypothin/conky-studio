@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: conky-studio\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-12 00:46+0100\n"
+"POT-Creation-Date: 2026-12-16 16:56+0100\n"
 "PO-Revision-Date: 2026-12-10 09:09+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: French\n"
@@ -219,13 +219,14 @@ msgstr "Affiche ce message ou l'aide de la ou des sous-commandes indiquées"
 msgid "Commands"
 msgstr "Commandes"
 
-#: crates/cli/src/main.rs:380 crates/gui/src/editor.rs:547
-#: crates/gui/src/editor.rs:563 crates/gui/src/editor.rs:568
-#: crates/gui/src/editor.rs:603 crates/gui/src/editor.rs:749
-#: crates/gui/src/editor.rs:829 crates/gui/src/window/dialogs.rs:74
-#: crates/gui/src/window/mod.rs:301 crates/gui/src/window/mod.rs:326
-#: crates/gui/src/window/mod.rs:399 crates/gui/src/window/mod.rs:580
-#: crates/gui/src/window/mod.rs:601 crates/gui/src/window/theme_card.rs:301
+#: crates/cli/src/main.rs:380 crates/gui/src/editor.rs:569
+#: crates/gui/src/editor.rs:585 crates/gui/src/editor.rs:590
+#: crates/gui/src/editor.rs:625 crates/gui/src/editor.rs:775
+#: crates/gui/src/editor.rs:818 crates/gui/src/editor.rs:898
+#: crates/gui/src/window/dialogs.rs:74 crates/gui/src/window/mod.rs:301
+#: crates/gui/src/window/mod.rs:326 crates/gui/src/window/mod.rs:399
+#: crates/gui/src/window/mod.rs:580 crates/gui/src/window/mod.rs:601
+#: crates/gui/src/window/theme_card.rs:301
 #: crates/gui/src/window/theme_card.rs:410
 #: crates/gui/src/window/theme_card.rs:486
 #: crates/gui/src/window/theme_card.rs:530
@@ -1184,7 +1185,7 @@ msgstr "ligne {} : {}"
 msgid "no conky.config table found (or invalid Lua)"
 msgstr "table conky.config introuvable (ou Lua invalide)"
 
-#: crates/core/src/editor.rs:408
+#: crates/core/src/editor.rs:409
 msgid "the editor needs the Lua syntax: convert the theme first"
 msgstr "l'éditeur a besoin de la syntaxe Lua : convertis d'abord le thème"
 
@@ -1666,132 +1667,141 @@ msgstr "Couleur 8"
 msgid "Color 9"
 msgstr "Couleur 9"
 
-#: crates/gui/src/editor.rs:226
+#: crates/gui/src/editor.rs:228
 #, rust-format
 msgid "Could not open the editor: {}"
 msgstr "Impossible d'ouvrir l'éditeur : {}"
 
-#: crates/gui/src/editor.rs:257
+#: crates/gui/src/editor.rs:259
 msgid "conky"
 msgstr "conky"
 
-#: crates/gui/src/editor.rs:319
+#: crates/gui/src/editor.rs:321
 msgid "Settings"
 msgstr "Réglages"
 
-#: crates/gui/src/editor.rs:325
+#: crates/gui/src/editor.rs:327
 msgid "Layout"
 msgstr "Disposition"
 
-#: crates/gui/src/editor.rs:328
+#: crates/gui/src/editor.rs:330
 msgid "Code"
 msgstr "Code"
 
-#: crates/gui/src/editor.rs:335 crates/gui/src/editor.rs:795
+#: crates/gui/src/editor.rs:337 crates/gui/src/editor.rs:864
 msgid "Save"
 msgstr "Enregistrer"
 
-#: crates/gui/src/editor.rs:338
+#: crates/gui/src/editor.rs:340
 msgid "Save the theme (Ctrl+S)"
 msgstr "Enregistrer le thème (Ctrl+S)"
 
-#: crates/gui/src/editor.rs:581
+#: crates/gui/src/editor.rs:347
+msgid "Show the theme on the desktop with conky; it follows each change"
+msgstr ""
+"Affiche le thème sur le bureau avec conky ; il suit chaque modification"
+
+#: crates/gui/src/editor.rs:349
+msgid "Preview"
+msgstr "Aperçu"
+
+#: crates/gui/src/editor.rs:603
 #, rust-format
 msgid "{} element created. Check the positions, then save."
 msgid_plural "{} elements created. Check the positions, then save."
 msgstr[0] "{} élément créé. Vérifie les positions, puis enregistre."
 msgstr[1] "{} éléments créés. Vérifie les positions, puis enregistre."
 
-#: crates/gui/src/editor.rs:589
+#: crates/gui/src/editor.rs:611
 #, rust-format
 msgid "{} image that is not a PNG stays in the code."
 msgid_plural "{} images that are not PNG stay in the code."
 msgstr[0] "{} image qui n'est pas en PNG reste dans le code."
 msgstr[1] "{} images qui ne sont pas en PNG restent dans le code."
 
-#: crates/gui/src/editor.rs:604
+#: crates/gui/src/editor.rs:626
 msgid "Widget placed in the top-left corner (saved with the theme)"
 msgstr "Widget placé dans le coin haut-gauche (enregistré avec le thème)"
 
-#: crates/gui/src/editor.rs:647
+#: crates/gui/src/editor.rs:669
 #, rust-format
 msgid "Editing “{}”"
 msgstr "Édition de « {} »"
 
-#: crates/gui/src/editor.rs:683
+#: crates/gui/src/editor.rs:705
 msgid "This theme is read-only: changes show live but cannot be saved."
 msgstr ""
 "Ce thème est en lecture seule : les modifications s'affichent en direct mais "
 "ne peuvent pas être enregistrées."
 
-#: crates/gui/src/editor.rs:684
+#: crates/gui/src/editor.rs:706
 msgid "Create an editable copy"
 msgstr "Créer une copie modifiable"
 
-#: crates/gui/src/editor.rs:707
+#: crates/gui/src/editor.rs:729
 #, rust-format
 msgid "Syntax error, line {}: {}"
 msgstr "Erreur de syntaxe, ligne {} : {}"
 
-#: crates/gui/src/editor.rs:708
+#: crates/gui/src/editor.rs:730
 msgid "Go to the line"
 msgstr "Aller à la ligne"
 
-#: crates/gui/src/editor.rs:733
+#: crates/gui/src/editor.rs:802
 #, rust-format
 msgid "The widget stopped: {}"
 msgstr "Le widget s'est arrêté : {}"
 
-#: crates/gui/src/editor.rs:734
+#: crates/gui/src/editor.rs:803
 msgid "Restart"
 msgstr "Relancer"
 
-#: crates/gui/src/editor.rs:738
+#: crates/gui/src/editor.rs:807
 #, rust-format
 msgid "conky: {}"
 msgstr "conky : {}"
 
-#: crates/gui/src/editor.rs:781
+#: crates/gui/src/editor.rs:850
 msgid "Theme saved"
 msgstr "Thème enregistré"
 
-#: crates/gui/src/editor.rs:782
+#: crates/gui/src/editor.rs:851
 #, rust-format
 msgid "Theme saved, but the previous version was not kept: {}"
 msgstr "Thème enregistré, mais la version précédente n'a pas été gardée : {}"
 
-#: crates/gui/src/editor.rs:783
+#: crates/gui/src/editor.rs:852
 #, rust-format
 msgid "Not saved: {}"
 msgstr "Non enregistré : {}"
 
-#: crates/gui/src/editor.rs:790
+#: crates/gui/src/editor.rs:859
 msgid "Save the changes?"
 msgstr "Enregistrer les modifications ?"
 
-#: crates/gui/src/editor.rs:791
+#: crates/gui/src/editor.rs:860
 msgid "Unsaved changes will be lost."
 msgstr "Les modifications non enregistrées seront perdues."
 
-#: crates/gui/src/editor.rs:793 crates/gui/src/window/dialogs.rs:46
+#: crates/gui/src/editor.rs:862 crates/gui/src/window/dialogs.rs:46
 #: crates/gui/src/window/theme_card.rs:749
 msgid "Cancel"
 msgstr "Annuler"
 
-#: crates/gui/src/editor.rs:794
+#: crates/gui/src/editor.rs:863
 msgid "Discard"
 msgstr "Abandonner"
 
-#: crates/gui/src/editor.rs:857
+#: crates/gui/src/editor.rs:926
 #, rust-format
 msgid "Copy failed: {}"
 msgstr "Copie impossible : {}"
 
-#: crates/gui/src/editor.rs:882
+#: crates/gui/src/editor.rs:951
 msgid "Settings unavailable"
 msgstr "Réglages indisponibles"
 
-#: crates/gui/src/editor.rs:884
+#: crates/gui/src/editor.rs:953
 msgid ""
 "No conky.config table found, or the code has a syntax error: fix it in the "
 "Code tab."
@@ -1799,20 +1809,20 @@ msgstr ""
 "Table conky.config introuvable, ou erreur de syntaxe dans le code : corrige-"
 "la dans l'onglet Code."
 
-#: crates/gui/src/editor.rs:910
+#: crates/gui/src/editor.rs:979
 msgid "Set by the theme"
 msgstr "Défini par le thème"
 
-#: crates/gui/src/editor.rs:912
+#: crates/gui/src/editor.rs:981
 msgid "conky default"
 msgstr "Valeur par défaut de conky"
 
-#: crates/gui/src/editor.rs:920
+#: crates/gui/src/editor.rs:989
 #, rust-format
 msgid "Computed value: {}"
 msgstr "Valeur calculée : {}"
 
-#: crates/gui/src/editor.rs:931
+#: crates/gui/src/editor.rs:1000
 msgid "Back to the conky default"
 msgstr "Revenir à la valeur par défaut de conky"
 

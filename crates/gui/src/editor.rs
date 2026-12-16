@@ -172,6 +172,8 @@ struct Editor {
     groups: RefCell<Vec<adw::PreferencesGroup>>,
     stack: adw::ViewStack,
     save: gtk::Button,
+    /// Shows the theme on the desktop, following each change.
+    preview: gtk::Switch,
     session: RefCell<Option<Session>>,
     read_only: bool,
     /// conky variables and settings offered for autocompletion.
@@ -212,8 +214,8 @@ fn apply_scheme(buffer: &sourceview5::Buffer) {
     buffer.set_style_scheme(scheme.as_ref());
 }
 
-/// Opens the editor for a theme (in the background: the session stops and
-/// restarts widgets). `initial`, if given, replaces the file's text.
+/// Opens the editor for a theme (in the background: the session reads and
+/// copies the theme). `initial`, if given, replaces the file's text.
 pub fn open(parent: &adw::ApplicationWindow, theme: Theme, initial: Option<String>, callbacks: Rc<Callbacks>) {
     let parent = parent.clone();
     spawn(
@@ -337,8 +339,20 @@ fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<Stri
         .sensitive(false)
         .tooltip_text(tr!("Save the theme (Ctrl+S)"))
         .build();
+    // On / off switch: the state of the preview is visible at a glance.
+    let preview = gtk::Switch::builder().valign(gtk::Align::Center).build();
+    let preview_box = gtk::Box::builder()
+        .spacing(8)
+        .margin_end(6)
+        .tooltip_text(tr!("Show the theme on the desktop with conky; it follows each change"))
+        .build();
+    let preview_label = gtk::Label::new(Some(&tr!("Preview")));
+    preview_label.set_mnemonic_widget(Some(&preview));
+    preview_box.append(&preview_label);
+    preview_box.append(&preview);
     let header = adw::HeaderBar::builder().title_widget(&switcher).build();
     header.pack_end(&save);
+    header.pack_end(&preview_box);
     // Layout undo / redo, shown on its tab.
     let history = gtk::Box::builder().css_classes(["linked"]).visible(false).build();
     history.append(&layout_view.undo_button);
@@ -358,12 +372,15 @@ fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<Stri
     toolbar.add_top_bar(&header);
     toolbar.set_content(Some(&toasts));
 
+    // Attached to the application: it keeps running while an editor is open,
+    // so the session is always closed (and its preview stopped).
     let window = adw::Window::builder()
         .transient_for(parent)
         .default_width(1100)
         .default_height(760)
         .content(&toolbar)
         .build();
+    window.set_application(parent.application().as_ref());
 
     let ed = Rc::new(Editor {
         window: window.clone(),
@@ -376,6 +393,7 @@ fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<Stri
         groups: RefCell::new(Vec::new()),
         stack: stack.clone(),
         save: save.clone(),
+        preview: preview.clone(),
         session: RefCell::new(Some(session)),
         read_only,
         _dictionary: dictionary,
@@ -430,6 +448,13 @@ fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<Stri
     banner.connect_button_clicked(move |_| {
         if let Some(ed) = weak.upgrade() {
             ed.on_banner_button();
+        }
+    });
+
+    let weak = Rc::downgrade(&ed);
+    preview.connect_active_notify(move |switch| {
+        if let Some(ed) = weak.upgrade() {
+            ed.set_preview(switch.is_active());
         }
     });
 
@@ -496,7 +521,7 @@ fn screenshots(ed: &Rc<Editor>) {
     sequence(vec![
         tab("layout", "editor-layout"),
         tab("settings", "editor-settings"),
-        // Closing the editor stops its live widget; then quit.
+        // Close the editor (and its session), then quit.
         Box::new(move || ed2.window.close()),
         Box::new(|| {
             if let Some(app) = gtk::gio::Application::default() {
@@ -722,7 +747,54 @@ impl Editor {
         }
     }
 
+    /// Starts or stops the preview on the desktop (in the background:
+    /// stopping the theme's own widget can take a moment).
+    fn set_preview(self: &Rc<Self>, on: bool) {
+        let Some(mut session) = self.session.borrow_mut().take() else {
+            return;
+        };
+        self.preview.set_sensitive(false);
+        let weak = Rc::downgrade(self);
+        spawn(
+            move || {
+                let result = if on {
+                    session.start_preview()
+                } else {
+                    session.stop_preview()
+                };
+                (session, result)
+            },
+            move |(session, result)| {
+                let ed = weak.upgrade().filter(|ed| ed.window.is_visible());
+                let Some(ed) = ed else {
+                    // Editor closed meanwhile: close the session all the same.
+                    spawn(move || session.close(), |_| {});
+                    return;
+                };
+                *ed.session.borrow_mut() = Some(session);
+                ed.preview.set_sensitive(true);
+                match result {
+                    Err(e) => {
+                        ed.toast(&tr!("Error: {}", e));
+                        if on {
+                            ed.preview.set_active(false);
+                        }
+                    }
+                    Ok(()) if on => {
+                        // Changes made meanwhile reach the working copy.
+                        ed.push_live();
+                        ed.apply_layout();
+                    }
+                    Ok(()) => ed.hide_banner(),
+                }
+            },
+        );
+    }
+
     fn check_widget(&self) {
+        if !self.preview.is_active() {
+            return;
+        }
         let (running, problems) = match self.session.borrow().as_ref() {
             Some(s) => (s.is_running(), s.log_problems()),
             None => return,
@@ -822,9 +894,12 @@ impl Editor {
             return;
         };
         let callbacks = self.callbacks.clone();
+        // The application waits for the preview to stop before quitting.
+        let hold = gtk::gio::Application::default().map(|app| app.hold());
         spawn(
             move || session.close(),
             move |res| {
+                drop(hold);
                 if let Err(e) = res {
                     (callbacks.toast)(&tr!("Error: {}", e));
                 }

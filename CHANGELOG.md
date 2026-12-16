@@ -7,10 +7,16 @@ All notable changes to conky studio are listed here. The format follows
 ## [Unreleased]
 
 ### Changed
+- The editor no longer starts the widget, in the foreground, as soon as it
+  opens: a **Preview** button shows the theme on the desktop when asked,
+  with its own layer and position, and follows each change.
 - Generic sample values in the editor preview (address, memory, kernel).
 - README screenshots of the application.
 
 ### Fixed
+- Closing the main window while an editor was open quit at once and left the
+  editor's widget running; the application now waits for the editor, and a
+  leftover widget is stopped when the theme is opened again.
 - The Arch Linux package no longer comes with a separate `-debug` package.
 
 ## [0.2.0] - 2026-12-12

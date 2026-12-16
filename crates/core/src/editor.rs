@@ -15,7 +15,7 @@ use full_moon::ast::{Expression, Field, Stmt};
 use full_moon::node::Node;
 use full_moon::tokenizer::TokenType;
 
-use crate::backend::{self, Layer};
+use crate::backend;
 use crate::blocks::{self, Block};
 use crate::geometry::{self, Rect};
 use crate::import;
@@ -378,7 +378,8 @@ fn write_atomic(path: &Path, content: &str) -> Result<()> {
     Ok(())
 }
 
-/// Editing session: the widget runs on a working copy, from the theme
+/// Editing session: the theme is edited in a working copy. On request
+/// ([`Session::start_preview`]) the widget runs on that copy, from the theme
 /// folder (for its relative paths), and follows each change.
 pub struct Session {
     pub theme: Theme,
@@ -400,8 +401,8 @@ pub struct Session {
 }
 
 impl Session {
-    /// Opens a Lua theme: stops its widget if it is running and starts the working
-    /// copy (in the foreground, to see it while editing).
+    /// Opens a Lua theme and writes its working copy. Nothing is started:
+    /// see [`Session::start_preview`].
     pub fn open(theme: &Theme) -> Result<Session> {
         if theme.format != ConfigFormat::Lua {
             return Err(Error::InvalidConfig(tr!(
@@ -431,17 +432,17 @@ impl Session {
             format: ConfigFormat::Lua,
         };
 
-        let was_running = process::is_running(theme);
-        if was_running {
-            process::stop_and_wait(theme, Duration::from_secs(5))?;
+        // A preview left over by an editor that did not close (crash…).
+        if process::is_running(&working) {
+            process::stop_and_wait(&working, Duration::from_secs(5))?;
         }
+        // The preview is shown like the theme itself (layer, screen, position).
         let mut w = Settings::load()?.get_or_default(&theme.path);
         w.raw = false;
-        w.layer = Layer::Above;
-        let session = Session {
+        Ok(Session {
             theme: theme.clone(),
             working,
-            was_running,
+            was_running: false,
             backend: backend::detect().backend,
             options: w.options(),
             lua_name,
@@ -450,9 +451,35 @@ impl Session {
             screen: w.screen,
             placement_changed: false,
             saved,
-        };
-        process::start_in(&session.working, session.backend, &session.options, false, theme.dir())?;
-        Ok(session)
+        })
+    }
+
+    /// Shows the working copy on the desktop. The theme's own widget, if it
+    /// is running, is stopped meanwhile (restarted by [`Session::stop_preview`]).
+    pub fn start_preview(&mut self) -> Result<()> {
+        if self.is_running() {
+            return Ok(());
+        }
+        if process::is_running(&self.theme) {
+            process::stop_and_wait(&self.theme, Duration::from_secs(5))?;
+            self.was_running = true;
+        }
+        process::start_in(&self.working, self.backend, &self.options, false, self.theme.dir())?;
+        Ok(())
+    }
+
+    /// Hides the preview and restarts the theme's widget if it was running.
+    pub fn stop_preview(&mut self) -> Result<()> {
+        let _ = process::stop_and_wait(&self.working, Duration::from_secs(5));
+        self.restore_theme()
+    }
+
+    fn restore_theme(&mut self) -> Result<()> {
+        if std::mem::take(&mut self.was_running) && !process::is_running(&self.theme) {
+            let w = Settings::load()?.get_or_default(&self.theme.path);
+            manager::launch(&self.theme, &w, backend::detect().backend)?;
+        }
+        Ok(())
     }
 
     /// Applies the text to the widget, if it is valid Lua.
@@ -559,7 +586,7 @@ impl Session {
         Ok(history_error)
     }
 
-    /// Is the working copy's widget still running?
+    /// Is the preview (the working copy's widget) running?
     pub fn is_running(&self) -> bool {
         process::is_running(&self.working)
     }
@@ -593,18 +620,14 @@ impl Session {
             .collect()
     }
 
-    /// Closes the session: stops the working copy and restarts the theme's
-    /// widget if it was running when the session opened.
-    pub fn close(self) -> Result<()> {
+    /// Closes the session: stops the preview, removes the working copy and
+    /// restarts the theme's widget if the preview had stopped it.
+    pub fn close(mut self) -> Result<()> {
         let _ = process::stop_and_wait(&self.working, Duration::from_secs(5));
         let _ = fs::remove_file(&self.working.path);
         let _ = fs::remove_file(&self.working_lua);
         let _ = fs::remove_file(process::log_path(&self.working));
-        if self.was_running && !process::is_running(&self.theme) {
-            let w = Settings::load()?.get_or_default(&self.theme.path);
-            manager::launch(&self.theme, &w, backend::detect().backend)?;
-        }
-        Ok(())
+        self.restore_theme()
     }
 }
 
