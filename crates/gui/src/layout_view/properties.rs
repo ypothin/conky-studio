@@ -427,6 +427,15 @@ impl LayoutView {
                         .text(cur.as_str())
                         .build();
                     row.connect_changed(move |e| set(OptValue::Text(e.text().to_string())));
+                    // Variables inserted where the cursor is.
+                    let entry = row.downgrade();
+                    row.add_suffix(&crate::variables::button(move |expr| {
+                        if let Some(row) = entry.upgrade() {
+                            let mut pos = row.position();
+                            row.insert_text(expr, &mut pos);
+                            row.set_position(pos);
+                        }
+                    }));
                     group.add(&row);
                 }
                 (OptKind::Number { min, max }, OptValue::Number(cur)) => {

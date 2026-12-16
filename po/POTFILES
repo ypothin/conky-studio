@@ -20,6 +20,7 @@ crates/core/src/templates.rs
 crates/core/src/text_import.rs
 crates/core/src/theme_config.rs
 crates/core/src/theme.rs
+crates/core/src/variables.rs
 crates/gui/src/editor.rs
 crates/gui/src/layout_view/mod.rs
 crates/gui/src/layout_view/properties.rs
@@ -28,6 +29,7 @@ crates/gui/src/layout_view/widgets.rs
 crates/gui/src/main.rs
 crates/gui/src/preview.rs
 crates/gui/src/screenshot.rs
+crates/gui/src/variables.rs
 crates/gui/src/window/dialogs.rs
 crates/gui/src/window/mod.rs
 crates/gui/src/window/theme_card.rs

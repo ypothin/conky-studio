@@ -9,6 +9,7 @@
 //! - [`import`]: secure theme import (archives, folders, files)
 //! - [`manager`]: high-level operations (start / update / stop / restore)
 //! - [`autostart`]: restarting the widgets when the session opens
+//! - [`variables`]: conky variables and system information to insert in texts
 
 // A library does not write to the console and does not panic on `unwrap`:
 // errors and warnings go back to the caller.
@@ -37,5 +38,6 @@ pub mod templates;
 pub mod text_import;
 pub mod theme;
 pub mod theme_config;
+pub mod variables;
 
 pub use error::{Error, Result};

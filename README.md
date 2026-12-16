@@ -224,6 +224,15 @@ then opened in the editor (`conky-studio new "My theme" --template cards`).
   (the theme's own widget is paused meanwhile). The theme is only written
   on save (Ctrl+S). Syntax and conky errors are shown in a banner ("Go to
   the line", "Restart").
+- **Variables**: the {x} button next to each text of an element, and on
+  the Code tab, lists what can be shown, by category and with a search:
+  system (operating system, distribution, kernel, computer name, uptime…),
+  user and session (user name, full name, desktop, session type, shell,
+  language), date and time, processor (model, cores, frequency,
+  temperature…), memory, each disk, network (address, speeds, Wi-Fi) and
+  battery. What conky has no variable for is read with a short command
+  (`${execi …}`), run once an hour or every 30 seconds. The editor preview
+  shows sample values, never those of the machine.
 - Read-only theme (`/etc/conky`…): "Create an editable copy".
 - **Layout**: the widget frame to scale, where you place with the mouse
   **blocks** (frames with a background, border, rounded corners) containing **elements**

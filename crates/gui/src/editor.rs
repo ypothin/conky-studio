@@ -358,8 +358,15 @@ fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<Stri
     history.append(&layout_view.undo_button);
     history.append(&layout_view.redo_button);
     header.pack_start(&history);
+    // Variables for the code, shown on its tab.
+    let b = buffer.clone();
+    let insert_variable = crate::variables::button(move |expr| b.insert_at_cursor(expr));
+    insert_variable.set_visible(false);
+    header.pack_start(&insert_variable);
     stack.connect_visible_child_name_notify(move |stack| {
-        history.set_visible(stack.visible_child_name().as_deref() == Some("layout"));
+        let tab = stack.visible_child_name();
+        history.set_visible(tab.as_deref() == Some("layout"));
+        insert_variable.set_visible(tab.as_deref() == Some("code"));
     });
 
     let banner = adw::Banner::new("");

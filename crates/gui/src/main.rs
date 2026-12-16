@@ -5,6 +5,7 @@ mod layout_view;
 mod preview;
 #[cfg(debug_assertions)]
 mod screenshot;
+mod variables;
 mod window;
 
 use adw::prelude::*;

@@ -6,6 +6,13 @@ All notable changes to conky studio are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Variables** to insert in any text of an element and in the code: a
+  searchable list by category (system, user and session, date and time,
+  processor, memory, disks, network, battery), including what conky has no
+  variable for, such as the operating system, the user's name, the desktop
+  or the Wi-Fi network.
+
 ### Changed
 - The editor no longer starts the widget, in the foreground, as soon as it
   opens: a **Preview** button shows the theme on the desktop when asked,
@@ -17,6 +24,8 @@ All notable changes to conky studio are listed here. The format follows
 - Closing the main window while an editor was open quit at once and left the
   editor's widget running; the application now waits for the editor, and a
   leftover widget is stopped when the theme is opened again.
+- `${execi …}` in the text of an element stayed empty: the layout script
+  now runs the command itself and keeps its output for the given interval.
 - The Arch Linux package no longer comes with a separate `-debug` package.
 
 ## [0.2.0] - 2026-12-12

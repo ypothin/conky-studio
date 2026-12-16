@@ -790,7 +790,9 @@ pub fn sample_text(text: &str) -> String {
                     "else" | "endif" | "font" | "color" | "voffset" | "offset" | "goto" | "alignr" | "alignc" | "tab"
                 )
                 || name.starts_with("color");
-            if !silent {
+            if let Some(sample) = crate::variables::sample_of(&format!("${{{inner}}}")) {
+                out.push_str(sample);
+            } else if !silent {
                 out.push_str(&sample_var(name, args));
             }
             rest = rest.get(end + 1..).unwrap_or("");

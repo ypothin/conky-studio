@@ -39,9 +39,33 @@ local function current_iface()
   return iface
 end
 
+-- ${execi N command}: conky_parse runs it in the background and recreates
+-- it on each call, so its result never comes. The command is run here
+-- instead, and its output kept N seconds.
+local slow = {}
+
+local function run_every(every, cmd)
+  local now, c = os.time(), slow[cmd]
+  if c and now - c.t < every then return c.v end
+  local v = ''
+  local f = io.popen(cmd)
+  if f then
+    v = (f:read('*a') or ''):gsub('%s+$', '')
+    f:close()
+  end
+  slow[cmd] = { t = now, v = v }
+  return v
+end
+
 local function parse(s)
   if s:find('${iface}', 1, true) then
     s = s:gsub('%${iface}', (current_iface():gsub('%%', '%%%%')))
+  end
+  if s:find('${execi', 1, true) then
+    s = s:gsub('%${execi%s+(%d+)%s+([^}]*)}', function(every, cmd)
+      -- "$" in the output must not be read as a conky variable.
+      return (run_every(tonumber(every), cmd):gsub('%$', '$$'))
+    end)
   end
   return conky_parse(s)
 end
