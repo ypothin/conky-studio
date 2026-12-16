@@ -219,8 +219,8 @@ then opened in the editor (`conky-studio new "My theme" --template cards`).
 - **Code**: GtkSourceView, highlighting of `${…}` variables (`${exec…}` commands in
   red), autocompletion of conky variables and settings, line numbers.
 - **Preview on the desktop**: nothing is started while you design. The
-  **Preview** button shows the theme with conky, on its own layer and
-  position, and the widget follows each change until you press it again
+  **Preview** on/off switch shows the theme with conky, on its own layer
+  and position, and the widget follows each change until you turn it off
   (the theme's own widget is paused meanwhile). The theme is only written
   on save (Ctrl+S). Syntax and conky errors are shown in a banner ("Go to
   the line", "Restart").

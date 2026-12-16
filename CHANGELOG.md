@@ -15,8 +15,8 @@ All notable changes to conky studio are listed here. The format follows
 
 ### Changed
 - The editor no longer starts the widget, in the foreground, as soon as it
-  opens: a **Preview** button shows the theme on the desktop when asked,
-  with its own layer and position, and follows each change.
+  opens: a **Preview** on/off switch shows the theme on the desktop when
+  asked, with its own layer and position, and follows each change.
 - Generic sample values in the editor preview (address, memory, kernel).
 - README screenshots of the application.
 
