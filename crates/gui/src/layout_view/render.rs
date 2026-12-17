@@ -1,6 +1,6 @@
 //! Preview drawing: the Rust mirror of `data/layout.lua` (same
 //! functions, same order). Any change to one must be carried over
-//! to the other.
+//! to the other: the tests of `parity.rs` compare the two images.
 
 use super::*;
 
@@ -146,6 +146,22 @@ pub(super) fn draw_panel(cr: &Context, p: &Panel, backdrop: &Backdrop) {
     }
 }
 
+/// A whole layout, from the bottom layer up.
+pub(super) fn draw_layout(cr: &Context, layout: &Layout, catalog: &[Block], backdrop: &Backdrop) {
+    for panel in layout.panels.iter().filter(|p| !p.hidden) {
+        draw_panel(cr, panel, backdrop);
+        for e in panel.elements.iter().filter(|e| !e.hidden) {
+            let Some(block) = catalog.iter().find(|b| b.id == e.kind) else {
+                continue;
+            };
+            let mut abs = e.clone();
+            abs.x += panel.x;
+            abs.y += panel.y;
+            draw_block(cr, &abs, &layout::geometry(e, block).0);
+        }
+    }
+}
+
 pub(super) fn source(cr: &Context, colour: &str, alpha: f64) {
     let [r, g, b, a] = layout::parse_rgba(colour);
     cr.set_source_rgba(r, g, b, a * alpha);
@@ -259,6 +275,16 @@ pub(super) fn draw_bar(cr: &Context, p: &Placed, x: f64, y: f64, w: f64, h: f64,
     }
 }
 
+/// Number of values kept by a graph of this width.
+pub(super) fn graph_points(w: f64) -> usize {
+    (w / 3.0).max(2.0) as usize
+}
+
+/// Sample history: value (0 to 1) at `t`, from 0 (oldest) to 1.
+pub(super) fn graph_sample(t: f64) -> f64 {
+    (0.4 + 0.25 * (t * 9.0).sin() + 0.15 * (t * 23.0).cos()).clamp(0.02, 1.0)
+}
+
 pub(super) fn draw_graph(cr: &Context, p: &Placed, x: f64, y: f64, w: f64, h: f64) {
     let (ac, ac2) = (layout::parse_rgba(&p.accent), layout::parse_rgba(&p.style.accent2));
     set(cr, ac, 0.1);
@@ -271,13 +297,11 @@ pub(super) fn draw_graph(cr: &Context, p: &Placed, x: f64, y: f64, w: f64, h: f6
         if p.style.graph == GraphStyle::Columns { 0.0 } else { 3.0 },
     );
     let _ = cr.fill();
-    // Sample history.
-    let n = ((w / 3.0).max(2.0)) as usize;
+    let n = graph_points(w);
     let step = w / (n - 1) as f64;
     let pts: Vec<(f64, f64)> = (0..n)
         .map(|i| {
-            let t = i as f64 / (n - 1) as f64;
-            let v = (0.4 + 0.25 * (t * 9.0).sin() + 0.15 * (t * 23.0).cos()).clamp(0.02, 1.0);
+            let v = graph_sample(i as f64 / (n - 1) as f64);
             (x + i as f64 * step, y + h - h * v)
         })
         .collect();
@@ -1296,7 +1320,7 @@ fn weather_icon(cr: &Context, p: &Placed, kind: &str, day: bool, x: f64, y: f64,
 }
 
 /// Weather shown in the preview: (kind, max, min) for today and the next days.
-const PREVIEW_DAYS: [(&str, f64, f64); 8] = [
+pub(super) const PREVIEW_DAYS: [(&str, f64, f64); 8] = [
     ("partly", 21.0, 12.0),
     ("clear", 23.0, 13.0),
     ("rain", 17.0, 11.0),

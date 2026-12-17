@@ -33,6 +33,22 @@ fn surface(pixbuf: &gtk::gdk_pixbuf::Pixbuf) -> Option<cairo::ImageSurface> {
     Some(surface)
 }
 
+/// The made-up wallpaper, as large as the frame, for a frosted block.
+pub(super) fn sample_pixbuf(layout: &Layout, frost: Frost) -> gtk::gdk_pixbuf::Pixbuf {
+    let k = render::reduction(frost.blur);
+    let (w, h) = (layout.width.max(1).div_ceil(k), layout.height.max(1).div_ceil(k));
+    let Image { width, height, rgba } = render::frost(&render::sample(w, h), frost, k);
+    gtk::gdk_pixbuf::Pixbuf::from_bytes(
+        &glib::Bytes::from_owned(rgba),
+        gtk::gdk_pixbuf::Colorspace::Rgb,
+        true,
+        8,
+        width as i32,
+        height as i32,
+        width as i32 * 4,
+    )
+}
+
 impl Backdrop {
     /// Made-up wallpaper filling the frame: images of the gallery and
     /// screenshots, where the user's own must not appear.
@@ -51,18 +67,7 @@ impl Backdrop {
         };
         let mut images = HashMap::new();
         for frost in glass::frosts(layout) {
-            let k = render::reduction(frost.blur);
-            let Image { width, height, rgba } =
-                render::frost(&render::sample(monitor.w.div_ceil(k), monitor.h.div_ceil(k)), frost, k);
-            let pixbuf = gtk::gdk_pixbuf::Pixbuf::from_bytes(
-                &glib::Bytes::from_owned(rgba),
-                gtk::gdk_pixbuf::Colorspace::Rgb,
-                true,
-                8,
-                width as i32,
-                height as i32,
-                width as i32 * 4,
-            );
+            let pixbuf = sample_pixbuf(layout, frost);
             images.extend(surface(&pixbuf).map(|surface| (frost, vec![Glass { monitor, surface }])));
         }
         self.images.replace(images);

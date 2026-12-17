@@ -8,6 +8,8 @@
 mod backdrop;
 mod layers;
 mod palette;
+#[cfg(test)]
+mod parity;
 mod properties;
 mod render;
 mod widgets;
@@ -1352,19 +1354,7 @@ pub(crate) fn render_png(layout: &Layout, catalog: &[Block], path: &std::path::P
     .map_err(|e| e.to_string())?;
     let cr = Context::new(&surface).map_err(|e| e.to_string())?;
     cr.translate(MARGIN, MARGIN);
-    let backdrop = Backdrop::sample(layout);
-    for panel in layout.panels.iter().filter(|p| !p.hidden) {
-        draw_panel(&cr, panel, &backdrop);
-        for e in panel.elements.iter().filter(|e| !e.hidden) {
-            let Some(block) = catalog.iter().find(|b| b.id == e.kind) else {
-                continue;
-            };
-            let mut abs = e.clone();
-            abs.x += panel.x;
-            abs.y += panel.y;
-            draw_block(&cr, &abs, &layout::geometry(e, block).0);
-        }
-    }
+    draw_layout(&cr, layout, catalog, &Backdrop::sample(layout));
     drop(cr);
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;

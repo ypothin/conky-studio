@@ -30,6 +30,7 @@ crates/gui/src/layout_view/backdrop.rs
 crates/gui/src/layout_view/layers.rs
 crates/gui/src/layout_view/mod.rs
 crates/gui/src/layout_view/palette.rs
+crates/gui/src/layout_view/parity.rs
 crates/gui/src/layout_view/properties.rs
 crates/gui/src/layout_view/render.rs
 crates/gui/src/layout_view/widgets.rs

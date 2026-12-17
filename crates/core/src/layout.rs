@@ -937,36 +937,36 @@ fn render_element(out: &mut String, p: &Placed, block: &Block, dx: i32, dy: i32,
                 anchor,
                 ..
             } => format!(
-                "{{ t = 'text', y = {y:.1}, s = {size:.1}, bold = {bold}, label = {}, value = {}, rule = {rule}, an = {anchor} }}",
+                "{{ t = 'text', y = {y:.3}, s = {size:.3}, bold = {bold}, label = {}, value = {}, rule = {rule}, an = {anchor} }}",
                 lua_quote(&label),
                 lua_quote(&value)
             ),
             Drawn::Image { y, h, path } => {
-                format!("{{ t = 'image', y = {y:.1}, h = {h:.1}, path = {} }}", lua_quote(&path))
+                format!("{{ t = 'image', y = {y:.3}, h = {h:.3}, path = {} }}", lua_quote(&path))
             }
             Drawn::Bar { y, h, value } => {
-                format!("{{ t = 'bar', y = {y:.1}, h = {h:.1}, value = {} }}", lua_quote(&value))
+                format!("{{ t = 'bar', y = {y:.3}, h = {h:.3}, value = {} }}", lua_quote(&value))
             }
             Drawn::Graph { y, h, value, max } => {
                 *graph_id += 1;
                 let max = max.map_or("nil".to_owned(), |m| format!("{m}"));
                 format!(
-                    "{{ t = 'graph', y = {y:.1}, h = {h:.1}, value = {}, max = {max}, id = {graph_id} }}",
+                    "{{ t = 'graph', y = {y:.3}, h = {h:.3}, value = {}, max = {max}, id = {graph_id} }}",
                     lua_quote(&value)
                 )
             }
             Drawn::Rule { y, thickness, dotted } => {
-                format!("{{ t = 'rule', y = {y:.1}, th = {thickness:.1}, dotted = {dotted} }}")
+                format!("{{ t = 'rule', y = {y:.3}, th = {thickness:.3}, dotted = {dotted} }}")
             }
             Drawn::Ring(g) => {
                 let tracks: Vec<String> = g
                     .tracks
                     .iter()
                     .zip(&g.radii)
-                    .map(|(t, r)| format!("{{ value = {}, max = {}, r = {r:.1} }}", lua_quote(&t.value), t.max))
+                    .map(|(t, r)| format!("{{ value = {}, max = {}, r = {r:.3} }}", lua_quote(&t.value), t.max))
                     .collect();
                 format!(
-                    "{{ t = 'ring', cx = {:.1}, cy = {:.1}, th = {:.1}, a0 = {:.1}, a1 = {:.1}, round = {}, tracks = {{ {} }}, text = {}, ts = {:.1}, ty = {:.1}, label = {}, ls = {:.1}, ly = {:.1} }}",
+                    "{{ t = 'ring', cx = {:.3}, cy = {:.3}, th = {:.3}, a0 = {:.3}, a1 = {:.3}, round = {}, tracks = {{ {} }}, text = {}, ts = {:.3}, ty = {:.3}, label = {}, ls = {:.3}, ly = {:.3} }}",
                     g.cx,
                     g.cy,
                     g.thickness,
@@ -983,7 +983,7 @@ fn render_element(out: &mut String, p: &Placed, block: &Block, dx: i32, dy: i32,
                 )
             }
             Drawn::Dial(g) => format!(
-                "{{ t = 'dial', cx = {:.1}, cy = {:.1}, r = {:.1}, face = {}, hands = {}, sec = {}, date = {}, fill = {}, label = {}, ls = {:.1} }}",
+                "{{ t = 'dial', cx = {:.3}, cy = {:.3}, r = {:.3}, face = {}, hands = {}, sec = {}, date = {}, fill = {}, label = {}, ls = {:.3} }}",
                 g.cx,
                 g.cy,
                 g.r,
@@ -1010,7 +1010,7 @@ fn render_element(out: &mut String, p: &Placed, block: &Block, dx: i32, dy: i32,
                     })
                     .collect();
                 format!(
-                    "{{ t = 'calendar', cx = {:.1}, cy = {:.1}, r = {:.1}, sec = {}, hrs = {}, h12 = {}, gauges = {{ {} }} }}",
+                    "{{ t = 'calendar', cx = {:.3}, cy = {:.3}, r = {:.3}, sec = {}, hrs = {}, h12 = {}, gauges = {{ {} }} }}",
                     g.cx,
                     g.cy,
                     g.r,
@@ -1026,7 +1026,7 @@ fn render_element(out: &mut String, p: &Placed, block: &Block, dx: i32, dy: i32,
                     .map(|(k, t)| format!("{k} = {}", lua_quote(&t)))
                     .collect();
                 format!(
-                    "{{ t = 'weather', y = {:.1}, s = {:.1}, ph = {:.1}, icon = {:.1}, di = {:.1}, place = {}, imp = {}, days = {}, sp = {}, names = {{ {} }} }}",
+                    "{{ t = 'weather', y = {:.3}, s = {:.3}, ph = {:.3}, icon = {:.3}, di = {:.3}, place = {}, imp = {}, days = {}, sp = {}, names = {{ {} }} }}",
                     g.y,
                     g.s,
                     g.place_h,
@@ -1061,7 +1061,7 @@ pub fn render_lua(layout: &Layout, catalog: &[Block]) -> String {
     for panel in layout.panels.iter().filter(|p| !p.hidden) {
         let _ = writeln!(
             out,
-            "    {{ x = {}, y = {}, w = {}, h = {}, bg = {}, bg2 = {}, sh = {}, bc = {}, bw = {:.1}, r = {:.1}, fx = '{}', fs = {:.2}{}, blocks = {{",
+            "    {{ x = {}, y = {}, w = {}, h = {}, bg = {}, bg2 = {}, sh = {}, bc = {}, bw = {:.3}, r = {:.3}, fx = '{}', fs = {:.2}{}, blocks = {{",
             panel.x,
             panel.y,
             panel.width,
