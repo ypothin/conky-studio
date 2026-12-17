@@ -21,6 +21,10 @@ use crate::backend::{Alignment, LaunchOptions, Layer};
 use crate::{Error, Result};
 
 const CURRENT_VERSION: u32 = 1;
+/// Delay at login, in seconds: the time for the desktop to finish starting.
+pub const DEFAULT_START_DELAY: u32 = 5;
+/// Longest delay accepted at login, in seconds.
+pub const MAX_START_DELAY: u32 = 120;
 
 /// Settings of a widget (a theme).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -87,8 +91,15 @@ impl WidgetSettings {
 pub struct Settings {
     #[serde(default = "current_version")]
     pub version: u32,
+    /// Seconds to wait at login before starting the widgets.
+    #[serde(default = "default_start_delay")]
+    pub start_delay: u32,
     #[serde(default, rename = "widget", skip_serializing_if = "Vec::is_empty")]
     pub widgets: Vec<WidgetSettings>,
+}
+
+fn default_start_delay() -> u32 {
+    DEFAULT_START_DELAY
 }
 
 fn current_version() -> u32 {
@@ -99,6 +110,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             version: CURRENT_VERSION,
+            start_delay: DEFAULT_START_DELAY,
             widgets: Vec::new(),
         }
     }
@@ -235,5 +247,21 @@ mod tests {
         let path = dir.path().join("settings.toml");
         fs::write(&path, "[[widget]]\nlayer = \"sideways\"\n").unwrap();
         assert!(matches!(Settings::load_from(&path), Err(Error::InvalidSettings { .. })));
+    }
+
+    #[test]
+    fn start_delay_is_kept_and_has_a_default() {
+        // 0 (no delay) is a choice: it must not become the default again.
+        for start_delay in [0, 7] {
+            let s = Settings {
+                start_delay,
+                ..Default::default()
+            };
+            let text = toml::to_string_pretty(&s).unwrap();
+            assert_eq!(toml::from_str::<Settings>(&text).unwrap(), s);
+        }
+        // Files written before the option existed.
+        let old: Settings = toml::from_str("version = 1").unwrap();
+        assert_eq!(old.start_delay, DEFAULT_START_DELAY);
     }
 }

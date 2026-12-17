@@ -16,7 +16,7 @@ use crate::backend::{self, Backend, Layer};
 use crate::convert;
 use crate::import;
 use crate::process;
-use crate::settings::{Settings, WidgetSettings};
+use crate::settings::{MAX_START_DELAY, Settings, WidgetSettings};
 use crate::theme::{self, ConfigFormat, Theme};
 use crate::{Error, Result};
 
@@ -205,6 +205,22 @@ impl RestoreReport {
     pub fn is_empty(&self) -> bool {
         self.started.is_empty() && self.already_running == 0 && self.failed.is_empty()
     }
+}
+
+/// Waits for the delay chosen by the user, at login: the time for the desktop
+/// to finish starting.
+pub fn wait_start_delay() -> Result<()> {
+    let delay = Settings::load()?.start_delay.min(MAX_START_DELAY);
+    std::thread::sleep(Duration::from_secs(delay.into()));
+    Ok(())
+}
+
+/// Changes the delay before the widgets start at login (in seconds).
+pub fn set_start_delay(seconds: u32) -> Result<()> {
+    let _guard = lock();
+    let mut settings = Settings::load()?;
+    settings.start_delay = seconds.min(MAX_START_DELAY);
+    settings.save()
 }
 
 /// Restarts every widget marked for `restore` that is not running.

@@ -1351,13 +1351,15 @@ function conky_studio_layout()
   -- Hook already defined by the theme: it keeps being called.
   if L.previous then call_hook(L.previous) end
   if conky_window == nil then return end
-  -- conky ≥ 1.22 provides its surface; before that, create it (and free it).
+  -- On X11, a new surface for each drawing (freed below): the one conky ≥ 1.22
+  -- provides is not renewed when the window manager resizes the window, and
+  -- nothing would show any more.
   local cs, own
-  if conky_surface then
-    cs = conky_surface()
-  else
+  if cairo_xlib_surface_create and conky_window.display then
     cs, own = cairo_xlib_surface_create(conky_window.display, conky_window.drawable,
       conky_window.visual, conky_window.width, conky_window.height), true
+  elseif conky_surface then
+    cs = conky_surface()
   end
   if not cs then return end
   local cr = cairo_create(cs)

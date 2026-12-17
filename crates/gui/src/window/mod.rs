@@ -23,7 +23,7 @@ use conky_studio_core::manager::{self, Applied, Launched};
 use conky_studio_core::paths;
 use conky_studio_core::preview;
 use conky_studio_core::process;
-use conky_studio_core::settings::{Settings, WidgetSettings};
+use conky_studio_core::settings::{DEFAULT_START_DELAY, MAX_START_DELAY, Settings, WidgetSettings};
 use conky_studio_core::templates;
 use conky_studio_core::theme::{self, ConfigFormat, Theme};
 use conky_studio_core::theme_config::{self, ThemeConfig};
@@ -520,8 +520,33 @@ fn autostart_group(ui: &Rc<Ui>) -> adw::PreferencesGroup {
         );
     });
 
+    let delay = adw::SpinRow::with_range(0.0, f64::from(MAX_START_DELAY), 1.0);
+    delay.set_title(&tr!("Delay at login (seconds)"));
+    delay.set_subtitle(&tr!("Leaves time for the desktop to finish starting"));
+    delay.set_value(f64::from(
+        Settings::load().map(|s| s.start_delay).unwrap_or(DEFAULT_START_DELAY),
+    ));
+    row.bind_property("active", &delay, "sensitive").sync_create().build();
+    let weak = Rc::downgrade(ui);
+    let pending = Rc::new(RefCell::new(None));
+    delay.connect_value_notify(move |spin| {
+        let seconds = spin.value().round() as u32;
+        let weak = weak.clone();
+        debounce(&pending, DEBOUNCE, move || {
+            spawn(
+                move || manager::set_start_delay(seconds).map_err(|e| e.to_string()),
+                move |res| {
+                    if let (Err(e), Some(ui)) = (res, weak.upgrade()) {
+                        ui.toast(&tr!("Error: {}", e));
+                    }
+                },
+            );
+        });
+    });
+
     let group = adw::PreferencesGroup::builder().title(tr!("Autostart")).build();
     group.add(&row);
+    group.add(&delay);
     group
 }
 

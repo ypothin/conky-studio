@@ -346,6 +346,7 @@ translate `po/<code>.po` (with Poedit, GNOME Translation Editor…), then `./ins
 cargo install --path crates/cli --root ~/.local   # installs ~/.local/bin/conky-studio
 conky-studio autostart enable    # runs `restore` at every login
 conky-studio autostart status
+conky-studio autostart delay 10  # seconds to wait at login (5 by default, 0 to 120)
 conky-studio autostart disable
 ```
 
@@ -358,6 +359,9 @@ The method is chosen automatically (can be forced with `--method`):
 
 With systemd, the service is of type `oneshot` + `RemainAfterExit`: the conky processes stay
 in the service's cgroup and are stopped cleanly when the session closes.
+
+The widgets start after a delay, also in the Autostart section of the main window, which
+leaves time for the desktop to finish starting.
 
 conky logs are in `$XDG_RUNTIME_DIR/conky-studio/*.log`.
 

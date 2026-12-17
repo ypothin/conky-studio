@@ -10,7 +10,7 @@ use conky_studio_core::i18n;
 use conky_studio_core::manager::{self, Applied, Launched};
 use conky_studio_core::preview;
 use conky_studio_core::process;
-use conky_studio_core::settings::{Settings, WidgetSettings};
+use conky_studio_core::settings::{MAX_START_DELAY, Settings, WidgetSettings};
 use conky_studio_core::{n_, tr, trn};
 use conky_studio_core::{theme, theme_config};
 
@@ -49,6 +49,9 @@ const HELP_METHOD_SYSTEMD_USER_SERVICE: &str = n_!(
     "Method: systemd (user service: GNOME, KDE…) or xdg (.desktop file: Xfce, MATE, Cinnamon…); detected by default"
 );
 const HELP_DISABLE_AUTOSTART_RUNNING_WIDGETS: &str = n_!("Disable autostart (running widgets keep running)");
+const HELP_LOGIN: &str = n_!("Wait for the delay of `autostart delay` first (used at login)");
+const HELP_AUTOSTART_DELAY: &str = n_!("Show or change the delay before the widgets start at login");
+const HELP_DELAY_SECONDS: &str = n_!("Delay in seconds, from 0 to 120");
 const HELP_SHOW_THE_AUTOSTART_STATUS: &str = n_!("Show the autostart status");
 const HELP_DISPLAY_LAYER_DESKTOP_BELOW: &str =
     n_!("Display layer: desktop (below windows) or above (always visible, clicks pass through)");
@@ -100,7 +103,10 @@ enum Cmd {
         all: bool,
     },
     #[command(about = HELP_START_ALL_ENABLED_WIDGETS)]
-    Restore,
+    Restore {
+        #[arg(long, help = HELP_LOGIN)]
+        login: bool,
+    },
     #[command(about = HELP_IMPORT_A_THEME_ARCHIVE)]
     Import {
         #[arg(help = HELP_FILE_OR_FOLDER_TO)]
@@ -170,6 +176,11 @@ enum AutostartCmd {
     },
     #[command(about = HELP_DISABLE_AUTOSTART_RUNNING_WIDGETS)]
     Disable,
+    #[command(about = HELP_AUTOSTART_DELAY)]
+    Delay {
+        #[arg(help = HELP_DELAY_SECONDS, value_parser = clap::value_parser!(u32).range(0..=i64::from(MAX_START_DELAY)))]
+        seconds: Option<u32>,
+    },
     #[command(about = HELP_SHOW_THE_AUTOSTART_STATUS)]
     Status,
 }
@@ -390,7 +401,7 @@ fn run(cmd: Cmd) -> Result<()> {
         Cmd::Start { theme, opts } => start(&theme, &opts),
         Cmd::Set { theme, opts } => set(&theme, &opts),
         Cmd::Stop { theme, all } => stop(theme.as_deref(), all),
-        Cmd::Restore => restore(),
+        Cmd::Restore { login } => restore(login),
         Cmd::Import { path, fonts } => import_theme(&path, fonts),
         Cmd::Remove { theme } => remove_theme(&theme),
         Cmd::History { theme, restore } => theme_history(&theme, restore.as_deref()),
@@ -406,6 +417,7 @@ fn run(cmd: Cmd) -> Result<()> {
         Cmd::Autostart { action } => match action {
             AutostartCmd::Enable { method } => autostart_enable(method.map(Into::into)),
             AutostartCmd::Disable => autostart_disable(),
+            AutostartCmd::Delay { seconds } => autostart_delay(seconds),
             AutostartCmd::Status => autostart_status(),
         },
     }
@@ -615,7 +627,10 @@ fn stop(query: Option<&str>, all: bool) -> Result<()> {
     Ok(())
 }
 
-fn restore() -> Result<()> {
+fn restore(login: bool) -> Result<()> {
+    if login || autostart::started_by_service() {
+        manager::wait_start_delay()?;
+    }
     let report = manager::restore()?;
     if report.is_empty() {
         println!("{}", tr!("No widget to start (start one with `conky-studio start`)."));
@@ -727,6 +742,14 @@ fn autostart_disable() -> Result<()> {
     Ok(())
 }
 
+fn autostart_delay(seconds: Option<u32>) -> Result<()> {
+    if let Some(s) = seconds {
+        manager::set_start_delay(s)?;
+    }
+    println!("{}", tr!("Delay at login: {} s", Settings::load()?.start_delay));
+    Ok(())
+}
+
 fn autostart_status() -> Result<()> {
     let st = autostart::status()?;
     if !st.is_enabled() && st.unit_file.is_none() {
@@ -758,7 +781,9 @@ fn autostart_status() -> Result<()> {
             );
         }
     }
-    let n = Settings::load()?.enabled().count();
+    let settings = Settings::load()?;
+    println!("  {}", tr!("Delay at login: {} s", settings.start_delay));
+    let n = settings.enabled().count();
     println!("  {}", tr!("widgets started: {}", n));
     Ok(())
 }

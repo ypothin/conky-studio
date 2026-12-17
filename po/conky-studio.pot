@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: conky-studio\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 01:00+0100\n"
+"POT-Creation-Date: 2026-12-17 09:04+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -140,79 +140,91 @@ msgid "Disable autostart (running widgets keep running)"
 msgstr ""
 
 #: crates/cli/src/main.rs:52
-msgid "Show the autostart status"
+msgid "Wait for the delay of `autostart delay` first (used at login)"
+msgstr ""
+
+#: crates/cli/src/main.rs:53
+msgid "Show or change the delay before the widgets start at login"
 msgstr ""
 
 #: crates/cli/src/main.rs:54
+msgid "Delay in seconds, from 0 to 120"
+msgstr ""
+
+#: crates/cli/src/main.rs:55
+msgid "Show the autostart status"
+msgstr ""
+
+#: crates/cli/src/main.rs:57
 msgid ""
 "Display layer: desktop (below windows) or above (always visible, clicks pass "
 "through)"
 msgstr ""
 
-#: crates/cli/src/main.rs:56
+#: crates/cli/src/main.rs:59
 msgid ""
 "Screen to show the widget on, numbered from 0 (same order as `xrandr --"
 "listmonitors`)"
 msgstr ""
 
-#: crates/cli/src/main.rs:57
+#: crates/cli/src/main.rs:60
 msgid "Let conky choose the screen (forget --screen)"
 msgstr ""
 
-#: crates/cli/src/main.rs:59
+#: crates/cli/src/main.rs:62
 msgid ""
 "Start the config as is, without adapting it (ignores --layer and --screen)"
 msgstr ""
 
-#: crates/cli/src/main.rs:60
+#: crates/cli/src/main.rs:63
 msgid "Cancel --raw"
 msgstr ""
 
-#: crates/cli/src/main.rs:61
+#: crates/cli/src/main.rs:64
 msgid "Position of the widget on the screen"
 msgstr ""
 
-#: crates/cli/src/main.rs:62
+#: crates/cli/src/main.rs:65
 msgid "Horizontal offset from the edge, in pixels"
 msgstr ""
 
-#: crates/cli/src/main.rs:63
+#: crates/cli/src/main.rs:66
 msgid "Vertical offset from the edge, in pixels"
 msgstr ""
 
-#: crates/cli/src/main.rs:65
+#: crates/cli/src/main.rs:68
 msgid ""
 "Background opacity, from 0 (transparent) to 100 (opaque); text stays opaque"
 msgstr ""
 
-#: crates/cli/src/main.rs:66
+#: crates/cli/src/main.rs:69
 msgid "Go back to the theme's position and transparency"
 msgstr ""
 
-#: crates/cli/src/main.rs:344
+#: crates/cli/src/main.rs:355
 msgid "Print help"
 msgstr ""
 
-#: crates/cli/src/main.rs:345
+#: crates/cli/src/main.rs:356
 msgid "Print version"
 msgstr ""
 
-#: crates/cli/src/main.rs:346
+#: crates/cli/src/main.rs:357
 msgid "Print this message or the help of the given subcommand(s)"
 msgstr ""
 
-#: crates/cli/src/main.rs:358
+#: crates/cli/src/main.rs:369
 msgid "Commands"
 msgstr ""
 
-#: crates/cli/src/main.rs:380 crates/gui/src/editor.rs:582
+#: crates/cli/src/main.rs:391 crates/gui/src/editor.rs:582
 #: crates/gui/src/editor.rs:598 crates/gui/src/editor.rs:603
 #: crates/gui/src/editor.rs:638 crates/gui/src/editor.rs:788
 #: crates/gui/src/editor.rs:831 crates/gui/src/editor.rs:914
 #: crates/gui/src/window/dialogs.rs:74 crates/gui/src/window/mod.rs:392
 #: crates/gui/src/window/mod.rs:417 crates/gui/src/window/mod.rs:512
-#: crates/gui/src/window/mod.rs:667 crates/gui/src/window/mod.rs:688
-#: crates/gui/src/window/theme_card.rs:266
+#: crates/gui/src/window/mod.rs:540 crates/gui/src/window/mod.rs:692
+#: crates/gui/src/window/mod.rs:713 crates/gui/src/window/theme_card.rs:266
 #: crates/gui/src/window/theme_card.rs:455
 #: crates/gui/src/window/theme_card.rs:611
 #: crates/gui/src/window/theme_card.rs:655
@@ -222,288 +234,293 @@ msgstr ""
 msgid "Error: {}"
 msgstr ""
 
-#: crates/cli/src/main.rs:402
+#: crates/cli/src/main.rs:413
 #, rust-format
 msgid "Theme “{}” created: {}"
 msgstr ""
 
-#: crates/cli/src/main.rs:425
+#: crates/cli/src/main.rs:437
 msgid "yes"
 msgstr ""
 
-#: crates/cli/src/main.rs:425
+#: crates/cli/src/main.rs:437
 msgid "no"
 msgstr ""
 
-#: crates/cli/src/main.rs:431
+#: crates/cli/src/main.rs:443
 msgid "raw config"
 msgstr ""
 
-#: crates/cli/src/main.rs:434
+#: crates/cli/src/main.rs:446
 msgid "desktop"
 msgstr ""
 
-#: crates/cli/src/main.rs:435
+#: crates/cli/src/main.rs:447
 msgid "above windows"
 msgstr ""
 
-#: crates/cli/src/main.rs:439
+#: crates/cli/src/main.rs:451
 #, rust-format
 msgid "screen {}"
 msgstr ""
 
-#: crates/cli/src/main.rs:448 crates/cli/src/main.rs:449
+#: crates/cli/src/main.rs:460 crates/cli/src/main.rs:461
 msgid "theme"
 msgstr ""
 
-#: crates/cli/src/main.rs:447
+#: crates/cli/src/main.rs:459
 #, rust-format
 msgid "offset {}×{}"
 msgstr ""
 
-#: crates/cli/src/main.rs:453
+#: crates/cli/src/main.rs:465
 #, rust-format
 msgid "background {} %"
 msgstr ""
 
-#: crates/cli/src/main.rs:468
+#: crates/cli/src/main.rs:480
 #, rust-format
 msgid "Session: {}"
 msgstr ""
 
-#: crates/cli/src/main.rs:469
+#: crates/cli/src/main.rs:481
 #, rust-format
 msgid "Desktop: {}"
 msgstr ""
 
-#: crates/cli/src/main.rs:475
+#: crates/cli/src/main.rs:487
 #, rust-format
 msgid "Chosen backend: {}"
 msgstr ""
 
-#: crates/cli/src/main.rs:482
+#: crates/cli/src/main.rs:494
 msgid ""
 "XWayland does not seem to be available (DISPLAY is empty): conky will not be "
 "able to show up."
 msgstr ""
 
-#: crates/cli/src/main.rs:489
+#: crates/cli/src/main.rs:501
 msgid ""
 "GNOME: with the “desktop” layer, widgets are hidden as soon as a window "
 "covers them. Use `--layer above` to keep them visible."
 msgstr ""
 
-#: crates/cli/src/main.rs:500
+#: crates/cli/src/main.rs:512
 msgid "No theme found. Folders searched:"
 msgstr ""
 
-#: crates/cli/src/main.rs:521
+#: crates/cli/src/main.rs:533
 msgid "● running   ↻ started by `restore`"
 msgstr ""
 
-#: crates/cli/src/main.rs:529
+#: crates/cli/src/main.rs:541
 #, rust-format
 msgid ""
 "“{}” is already running: use `conky-studio set {} ...` to change its settings"
 msgstr ""
 
-#: crates/cli/src/main.rs:539
+#: crates/cli/src/main.rs:551
 #, rust-format
 msgid "“{}” started (PID {}, {}, {} backend)"
 msgstr ""
 
-#: crates/cli/src/main.rs:546
+#: crates/cli/src/main.rs:558
 #, rust-format
 msgid "log: {}"
 msgstr ""
 
-#: crates/cli/src/main.rs:556
+#: crates/cli/src/main.rs:568
 #, rust-format
 msgid "“{}”"
 msgstr ""
 
-#: crates/cli/src/main.rs:557
+#: crates/cli/src/main.rs:569
 #, rust-format
 msgid "settings: {}"
 msgstr ""
 
-#: crates/cli/src/main.rs:563
+#: crates/cli/src/main.rs:575
 msgid "default position"
 msgstr ""
 
-#: crates/cli/src/main.rs:561
+#: crates/cli/src/main.rs:573
 #, rust-format
 msgid "theme: {}, offset {}×{}, background {} %"
 msgstr ""
 
-#: crates/cli/src/main.rs:570
+#: crates/cli/src/main.rs:582
 #, rust-format
 msgid "restore: {}"
 msgstr ""
 
-#: crates/cli/src/main.rs:571
+#: crates/cli/src/main.rs:583
 #, rust-format
 msgid "running: {}"
 msgstr ""
 
-#: crates/cli/src/main.rs:576
+#: crates/cli/src/main.rs:588
 #, rust-format
 msgid "Settings of “{}”: {}"
 msgstr ""
 
-#: crates/cli/src/main.rs:579
+#: crates/cli/src/main.rs:591
 msgid "applied live (conky reloads its config)"
 msgstr ""
 
-#: crates/cli/src/main.rs:582
+#: crates/cli/src/main.rs:594
 #, rust-format
 msgid "restarted (PID {})"
 msgstr ""
 
-#: crates/cli/src/main.rs:591 crates/gui/src/window/mod.rs:391
+#: crates/cli/src/main.rs:603 crates/gui/src/window/mod.rs:391
 #, rust-format
 msgid "{} conky stopped"
 msgid_plural "{} conky stopped"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/cli/src/main.rs:595
+#: crates/cli/src/main.rs:607
 msgid "give a theme or --all"
 msgstr ""
 
-#: crates/cli/src/main.rs:600
+#: crates/cli/src/main.rs:612
 #, rust-format
 msgid "“{}” was not running"
 msgstr ""
 
-#: crates/cli/src/main.rs:604
+#: crates/cli/src/main.rs:616
 #, rust-format
 msgid "“{}” stopped ({} instance)"
 msgid_plural "“{}” stopped ({} instances)"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/cli/src/main.rs:613
+#: crates/cli/src/main.rs:625
 msgid "it will no longer be started by `restore`"
 msgstr ""
 
-#: crates/cli/src/main.rs:621
+#: crates/cli/src/main.rs:636
 msgid "No widget to start (start one with `conky-studio start`)."
 msgstr ""
 
-#: crates/cli/src/main.rs:628
+#: crates/cli/src/main.rs:643
 #, rust-format
 msgid "“{}” started (PID {}, {})"
 msgstr ""
 
-#: crates/cli/src/main.rs:638
+#: crates/cli/src/main.rs:653
 #, rust-format
 msgid "{} started, {} already running, {} failed"
 msgstr ""
 
-#: crates/cli/src/main.rs:646
+#: crates/cli/src/main.rs:661
 #, rust-format
 msgid "{} widget could not be started"
 msgid_plural "{} widgets could not be started"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/cli/src/main.rs:658
+#: crates/cli/src/main.rs:673
 msgid "No conky running."
 msgstr ""
 
-#: crates/cli/src/main.rs:667
+#: crates/cli/src/main.rs:682
 msgid "(default config)"
 msgstr ""
 
-#: crates/cli/src/main.rs:671
+#: crates/cli/src/main.rs:686
 msgid "external"
 msgstr ""
 
-#: crates/cli/src/main.rs:696
+#: crates/cli/src/main.rs:711
 #, rust-format
 msgid "Autostart enabled: {}"
 msgstr ""
 
-#: crates/cli/src/main.rs:697
+#: crates/cli/src/main.rs:712
 #, rust-format
 msgid "file: {}"
 msgstr ""
 
-#: crates/cli/src/main.rs:698 crates/cli/src/main.rs:753
+#: crates/cli/src/main.rs:713 crates/cli/src/main.rs:776
 #, rust-format
 msgid "program: {}"
 msgstr ""
 
-#: crates/cli/src/main.rs:703
+#: crates/cli/src/main.rs:718
 msgid ""
 "This program is a build output (target/ folder): it can disappear with "
 "`cargo clean`. Install conky-studio (./install.sh), then run `conky-studio "
 "autostart enable` again."
 msgstr ""
 
-#: crates/cli/src/main.rs:711
+#: crates/cli/src/main.rs:726
 msgid "No enabled widget yet: start one with `conky-studio start`."
 msgstr ""
 
-#: crates/cli/src/main.rs:720
+#: crates/cli/src/main.rs:735
 msgid "Autostart was not enabled."
 msgstr ""
 
-#: crates/cli/src/main.rs:722
+#: crates/cli/src/main.rs:737
 msgid "Autostart disabled"
 msgstr ""
 
-#: crates/cli/src/main.rs:724
+#: crates/cli/src/main.rs:739
 #, rust-format
 msgid "removed: {}"
 msgstr ""
 
-#: crates/cli/src/main.rs:733 crates/cli/src/main.rs:743
+#: crates/cli/src/main.rs:749 crates/cli/src/main.rs:785
+#, rust-format
+msgid "Delay at login: {} s"
+msgstr ""
+
+#: crates/cli/src/main.rs:756 crates/cli/src/main.rs:766
 msgid "Autostart: disabled"
 msgstr ""
 
-#: crates/cli/src/main.rs:736
+#: crates/cli/src/main.rs:759
 #, rust-format
 msgid "recommended method here: {}"
 msgstr ""
 
-#: crates/cli/src/main.rs:741
+#: crates/cli/src/main.rs:764
 msgid "Autostart: enabled"
 msgstr ""
 
-#: crates/cli/src/main.rs:746
+#: crates/cli/src/main.rs:769
 msgid "unknown"
 msgstr ""
 
-#: crates/cli/src/main.rs:757
+#: crates/cli/src/main.rs:780
 msgid ""
 "This program no longer exists: run `conky-studio autostart enable` again."
 msgstr ""
 
-#: crates/cli/src/main.rs:762
+#: crates/cli/src/main.rs:787
 #, rust-format
 msgid "widgets started: {}"
 msgstr ""
 
-#: crates/cli/src/main.rs:770
+#: crates/cli/src/main.rs:795
 #, rust-format
 msgid "Theme “{}” imported into {}"
 msgstr ""
 
-#: crates/cli/src/main.rs:773
+#: crates/cli/src/main.rs:798
 #, rust-format
 msgid "config: {}"
 msgstr ""
 
-#: crates/cli/src/main.rs:779
+#: crates/cli/src/main.rs:804
 #, rust-format
 msgid "{} link or special file ignored"
 msgid_plural "{} links or special files ignored"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/cli/src/main.rs:790 crates/gui/src/window/dialogs.rs:178
+#: crates/cli/src/main.rs:815 crates/gui/src/window/dialogs.rs:178
 #, rust-format
 msgid ""
 "{} path pointing to the author's installation redirected to the theme folder."
@@ -513,7 +530,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/cli/src/main.rs:800 crates/gui/src/window/dialogs.rs:238
+#: crates/cli/src/main.rs:825 crates/gui/src/window/dialogs.rs:238
 #: crates/gui/src/window/theme_card.rs:605
 #, rust-format
 msgid "{} font installed"
@@ -521,96 +538,96 @@ msgid_plural "{} fonts installed"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/cli/src/main.rs:806
+#: crates/cli/src/main.rs:831
 #, rust-format
 msgid "{} font provided: run again with --fonts to install it"
 msgid_plural "{} fonts provided: run again with --fonts to install them"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/cli/src/main.rs:818 crates/gui/src/window/dialogs.rs:187
+#: crates/cli/src/main.rs:843 crates/gui/src/window/dialogs.rs:187
 msgid ""
 "This theme will run commands once started. Check them before enabling it:"
 msgstr ""
 
-#: crates/cli/src/main.rs:830 crates/gui/src/window/dialogs.rs:204
+#: crates/cli/src/main.rs:855 crates/gui/src/window/dialogs.rs:204
 #, rust-format
 msgid "… and {} more"
 msgid_plural "… and {} more"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/cli/src/main.rs:840
+#: crates/cli/src/main.rs:865
 #, rust-format
 msgid "{} is back to the version of {}"
 msgstr ""
 
-#: crates/cli/src/main.rs:842
+#: crates/cli/src/main.rs:867
 msgid "Widget restarted"
 msgstr ""
 
-#: crates/cli/src/main.rs:850
+#: crates/cli/src/main.rs:875
 msgid ""
 "No saved version yet: versions are kept each time the theme is saved in the "
 "editor."
 msgstr ""
 
-#: crates/cli/src/main.rs:856
+#: crates/cli/src/main.rs:881
 msgid "with layout"
 msgstr ""
 
-#: crates/cli/src/main.rs:873 crates/cli/src/main.rs:894
+#: crates/cli/src/main.rs:898 crates/cli/src/main.rs:919
 #, rust-format
 msgid "{} already exists: choose another file"
 msgstr ""
 
-#: crates/cli/src/main.rs:878 crates/gui/src/window/theme_card.rs:781
+#: crates/cli/src/main.rs:903 crates/gui/src/window/theme_card.rs:781
 #, rust-format
 msgid "{} file exported to {}"
 msgid_plural "{} files exported to {}"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/cli/src/main.rs:886 crates/gui/src/window/theme_card.rs:891
+#: crates/cli/src/main.rs:911 crates/gui/src/window/theme_card.rs:891
 #, rust-format
 msgid "Theme deleted: {}"
 msgstr ""
 
-#: crates/cli/src/main.rs:902
+#: crates/cli/src/main.rs:927
 #, rust-format
 msgid "“{}” converted ({} setting) into {}"
 msgid_plural "“{}” converted ({} settings) into {}"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/cli/src/main.rs:916
+#: crates/cli/src/main.rs:941
 #, rust-format
 msgid "“{}” converted to the Lua syntax ({} setting)"
 msgid_plural "“{}” converted to the Lua syntax ({} settings)"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/cli/src/main.rs:923
+#: crates/cli/src/main.rs:948
 #, rust-format
 msgid "original saved as: {}"
 msgstr ""
 
-#: crates/cli/src/main.rs:928
+#: crates/cli/src/main.rs:953
 #, rust-format
 msgid "widget restarted with the new config (PID {})"
 msgstr ""
 
-#: crates/cli/src/main.rs:938
+#: crates/cli/src/main.rs:963
 #, rust-format
 msgid "Preview shipped with the theme: {}"
 msgstr ""
 
-#: crates/cli/src/main.rs:942
+#: crates/cli/src/main.rs:967
 #, rust-format
 msgid "Generated preview: {}"
 msgstr ""
 
-#: crates/cli/src/main.rs:947
+#: crates/cli/src/main.rs:972
 #, rust-format
 msgid "Preview generated: {}"
 msgstr ""
@@ -1440,7 +1457,7 @@ msgstr ""
 msgid "the “above windows” layer is not supported yet with the {} backend"
 msgstr ""
 
-#: crates/core/src/manager.rs:296
+#: crates/core/src/manager.rs:312
 #, rust-format
 msgid "“{}” already uses the Lua syntax"
 msgstr ""
@@ -2856,16 +2873,24 @@ msgstr ""
 msgid "conky-studio command not found: install it with {}"
 msgstr ""
 
-#: crates/gui/src/window/mod.rs:523
+#: crates/gui/src/window/mod.rs:524
+msgid "Delay at login (seconds)"
+msgstr ""
+
+#: crates/gui/src/window/mod.rs:525
+msgid "Leaves time for the desktop to finish starting"
+msgstr ""
+
+#: crates/gui/src/window/mod.rs:547
 msgid "Autostart"
 msgstr ""
 
-#: crates/gui/src/window/mod.rs:577 crates/gui/src/window/thumbnails.rs:98
+#: crates/gui/src/window/mod.rs:602 crates/gui/src/window/thumbnails.rs:98
 #, rust-format
 msgid "Could not open the file: {}"
 msgstr ""
 
-#: crates/gui/src/window/mod.rs:684
+#: crates/gui/src/window/mod.rs:709
 msgid "Widget restarted with the new settings"
 msgstr ""
 

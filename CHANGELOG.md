@@ -6,6 +6,19 @@ All notable changes to conky studio are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Delay at login** before the widgets start (5 seconds by default), in the Autostart section of
+  the main window or with `conky-studio autostart delay <seconds>`.
+
+### Fixed
+- With GNOME, the widgets started at login stayed invisible although they
+  were running: conky was the first X program, and its window was created
+  before GNOME managed the X windows. conky studio now waits for the window
+  manager before starting conky.
+- A layout could stop showing once the window manager resized its window:
+  conky does not renew the drawing surface it gives to the scripts. Existing
+  themes are fixed without saving them again.
+
 ## [0.3.0] - 2026-12-17
 
 ### Added

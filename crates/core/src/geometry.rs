@@ -59,6 +59,7 @@ pub struct Image {
 #[cfg(feature = "x11")]
 mod imp {
     use super::{Image, Rect};
+    use std::time::{Duration, Instant};
     use x11rb::connection::Connection;
     use x11rb::protocol::xinerama::ConnectionExt as _;
     use x11rb::protocol::xproto::ConnectionExt as _;
@@ -185,6 +186,34 @@ mod imp {
             .unwrap_or_default()
     }
 
+    /// Connection that keeps the X server running.
+    pub type Session = x11rb::rust_connection::RustConnection;
+
+    pub fn wait_for_window_manager(timeout: Duration) -> Option<Session> {
+        use x11rb::protocol::xproto::AtomEnum;
+        let (conn, screen) = x11rb::connect(None).ok()?;
+        let root = conn.setup().roots[screen].root;
+        let atom = conn
+            .intern_atom(false, b"_NET_SUPPORTING_WM_CHECK")
+            .ok()?
+            .reply()
+            .ok()?
+            .atom;
+        let start = Instant::now();
+        while start.elapsed() < timeout {
+            let check = conn
+                .get_property(false, root, atom, AtomEnum::WINDOW, 0, 1)
+                .ok()?
+                .reply()
+                .ok()?;
+            if check.value_len > 0 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        Some(conn)
+    }
+
     pub fn window_rect(window: u32) -> Option<Rect> {
         let (conn, screen) = x11rb::connect(None).ok()?;
         let root = conn.setup().roots[screen].root;
@@ -202,6 +231,10 @@ mod imp {
 #[cfg(not(feature = "x11"))]
 mod imp {
     use super::{Image, Rect};
+    pub type Session = ();
+    pub fn wait_for_window_manager(_: std::time::Duration) -> Option<Session> {
+        None
+    }
     pub fn capture(_: u32) -> Option<Image> {
         None
     }
@@ -234,6 +267,16 @@ pub fn usable_area(monitor: &Rect, work_areas: &[Rect]) -> Rect {
 /// Usable areas of the current desktop (empty without an X server).
 pub fn work_areas() -> Vec<Rect> {
     imp::work_areas()
+}
+
+/// Waits until a window manager handles the X windows (EWMH, at most
+/// `timeout`; at once in an open session). Keep the result until the
+/// widget's window is created.
+///
+/// GNOME only starts XWayland for the first X program. If that is conky, its
+/// window exists before Mutter manages the X windows, and is never shown.
+pub fn wait_for_window_manager(timeout: std::time::Duration) -> Option<imp::Session> {
+    imp::wait_for_window_manager(timeout)
 }
 
 /// Current window of a theme's widget, from its log.

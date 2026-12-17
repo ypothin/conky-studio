@@ -1,4 +1,4 @@
-//! Autostart: runs `conky-studio restore` when the session opens.
+//! Autostart: runs `conky-studio restore --login` when the session opens.
 //!
 //! Two methods, to cover as many environments as possible:
 //!
@@ -89,6 +89,12 @@ pub fn find_cli() -> Option<PathBuf> {
         .map(|p| p.canonicalize().unwrap_or(p))
 }
 
+/// Is this process the one started by the systemd service? The services
+/// written up to version 0.3.0 run `restore` without `--login`.
+pub fn started_by_service() -> bool {
+    std::env::var("SYSTEMD_EXEC_PID").is_ok_and(|pid| pid == std::process::id().to_string())
+}
+
 /// Recommended method: systemd if the graphical session is managed by systemd.
 pub fn recommended_method() -> Method {
     let active = Command::new("systemctl")
@@ -129,7 +135,7 @@ Requisite=graphical-session.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart={exe} restore
+ExecStart={exe} restore --login
 
 [Install]
 WantedBy=graphical-session.target
@@ -145,10 +151,9 @@ pub fn desktop_content(exe: &Path) -> Result<String> {
 Type=Application
 Name=conky-studio
 Comment=Restarts the conky widgets
-Exec={exe} restore
+Exec={exe} restore --login
 NoDisplay=true
 X-GNOME-Autostart-enabled=true
-X-GNOME-Autostart-Delay=3
 "
     ))
 }
@@ -158,7 +163,8 @@ fn exe_from_file(content: &str) -> Option<PathBuf> {
     let line = content
         .lines()
         .find_map(|l| l.strip_prefix("ExecStart=").or_else(|| l.strip_prefix("Exec=")))?;
-    let cmd = line.strip_suffix(" restore")?;
+    // Without `--login`: files written up to version 0.3.0.
+    let cmd = line.strip_suffix(" --login").unwrap_or(line).strip_suffix(" restore")?;
     Some(PathBuf::from(cmd.trim_matches('"')))
 }
 
@@ -263,7 +269,7 @@ mod tests {
     #[test]
     fn unit_runs_restore_as_oneshot() {
         let c = unit_content(Path::new("/home/u/.local/bin/conky-studio")).unwrap();
-        assert!(c.contains("ExecStart=/home/u/.local/bin/conky-studio restore\n"));
+        assert!(c.contains("ExecStart=/home/u/.local/bin/conky-studio restore --login\n"));
         assert!(c.contains("Type=oneshot\nRemainAfterExit=yes"));
         assert!(c.contains("WantedBy=graphical-session.target"));
     }
@@ -271,7 +277,7 @@ mod tests {
     #[test]
     fn paths_with_spaces_are_quoted() {
         let c = desktop_content(Path::new("/home/u/mes outils/conky-studio")).unwrap();
-        assert!(c.contains("Exec=\"/home/u/mes outils/conky-studio\" restore\n"));
+        assert!(c.contains("Exec=\"/home/u/mes outils/conky-studio\" restore --login\n"));
         assert_eq!(
             exe_from_file(&c),
             Some(PathBuf::from("/home/u/mes outils/conky-studio"))
@@ -299,5 +305,7 @@ mod tests {
     fn exe_is_read_back_from_unit() {
         let c = unit_content(Path::new("/usr/bin/conky-studio")).unwrap();
         assert_eq!(exe_from_file(&c), Some(PathBuf::from("/usr/bin/conky-studio")));
+        let old = c.replace(" --login", "");
+        assert_eq!(exe_from_file(&old), Some(PathBuf::from("/usr/bin/conky-studio")));
     }
 }
