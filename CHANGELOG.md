@@ -9,6 +9,21 @@ All notable changes to conky studio are listed here. The format follows
 ### Added
 - **Delay at login** before the widgets start (5 seconds by default), in the Autostart section of
   the main window or with `conky-studio autostart delay <seconds>`.
+- **Layers** tab in the layout editor: the blocks and their elements as a
+  tree, the top one first. Select, hide (eye), lock (the mouse ignores it),
+  rename (double click or F2), fold, duplicate, remove, and drag to change
+  the order or move an element to another block.
+- Ctrl+P starts or stops the preview on the desktop.
+
+### Changed
+- The editor opens in the main window, with a back button, instead of a
+  second window, and directly on the **Layout** tab.
+- A click on the image of a theme opens the editor. The settings dialog no
+  longer opens by itself after creating a theme or leaving the editor.
+- Themes made with the layout editor get their image in the gallery without
+  starting conky, redrawn when their layout changes.
+- Overlapping blocks are drawn by conky in the order of the layers, as in the
+  editor: a block covers the text of those under it.
 
 ### Fixed
 - With GNOME, the widgets started at login stayed invisible although they

@@ -68,7 +68,6 @@ impl Ui {
                     match res {
                         Ok(theme) => {
                             ui.reload_themes();
-                            ui.expand(&theme);
                             ui.open_editor(theme);
                         }
                         Err(e) => ui.toast(&tr!("Error: {}", e)),
@@ -79,9 +78,13 @@ impl Ui {
         dialog.present(Some(&self.window));
     }
 
+    /// Opens the editor in the window, above the gallery.
     pub(crate) fn open_editor(self: &Rc<Self>, theme: Theme) {
+        let details = self.details.borrow_mut().take();
+        if let Some(details) = details {
+            details.close();
+        }
         let (w1, w2, w3) = (Rc::downgrade(self), Rc::downgrade(self), Rc::downgrade(self));
-        let t = theme.clone();
         let callbacks = crate::editor::Callbacks {
             toast: Box::new(move |m| {
                 if let Some(ui) = w1.upgrade() {
@@ -91,7 +94,6 @@ impl Ui {
             closed: Box::new(move || {
                 if let Some(ui) = w2.upgrade() {
                     ui.reload_themes();
-                    ui.expand(&t);
                 }
             }),
             copied: Box::new(move || {
@@ -100,7 +102,7 @@ impl Ui {
                 }
             }),
         };
-        crate::editor::open(&self.window, theme, None, Rc::new(callbacks));
+        crate::editor::open(&self.window, &self.nav, theme, None, Rc::new(callbacks));
     }
 
     /// File chooser to import an archive or a config.

@@ -175,6 +175,57 @@ impl Layout {
     }
 }
 
+/// Final position of an item taken out at `from` and put back in `slot`
+/// (0: before the first one, `len`: after the last one).
+fn landing(from: usize, slot: usize, len: usize) -> usize {
+    let slot = slot.min(len);
+    if slot > from { slot - 1 } else { slot }
+}
+
+impl Layout {
+    /// Moves a block in the drawing order (the last one is on top).
+    /// Returns its new position.
+    pub fn move_panel(&mut self, from: usize, slot: usize) -> usize {
+        if from >= self.panels.len() {
+            return from;
+        }
+        let to = landing(from, slot, self.panels.len());
+        let panel = self.panels.remove(from);
+        self.panels.insert(to, panel);
+        to
+    }
+
+    /// Moves an element in the drawing order of its block, or into another
+    /// block: it then stays at the same place on screen, as far as the block
+    /// allows. Returns its new (block, position).
+    pub fn move_element(&mut self, from: (usize, usize), to: (usize, usize), catalog: &[Block]) -> (usize, usize) {
+        let ((pi, ei), (qi, slot)) = (from, to);
+        if qi >= self.panels.len() || self.panels.get(pi).is_none_or(|p| ei >= p.elements.len()) {
+            return from;
+        }
+        if pi == qi {
+            let p = &mut self.panels[pi];
+            let to = landing(ei, slot, p.elements.len());
+            let e = p.elements.remove(ei);
+            p.elements.insert(to, e);
+            return (pi, to);
+        }
+        let mut e = self.panels[pi].elements.remove(ei);
+        let (dx, dy) = (
+            self.panels[pi].x - self.panels[qi].x,
+            self.panels[pi].y - self.panels[qi].y,
+        );
+        let height = element_height(&e, catalog).ceil() as i32;
+        let q = &mut self.panels[qi];
+        e.x = (e.x + dx).clamp(0, (q.width as i32 - e.width as i32).max(0));
+        e.y = (e.y + dy).clamp(0, (q.height as i32 - height).max(0));
+        let to = slot.min(q.elements.len());
+        q.elements.insert(to, e);
+        self.fit_block_to_element(qi, to, catalog);
+        (qi, to)
+    }
+}
+
 /// Space kept between an element and the edge of the block it makes grow.
 pub const GROW_MARGIN: i32 = 10;
 
@@ -218,6 +269,12 @@ pub struct Panel {
     /// Soft shadow around the block.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub shadow: bool,
+    /// Not drawn (eye of the layers panel).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
+    /// Cannot be picked or moved with the mouse in the editor.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub locked: bool,
     /// Elements, positioned relative to the top-left corner of the block.
     #[serde(default)]
     pub elements: Vec<Placed>,
@@ -243,6 +300,8 @@ impl Panel {
             effect_strength: default_strength(),
             background2: String::new(),
             shadow: false,
+            hidden: false,
+            locked: false,
             elements: Vec::new(),
         }
     }
@@ -297,6 +356,15 @@ pub fn element_height(e: &Placed, catalog: &[Block]) -> f64 {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Placed {
     pub kind: String,
+    /// Name given in the layers panel ("" for the name of its kind).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    /// Not drawn (eye of the layers panel).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
+    /// Cannot be picked or moved with the mouse in the editor.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub locked: bool,
     pub x: i32,
     pub y: i32,
     pub width: u32,
@@ -319,6 +387,9 @@ impl Placed {
     pub fn new(block: &Block, x: i32, y: i32) -> Placed {
         Placed {
             kind: block.id.to_owned(),
+            name: String::new(),
+            hidden: false,
+            locked: false,
             x,
             y,
             width: block.width,
@@ -953,7 +1024,7 @@ pub fn render_lua(layout: &Layout, catalog: &[Block]) -> String {
     }
     out.push_str("  panels = {\n");
     let mut graph_id = 0;
-    for panel in &layout.panels {
+    for panel in layout.panels.iter().filter(|p| !p.hidden) {
         let _ = writeln!(
             out,
             "    {{ x = {}, y = {}, w = {}, h = {}, bg = {}, bg2 = {}, sh = {}, bc = {}, bw = {:.1}, r = {:.1}, fx = '{}', fs = {:.2}, blocks = {{",
@@ -974,7 +1045,7 @@ pub fn render_lua(layout: &Layout, catalog: &[Block]) -> String {
             panel.effect.id(),
             panel.effect_strength.clamp(0.0, 1.0),
         );
-        for p in &panel.elements {
+        for p in panel.elements.iter().filter(|e| !e.hidden) {
             if let Some(block) = catalog.iter().find(|b| b.id == p.kind) {
                 render_element(&mut out, p, block, panel.x, panel.y, &mut graph_id);
             }
@@ -1411,5 +1482,57 @@ mod tests {
         assert_eq!(parse_rgba("#ff000080"), [1.0, 0.0, 0.0, 128.0 / 255.0]);
         assert_eq!(parse_rgba("#00ff00")[3], 1.0);
         assert_eq!(parse_rgba("bogus"), [1.0; 4]);
+    }
+
+    #[test]
+    fn layers_are_reordered() {
+        let catalog = blocks::catalog();
+        let mut l = Layout::default();
+        for (i, name) in ["a", "b", "c"].iter().enumerate() {
+            l.panels.push(Panel::new((*name).into(), 0, 200 * i as i32));
+        }
+        let names = |l: &Layout| l.panels.iter().map(|p| p.name.clone()).collect::<String>();
+        assert_eq!(l.move_panel(0, 3), 2);
+        assert_eq!(names(&l), "bca");
+        assert_eq!(l.move_panel(2, 0), 0);
+        assert_eq!(names(&l), "abc");
+        assert_eq!(l.move_panel(1, 1), 1, "dropped on itself");
+        assert_eq!(l.move_panel(1, 2), 1, "dropped just above itself");
+        assert_eq!(names(&l), "abc");
+
+        // Into another block: same place on screen, kept inside the block.
+        let text = catalog.iter().find(|b| b.id == "clock").unwrap();
+        let mut e = Placed::new(text, 10, 20);
+        e.width = 100;
+        l.panels[0].elements.push(e);
+        l.panels[1].y = 10;
+        assert_eq!(l.move_element((0, 0), (1, 0), &catalog), (1, 0));
+        assert!(l.panels[0].elements.is_empty());
+        assert_eq!((l.panels[1].elements[0].x, l.panels[1].elements[0].y), (10, 10));
+        assert_eq!(l.move_element((1, 0), (9, 0), &catalog), (1, 0), "unknown block");
+        assert_eq!(l.move_element((1, 5), (0, 0), &catalog), (1, 5), "unknown element");
+    }
+
+    #[test]
+    fn hidden_layers_are_not_drawn() {
+        let catalog = blocks::catalog();
+        let mut l = sample();
+        let drawn = |l: &Layout| {
+            render_lua(l, &catalog)
+                .split("require 'cairo'")
+                .next()
+                .unwrap()
+                .to_owned()
+        };
+        let count = |s: &str| s.matches("items = {").count();
+        let all = count(&drawn(&l));
+        l.panels[0].elements[0].hidden = true;
+        assert_eq!(count(&drawn(&l)), all - 1);
+        l.panels[0].hidden = true;
+        assert_eq!(count(&drawn(&l)), 0);
+        // Kept in the file, and absent from it when not used.
+        let text = toml::to_string_pretty(&l).unwrap();
+        assert_eq!(toml::from_str::<Layout>(&text).unwrap(), l);
+        assert!(!toml::to_string_pretty(&sample()).unwrap().contains("hidden"));
     }
 }

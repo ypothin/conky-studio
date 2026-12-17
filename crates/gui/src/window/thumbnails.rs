@@ -67,7 +67,6 @@ impl PreviewWidgets {
             button,
             current: Rc::new(RefCell::new(None)),
         };
-        widgets.make_clickable(&widgets.thumb_picture);
         widgets.make_clickable(&widgets.big_picture);
         widgets
     }
@@ -78,14 +77,6 @@ impl PreviewWidgets {
         picture.set_tooltip_text(Some(&tr!("Click to enlarge")));
         let click = gtk::GestureClick::new();
         let current = self.current.clone();
-        // On the thumbnail, the click must not also expand the row: it
-        // is claimed on press (if there is an image to open).
-        let has_image = self.current.clone();
-        click.connect_pressed(move |gesture, _, _, _| {
-            if has_image.borrow().is_some() {
-                gesture.set_state(gtk::EventSequenceState::Claimed);
-            }
-        });
         click.connect_released(move |gesture, _, _, _| {
             let Some(path) = current.borrow().clone() else { return };
             let widget = gesture.widget();
@@ -127,5 +118,30 @@ impl PreviewWidgets {
         } else {
             tr!("Generate the preview")
         });
+    }
+}
+
+/// Draws the preview of a theme made with the layout editor, when it has none
+/// or its layout changed since: no need to start conky for it. A theme that
+/// also draws something else (conky text, its own Lua) is left alone.
+pub(super) fn draw_preview(theme: &Theme, catalog: &[conky_studio_core::blocks::Block]) {
+    use conky_studio_core::{layout, text_import};
+    let modified = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    let Some(changed) = modified(&layout::toml_file(&theme.path)) else {
+        return;
+    };
+    let Some(path) = preview::cache_path(theme) else { return };
+    if modified(&path).is_some_and(|drawn| drawn >= changed) || preview::bundled(theme).is_some() {
+        return;
+    }
+    let Ok(Some(layout)) = layout::load(&theme.path) else {
+        return;
+    };
+    let only_layout = !layout.is_empty()
+        && layout.previous_hook.is_none()
+        && layout.under_hook.is_none()
+        && std::fs::read_to_string(&theme.path).is_ok_and(|text| !text_import::has_text(&text));
+    if only_layout && let Err(e) = crate::layout_view::render_png(&layout, catalog, &path) {
+        eprintln!("conky-studio: preview of {}: {e}", theme.name);
     }
 }

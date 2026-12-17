@@ -162,7 +162,12 @@ pub struct Callbacks {
 }
 
 struct Editor {
-    window: adw::Window,
+    window: adw::ApplicationWindow,
+    /// The editor is a page of the main window, above the gallery.
+    nav: adw::NavigationView,
+    page: adw::NavigationPage,
+    /// Name of the theme, next to the back button.
+    title: gtk::Label,
     toasts: adw::ToastOverlay,
     banner: adw::Banner,
     banner_action: Cell<BannerAction>,
@@ -180,8 +185,11 @@ struct Editor {
     _dictionary: gtk::TextBuffer,
     live_pending: Rc<RefCell<Option<glib::SourceId>>>,
     callbacks: Rc<Callbacks>,
-    /// Closing confirmed: do not ask again.
-    closing: Cell<bool>,
+    closed: Cell<bool>,
+    /// Keeps the editor alive while its page is shown.
+    keep: RefCell<Option<Rc<Editor>>>,
+    /// Handler on the main window: unsaved changes are not lost with it.
+    window_handler: RefCell<Option<glib::SignalHandlerId>>,
     layout_view: Rc<LayoutView>,
     catalog: Rc<Vec<Block>>,
     layout_pending: Rc<RefCell<Option<glib::SourceId>>>,
@@ -214,23 +222,42 @@ fn apply_scheme(buffer: &sourceview5::Buffer) {
     buffer.set_style_scheme(scheme.as_ref());
 }
 
+/// Tag of the editor's page.
+const PAGE: &str = "editor";
+
 /// Opens the editor for a theme (in the background: the session reads and
 /// copies the theme). `initial`, if given, replaces the file's text.
-pub fn open(parent: &adw::ApplicationWindow, theme: Theme, initial: Option<String>, callbacks: Rc<Callbacks>) {
-    let parent = parent.clone();
+pub fn open(
+    window: &adw::ApplicationWindow,
+    nav: &adw::NavigationView,
+    theme: Theme,
+    initial: Option<String>,
+    callbacks: Rc<Callbacks>,
+) {
+    let (window, nav) = (window.clone(), nav.clone());
     spawn(
         {
             let theme = theme.clone();
             move || Session::open(&theme)
         },
         move |res| match res {
-            Ok(session) => build(&parent, session, initial, callbacks),
+            // Asked twice (double click): one editor is enough.
+            Ok(session) if nav.visible_page().is_some_and(|p| p.tag().as_deref() == Some(PAGE)) => {
+                spawn(move || session.close(), |_| {});
+            }
+            Ok(session) => build(&window, &nav, session, initial, callbacks),
             Err(e) => (callbacks.toast)(&tr!("Could not open the editor: {}", e)),
         },
     );
 }
 
-fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<String>, callbacks: Rc<Callbacks>) {
+fn build(
+    window: &adw::ApplicationWindow,
+    nav: &adw::NavigationView,
+    session: Session,
+    initial: Option<String>,
+    callbacks: Rc<Callbacks>,
+) {
     let theme = session.theme.clone();
     let read_only = !editor::is_writable(&theme);
 
@@ -316,16 +343,16 @@ fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<Stri
 
     let stack = adw::ViewStack::new();
     stack.add_titled_with_icon(
-        &settings_page,
-        Some("settings"),
-        &tr!("Settings"),
-        "preferences-system-symbolic",
-    );
-    stack.add_titled_with_icon(
         &layout_view.widget,
         Some("layout"),
         &tr!("Layout"),
         "view-grid-symbolic",
+    );
+    stack.add_titled_with_icon(
+        &settings_page,
+        Some("settings"),
+        &tr!("Settings"),
+        "preferences-system-symbolic",
     );
     stack.add_titled_with_icon(&scrolled, Some("code"), &tr!("Code"), "text-x-generic-symbolic");
 
@@ -344,17 +371,31 @@ fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<Stri
     let preview_box = gtk::Box::builder()
         .spacing(8)
         .margin_end(6)
-        .tooltip_text(tr!("Show the theme on the desktop with conky; it follows each change"))
+        .tooltip_text(tr!(
+            "Show the theme on the desktop with conky; it follows each change (Ctrl+P)"
+        ))
         .build();
     let preview_label = gtk::Label::new(Some(&tr!("Preview")));
     preview_label.set_mnemonic_widget(Some(&preview));
     preview_box.append(&preview_label);
     preview_box.append(&preview);
     let header = adw::HeaderBar::builder().title_widget(&switcher).build();
+    let back = gtk::Button::builder()
+        .icon_name("go-previous-symbolic")
+        .tooltip_text(tr!("Back to the themes"))
+        .build();
+    let title = gtk::Label::builder()
+        .css_classes(["heading"])
+        .ellipsize(gtk::pango::EllipsizeMode::End)
+        .max_width_chars(18)
+        .margin_end(6)
+        .build();
+    header.pack_start(&back);
+    header.pack_start(&title);
     header.pack_end(&save);
     header.pack_end(&preview_box);
     // Layout undo / redo, shown on its tab.
-    let history = gtk::Box::builder().spacing(6).visible(false).build();
+    let history = gtk::Box::builder().spacing(6).build();
     let undo_redo = gtk::Box::builder().css_classes(["linked"]).build();
     undo_redo.append(&layout_view.undo_button);
     undo_redo.append(&layout_view.redo_button);
@@ -382,18 +423,20 @@ fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<Stri
     toolbar.add_top_bar(&header);
     toolbar.set_content(Some(&toasts));
 
-    // Attached to the application: it keeps running while an editor is open,
-    // so the session is always closed (and its preview stopped).
-    let window = adw::Window::builder()
-        .transient_for(parent)
-        .default_width(1100)
-        .default_height(760)
-        .content(&toolbar)
+    // Leaving goes through `request_close`, which asks about unsaved changes:
+    // no automatic back button, gesture or Escape.
+    let page = adw::NavigationPage::builder()
+        .child(&toolbar)
+        .title(theme.name.as_str())
+        .tag(PAGE)
+        .can_pop(false)
         .build();
-    window.set_application(parent.application().as_ref());
 
     let ed = Rc::new(Editor {
         window: window.clone(),
+        nav: nav.clone(),
+        page: page.clone(),
+        title,
         toasts,
         banner: banner.clone(),
         banner_action: Cell::new(BannerAction::None),
@@ -409,7 +452,9 @@ fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<Stri
         _dictionary: dictionary,
         live_pending: Rc::new(RefCell::new(None)),
         callbacks,
-        closing: Cell::new(false),
+        closed: Cell::new(false),
+        keep: RefCell::new(None),
+        window_handler: RefCell::new(None),
         layout_view,
         catalog,
         layout_pending: Rc::new(RefCell::new(None)),
@@ -425,6 +470,16 @@ fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<Stri
     if initial.is_some() {
         // Text taken over from another session: to apply and save.
         ed.schedule_live();
+    }
+    // A theme drawn by its own Lua script has nothing to show in the layout.
+    let source = ed.text();
+    if ed.layout_view.layout.borrow().is_empty()
+        && !text_import::has_text(&source)
+        && ["lua_draw_hook_pre", "lua_draw_hook_post"]
+            .iter()
+            .any(|key| editor::config_value(&source, key).is_some())
+    {
+        stack.set_visible_child_name("settings");
     }
     // Theme without a layout whose content is conky text: conversion
     // offered in the Layout tab.
@@ -474,36 +529,48 @@ fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<Stri
             ed.save();
         }
     });
-    let shortcuts = gtk::ShortcutController::new();
     let weak = Rc::downgrade(&ed);
-    shortcuts.add_shortcut(gtk::Shortcut::new(
-        gtk::ShortcutTrigger::parse_string("<Control>s"),
-        Some(gtk::CallbackAction::new(move |_, _| {
-            if let Some(ed) = weak.upgrade() {
-                ed.save();
-            }
-            glib::Propagation::Stop
-        })),
-    ));
-    window.add_controller(shortcuts);
-
-    // Closing: ask for confirmation if there are unsaved changes.
-    let keep_alive = RefCell::new(Some(ed.clone()));
-    let weak = Rc::downgrade(&ed);
-    window.connect_close_request(move |_| {
-        let Some(ed) = weak.upgrade() else {
-            return glib::Propagation::Proceed;
-        };
-        if ed.closing.get() || !ed.is_modified() || ed.read_only {
-            ed.finish();
-            keep_alive.borrow_mut().take();
-            return glib::Propagation::Proceed;
+    back.connect_clicked(move |_| {
+        if let Some(ed) = weak.upgrade() {
+            ed.request_close(false);
         }
-        ed.confirm_close();
-        glib::Propagation::Stop
     });
+    let shortcuts = gtk::ShortcutController::new();
+    shortcuts.set_scope(gtk::ShortcutScope::Managed);
+    let shortcut = |trigger: &str, run: fn(&Rc<Editor>)| {
+        let weak = Rc::downgrade(&ed);
+        shortcuts.add_shortcut(gtk::Shortcut::new(
+            gtk::ShortcutTrigger::parse_string(trigger),
+            Some(gtk::CallbackAction::new(move |_, _| {
+                if let Some(ed) = weak.upgrade() {
+                    run(&ed);
+                }
+                glib::Propagation::Stop
+            })),
+        ));
+    };
+    shortcut("<Control>s", |ed| ed.save());
+    shortcut("<Control>p", |ed| {
+        if ed.preview.is_sensitive() {
+            ed.preview.set_active(!ed.preview.is_active());
+        }
+    });
+    toolbar.add_controller(shortcuts);
 
-    window.present();
+    // Closing the window: ask for confirmation if there are unsaved changes.
+    let weak = Rc::downgrade(&ed);
+    let handler = window.connect_close_request(move |_| match weak.upgrade() {
+        Some(ed) if !ed.closed.get() => {
+            // Later: GTK ignores a second close during this one.
+            glib::idle_add_local_once(move || ed.request_close(true));
+            glib::Propagation::Stop
+        }
+        _ => glib::Propagation::Proceed,
+    });
+    *ed.window_handler.borrow_mut() = Some(handler);
+    *ed.keep.borrow_mut() = Some(ed.clone());
+
+    nav.push(&page);
 
     #[cfg(debug_assertions)]
     if crate::screenshot::folder().is_some() {
@@ -527,16 +594,15 @@ fn screenshots(ed: &Rc<Editor>) {
             glib::timeout_add_local_once(Duration::from_millis(2000), move || save(&ed.window, file));
         })
     };
-    let ed2 = ed.clone();
+    let (ed2, window) = (ed.clone(), ed.window.clone());
     sequence(vec![
         tab("layout", "editor-layout"),
         tab("settings", "editor-settings"),
-        // Close the editor (and its session), then quit.
-        Box::new(move || ed2.window.close()),
-        Box::new(|| {
-            if let Some(app) = gtk::gio::Application::default() {
-                app.quit();
-            }
+        // Back to the gallery, then close the window (and the application).
+        Box::new(move || ed2.request_close(false)),
+        Box::new(move || {
+            save(&window, "back-to-gallery");
+            glib::timeout_add_local_once(Duration::from_millis(1000), move || window.close());
         }),
     ]);
 }
@@ -678,8 +744,11 @@ impl Editor {
         let Some(theme) = self.theme() else { return };
         let modified = self.is_modified();
         let mark = if modified { "• " } else { "" };
-        self.window
-            .set_title(Some(&format!("{mark}{}", tr!("Editing “{}”", theme.name))));
+        let title = tr!("Editing “{}”", theme.name);
+        self.window.set_title(Some(&format!("{mark}{title}")));
+        self.page.set_title(&title);
+        self.title.set_label(&format!("{mark}{}", theme.name));
+        self.title.set_tooltip_text(Some(&title));
         self.save.set_sensitive(modified && !self.read_only);
     }
 
@@ -775,7 +844,7 @@ impl Editor {
                 (session, result)
             },
             move |(session, result)| {
-                let ed = weak.upgrade().filter(|ed| ed.window.is_visible());
+                let ed = weak.upgrade().filter(|ed| !ed.closed.get());
                 let Some(ed) = ed else {
                     // Editor closed meanwhile: close the session all the same.
                     spawn(move || session.close(), |_| {});
@@ -867,7 +936,34 @@ impl Editor {
         self.update_title();
     }
 
-    fn confirm_close(self: &Rc<Self>) {
+    /// Goes back to the gallery, or closes the window with `quit`; asks first
+    /// if there are unsaved changes.
+    fn request_close(self: &Rc<Self>, quit: bool) {
+        if self.is_modified() && !self.read_only {
+            self.confirm_close(quit);
+        } else {
+            self.close(quit);
+        }
+    }
+
+    fn close(&self, quit: bool) {
+        if self.closed.replace(true) {
+            return;
+        }
+        self.finish();
+        self.window.set_title(Some("conky studio"));
+        if quit {
+            self.window.close();
+        } else {
+            self.nav.pop();
+        }
+        if let Some(handler) = self.window_handler.take() {
+            self.window.disconnect(handler);
+        }
+        self.keep.take();
+    }
+
+    fn confirm_close(self: &Rc<Self>, quit: bool) {
         let dialog = adw::AlertDialog::new(
             Some(&tr!("Save the changes?")),
             Some(&tr!("Unsaved changes will be lost.")),
@@ -892,8 +988,7 @@ impl Editor {
                 "discard" => {}
                 _ => return,
             }
-            ed.closing.set(true);
-            ed.window.close();
+            ed.close(quit);
         });
         dialog.present(Some(&self.window));
     }
@@ -930,14 +1025,10 @@ impl Editor {
                 let Some(ed) = weak.upgrade() else { return };
                 match res {
                     Ok(copy) => {
-                        let parent = ed.window.transient_for().and_downcast::<adw::ApplicationWindow>();
                         let callbacks = ed.callbacks.clone();
                         (callbacks.copied)();
-                        ed.closing.set(true);
-                        ed.window.close();
-                        if let Some(parent) = parent {
-                            open(&parent, copy, Some(text), callbacks);
-                        }
+                        ed.close(false);
+                        open(&ed.window, &ed.nav, copy, Some(text), callbacks);
                     }
                     Err(e) => ed.toast(&tr!("Copy failed: {}", e)),
                 }

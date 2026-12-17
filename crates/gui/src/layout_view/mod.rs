@@ -5,12 +5,14 @@
 //! The preview uses the geometry of `core::layout` (the same as the script
 //! drawn by conky), with sample values.
 
+mod layers;
 mod palette;
 mod properties;
 mod render;
 mod widgets;
 
 use std::cell::{Cell, RefCell};
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -89,8 +91,14 @@ enum Drag {
 
 pub struct LayoutView {
     pub widget: gtk::Box,
-    /// Blocks and their elements, in the left-hand panel.
+    /// "Layers" tab: its rows, what they show, the buttons that act on the
+    /// selection, the folded blocks, and whether a row is being renamed.
     outline: gtk::ListBox,
+    lines: RefCell<Vec<layers::Line>>,
+    layer_names: RefCell<Vec<layers::NameCell>>,
+    layer_tools: gtk::Box,
+    folded: RefCell<BTreeSet<usize>>,
+    renaming: Cell<bool>,
     pub layout: Rc<RefCell<Layout>>,
     catalog: Rc<Vec<Block>>,
     area: gtk::DrawingArea,
@@ -169,11 +177,11 @@ impl LayoutView {
             .shrink_end_child(false)
             .hexpand(true)
             .build();
-        // Palette and outline on the left, filled once the view exists.
+        // Elements to add and layers on the left, filled once the view exists.
         let widget = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         let outline = gtk::ListBox::builder()
             .selection_mode(gtk::SelectionMode::Single)
-            .css_classes(["boxed-list"])
+            .css_classes(["navigation-sidebar"])
             .build();
         let undo_button = gtk::Button::builder()
             .icon_name("edit-undo-symbolic")
@@ -195,6 +203,11 @@ impl LayoutView {
         let view = Rc::new(LayoutView {
             widget: widget.clone(),
             outline,
+            lines: RefCell::new(Vec::new()),
+            layer_names: RefCell::new(Vec::new()),
+            layer_tools: gtk::Box::new(gtk::Orientation::Horizontal, 2),
+            folded: RefCell::new(BTreeSet::new()),
+            renaming: Cell::new(false),
             guides_button: guides_button.clone(),
             history: RefCell::new(History {
                 undo: Vec::new(),
@@ -223,7 +236,7 @@ impl LayoutView {
         });
 
         *view.me.borrow_mut() = Rc::downgrade(&view);
-        widget.append(&view.palette());
+        widget.append(&view.sidebar());
         widget.append(&gtk::Separator::new(gtk::Orientation::Vertical));
         widget.append(&paned);
         view.accept_drops();
@@ -310,6 +323,35 @@ impl LayoutView {
 
         view.rebuild();
         view
+    }
+
+    /// Left-hand panel: the elements to add, and the layers (shown first when
+    /// the theme has some).
+    fn sidebar(self: &Rc<Self>) -> gtk::Widget {
+        let stack = gtk::Stack::builder().vexpand(true).build();
+        stack.add_titled(&self.palette(), Some("elements"), &tr!("Elements"));
+        stack.add_titled(&self.layers(), Some("layers"), &tr!("Layers"));
+        if !self.layout.borrow().is_empty() {
+            stack.set_visible_child_name("layers");
+        }
+        let switcher = gtk::StackSwitcher::builder()
+            .stack(&stack)
+            .halign(gtk::Align::Fill)
+            .margin_top(10)
+            .margin_bottom(8)
+            .margin_start(12)
+            .margin_end(12)
+            .build();
+        let side = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .width_request(264)
+            // The buttons inside expand: not the panel.
+            .hexpand(false)
+            .build();
+        side.set_hexpand_set(true);
+        side.append(&switcher);
+        side.append(&stack);
+        side.upcast()
     }
 
     /// Records the current state as a step (if it changed).
@@ -443,6 +485,9 @@ impl LayoutView {
     /// proportions: an element (its block grows with it), a block with its
     /// elements within the frame.
     fn scale(self: &Rc<Self>, sel: Sel, factor: f64) {
+        if self.refuse_locked(sel) {
+            return;
+        }
         match sel {
             Sel::Element(pi, ei) => {
                 let Some(e) = self.element(pi, ei) else { return };
@@ -574,8 +619,14 @@ impl LayoutView {
         let blue = |cr: &Context| cr.set_source_rgba(0.21, 0.52, 0.89, 1.0);
         let sel = self.selected.get();
         for (pi, panel) in layout.panels.iter().enumerate() {
-            draw_panel(cr, panel);
-            for e in &panel.elements {
+            // Hidden: only its outline, while it is in use.
+            if panel.hidden && sel.map(Sel::panel) != Some(pi) {
+                continue;
+            }
+            if !panel.hidden {
+                draw_panel(cr, panel);
+            }
+            for e in panel.elements.iter().filter(|e| !e.hidden && !panel.hidden) {
                 let Some(block) = self.block(&e.kind) else { continue };
                 let mut abs = e.clone();
                 abs.x += panel.x;
@@ -701,7 +752,7 @@ impl LayoutView {
         let layout = self.layout.borrow();
         let near = |a: f64, b: f64, tol: f64| (a - b).abs() <= tol / z;
         // Handles of the selection.
-        match self.selected.get() {
+        match self.selected.get().filter(|s| !self.is_locked(*s)) {
             Some(Sel::Element(pi, ei)) => {
                 if let Some(p) = layout.panels.get(pi)
                     && let Some(e) = p.elements.get(ei)
@@ -741,8 +792,15 @@ impl LayoutView {
         let inside =
             |x: f64, y: f64, w: f64, h: f64| fx >= x - 2.0 && fx <= x + w + 2.0 && fy >= y - 2.0 && fy <= y + h + 2.0;
         // Elements first (on top), then the blocks; the last one drawn wins.
+        // Hidden and locked layers let the click through.
         for (pi, p) in layout.panels.iter().enumerate().rev() {
+            if p.hidden || p.locked {
+                continue;
+            }
             for (ei, e) in p.elements.iter().enumerate().rev() {
+                if e.hidden || e.locked {
+                    continue;
+                }
                 let (ex, ey) = (f64::from(p.x + e.x), f64::from(p.y + e.y));
                 if inside(ex, ey, f64::from(e.width), self.height(e)) {
                     return Some((Sel::Element(pi, ei), Drag::Move { x: e.x, y: e.y }));
@@ -883,6 +941,9 @@ impl LayoutView {
             }
             _ => return glib::Propagation::Proceed,
         };
+        if self.refuse_locked(sel) {
+            return glib::Propagation::Stop;
+        }
         match sel {
             Sel::Panel(pi) => self.edit_panel(pi, |p| {
                 p.x = (p.x + dx).max(0);
@@ -897,7 +958,29 @@ impl LayoutView {
         glib::Propagation::Stop
     }
 
+    /// Says so when `sel` is locked.
+    fn refuse_locked(&self, sel: Sel) -> bool {
+        let locked = self.is_locked(sel);
+        if locked {
+            (self.warn)(&tr!("This layer is locked: unlock it in the Layers tab"));
+        }
+        locked
+    }
+
     fn remove(self: &Rc<Self>, sel: Sel) {
+        if self.refuse_locked(sel) {
+            return;
+        }
+        if let Sel::Panel(pi) = sel {
+            let folded = self.folded.take();
+            self.folded.replace(
+                folded
+                    .into_iter()
+                    .filter(|i| *i != pi)
+                    .map(|i| if i > pi { i - 1 } else { i })
+                    .collect(),
+            );
+        }
         {
             let mut l = self.layout.borrow_mut();
             match sel {
@@ -1007,6 +1090,7 @@ impl LayoutView {
         };
         let new = match clip {
             Clip::Panel(mut panel) => {
+                panel.locked = false;
                 let mut l = self.layout.borrow_mut();
                 let bottom = l.panels.iter().map(|p| p.y + p.height as i32).max();
                 panel.y = bottom.map_or(10, |b| b + 10);
@@ -1040,6 +1124,7 @@ impl LayoutView {
                         (10, if panel.elements.is_empty() { 10.0 } else { bottom + 8.0 })
                     }
                 };
+                e.locked = false;
                 e.x = x;
                 e.y = snap(y) as i32;
                 panel.elements.push(e);
@@ -1060,6 +1145,7 @@ impl LayoutView {
                     let Some(mut copy) = l.panels.get(pi).cloned() else {
                         return;
                     };
+                    copy.locked = false;
                     copy.x += 20;
                     copy.y += 20;
                     l.panels.push(copy);
@@ -1070,6 +1156,7 @@ impl LayoutView {
                     let Some(mut copy) = p.elements.get(ei).cloned() else {
                         return;
                     };
+                    copy.locked = false;
                     copy.y += 20;
                     p.elements.push(copy);
                     Sel::Element(pi, p.elements.len() - 1)
@@ -1214,7 +1301,7 @@ impl LayoutView {
             self.page.add(g);
         }
         *self.groups.borrow_mut() = groups;
-        self.rebuild_outline();
+        self.rebuild_layers();
     }
 
     /// Offers (or withdraws, with `None`) the conversion of the theme's text.
@@ -1226,8 +1313,7 @@ impl LayoutView {
 }
 
 /// Draws a layout, with the sample values of the editor, into a PNG file:
-/// previews for the README screenshots, without any value of the machine.
-#[cfg(debug_assertions)]
+/// preview of the theme in the gallery, without starting conky.
 pub(crate) fn render_png(layout: &Layout, catalog: &[Block], path: &std::path::Path) -> Result<(), String> {
     // Room around the frame for the shadows of the blocks.
     const MARGIN: f64 = 12.0;
@@ -1240,9 +1326,9 @@ pub(crate) fn render_png(layout: &Layout, catalog: &[Block], path: &std::path::P
     .map_err(|e| e.to_string())?;
     let cr = Context::new(&surface).map_err(|e| e.to_string())?;
     cr.translate(MARGIN, MARGIN);
-    for panel in &layout.panels {
+    for panel in layout.panels.iter().filter(|p| !p.hidden) {
         draw_panel(&cr, panel);
-        for e in &panel.elements {
+        for e in panel.elements.iter().filter(|e| !e.hidden) {
             let Some(block) = catalog.iter().find(|b| b.id == e.kind) else {
                 continue;
             };

@@ -104,6 +104,26 @@ impl Ui {
         bar.append(&settings);
         bar.append(&switch);
 
+        // The image opens the editor. An old theme is converted first: that
+        // is left to the button that says so.
+        let lua = theme.format == ConfigFormat::Lua;
+        preview.thumb.set_cursor_from_name(Some("pointer"));
+        preview.thumb.set_tooltip_text(Some(&if lua {
+            tr!("Edit the theme")
+        } else {
+            tr!("Display settings, preview and details")
+        }));
+        let click = gtk::GestureClick::new();
+        let (weak, t) = (Rc::downgrade(self), theme.clone());
+        click.connect_released(move |_, _, _, _| {
+            let Some(ui) = weak.upgrade() else { return };
+            if lua {
+                ui.open_editor(t.clone());
+            } else {
+                ui.show_details(&t);
+            }
+        });
+        preview.thumb.add_controller(click);
         preview.thumb.remove_css_class("card");
         preview.thumb.add_css_class("theme-preview");
         preview.thumb.set_size_request(240, 160);

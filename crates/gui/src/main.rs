@@ -29,7 +29,7 @@ fn main() -> glib::ExitCode {
     app.run()
 }
 
-/// Style of the gallery: widgets are mostly made for a dark wallpaper, so
+/// Style of the gallery and of the layers. Widgets are mostly made for a dark wallpaper, so
 /// their previews sit on a dark, slightly coloured background.
 const CSS: &str = "
 .theme-preview {
@@ -37,6 +37,15 @@ const CSS: &str = "
 }
 .theme-preview image {
   color: alpha(white, 0.35);
+}
+.layer-row {
+  min-height: 34px;
+  padding: 0 4px;
+}
+.layer-button {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
 }
 ";
 

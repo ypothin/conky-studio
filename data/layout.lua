@@ -1363,26 +1363,32 @@ function conky_studio_layout()
   end
   if not cs then return end
   local cr = cairo_create(cs)
-  -- Backgrounds and images first, then the theme's Lua drawing, then the rest.
-  for _, p in ipairs(L.panels) do
-    draw_panel(cr, p)
-    for _, b in ipairs(p.blocks) do
-      for _, it in ipairs(b.items) do
-        if it.t == 'image' then draw_image(cr, b, it) end
+  if L.under then
+    -- The theme's own Lua drawing goes over the backgrounds and images, and
+    -- under the rest.
+    for _, p in ipairs(L.panels) do
+      draw_panel(cr, p)
+      for _, b in ipairs(p.blocks) do
+        for _, it in ipairs(b.items) do
+          if it.t == 'image' then draw_image(cr, b, it) end
+        end
       end
     end
-  end
-  if L.under then
-    -- The theme draws on its own surface: ours is flushed first.
+    -- It draws on its own surface: ours is flushed first.
     cairo_surface_flush(cs)
     call_hook(L.under)
     cairo_surface_mark_dirty(cs)
   end
+  -- In the order of the layers: a block covers those before it.
   for _, p in ipairs(L.panels) do
+    if not L.under then draw_panel(cr, p) end
     for _, b in ipairs(p.blocks) do
       for _, it in ipairs(b.items) do
-        local f = it.t ~= 'image' and draw[it.t]
-        if f then f(cr, b, it) end
+        if it.t == 'image' then
+          if not L.under then draw_image(cr, b, it) end
+        elseif draw[it.t] then
+          draw[it.t](cr, b, it)
+        end
       end
     end
   end

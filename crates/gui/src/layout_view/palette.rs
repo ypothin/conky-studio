@@ -1,5 +1,5 @@
-//! Left-hand panel of the layout editor: the elements to add (click, or
-//! drag onto the frame) and the outline of the blocks and their elements.
+//! "Elements" tab of the left-hand panel: the elements to add (click, or
+//! drag onto the frame).
 
 use super::*;
 
@@ -7,7 +7,6 @@ use super::*;
 pub(super) const DRAG_PREFIX: &str = "conky-studio-element:";
 
 impl LayoutView {
-    /// Builds the panel; the outline is filled by `rebuild_outline`.
     pub(super) fn palette(self: &Rc<Self>) -> gtk::Widget {
         let search = gtk::SearchEntry::builder()
             .placeholder_text(tr!("Search elements"))
@@ -57,25 +56,16 @@ impl LayoutView {
         let t = tiles.clone();
         search.connect_search_changed(move |_| t.invalidate_filter());
 
-        let heading = |text: String| {
-            gtk::Label::builder()
-                .label(text)
-                .css_classes(["heading"])
-                .xalign(0.0)
-                .margin_top(6)
-                .build()
-        };
         let content = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)
             .spacing(10)
-            .margin_top(12)
+            .margin_top(4)
             .margin_bottom(12)
             .margin_start(12)
             .margin_end(12)
             .build();
         content.append(&search);
         content.append(&new_block);
-        content.append(&heading(tr!("Elements")));
         content.append(
             &gtk::Label::builder()
                 .label(tr!("Click to add to the selected block, or drag onto the frame."))
@@ -85,26 +75,10 @@ impl LayoutView {
                 .build(),
         );
         content.append(&tiles);
-        content.append(&heading(tr!("Blocks")));
-        content.append(&self.outline);
-
-        let weak = Rc::downgrade(self);
-        self.outline.connect_row_activated(move |_, row| {
-            let Some(v) = weak.upgrade() else { return };
-            let name = row.widget_name();
-            let mut parts = name.split(':').skip(1).map(|n| n.parse::<usize>().ok());
-            let sel = match (parts.next().flatten(), parts.next().flatten()) {
-                (Some(pi), Some(ei)) => Sel::Element(pi, ei),
-                (Some(pi), None) => Sel::Panel(pi),
-                _ => return,
-            };
-            v.area.grab_focus();
-            v.select(Some(sel));
-        });
 
         gtk::ScrolledWindow::builder()
             .hscrollbar_policy(gtk::PolicyType::Never)
-            .width_request(250)
+            .vexpand(true)
             .child(&content)
             .build()
             .upcast()
@@ -181,69 +155,5 @@ impl LayoutView {
             true
         });
         self.area.add_controller(target);
-    }
-
-    /// Lists the blocks and their elements, the selection highlighted.
-    pub(super) fn rebuild_outline(&self) {
-        while let Some(child) = self.outline.first_child() {
-            self.outline.remove(&child);
-        }
-        let layout = self.layout.borrow();
-        let sel = self.selected.get();
-        if layout.panels.is_empty() {
-            let row = gtk::ListBoxRow::builder()
-                .activatable(false)
-                .selectable(false)
-                .child(
-                    &gtk::Label::builder()
-                        .label(tr!("No block yet"))
-                        .css_classes(["dim-label"])
-                        .margin_top(10)
-                        .margin_bottom(10)
-                        .build(),
-                )
-                .build();
-            self.outline.append(&row);
-            return;
-        }
-        let line = |icon: &str, text: &str, indent: i32, bold: bool, name: String| {
-            let b = gtk::Box::builder()
-                .spacing(8)
-                .margin_top(6)
-                .margin_bottom(6)
-                .margin_start(8 + indent)
-                .margin_end(8)
-                .build();
-            b.append(&gtk::Image::from_icon_name(icon));
-            let label = gtk::Label::builder()
-                .label(text)
-                .ellipsize(gtk::pango::EllipsizeMode::End)
-                .xalign(0.0)
-                .build();
-            if bold {
-                label.add_css_class("heading");
-            }
-            b.append(&label);
-            gtk::ListBoxRow::builder().child(&b).name(name).build()
-        };
-        for (pi, panel) in layout.panels.iter().enumerate() {
-            let row = line("window-new-symbolic", &panel.name, 0, true, format!("sel:{pi}"));
-            self.outline.append(&row);
-            if sel == Some(Sel::Panel(pi)) {
-                self.outline.select_row(Some(&row));
-            }
-            for (ei, e) in panel.elements.iter().enumerate() {
-                let (icon, title) = self
-                    .block(&e.kind)
-                    .map_or(("image-missing-symbolic", e.kind.as_str()), |b| {
-                        (b.icon, b.title.as_str())
-                    });
-                let row = line(icon, title, 20, false, format!("sel:{pi}:{ei}"));
-                self.outline.append(&row);
-                if sel == Some(Sel::Element(pi, ei)) {
-                    self.outline.select_row(Some(&row));
-                }
-            }
-        }
     }
 }

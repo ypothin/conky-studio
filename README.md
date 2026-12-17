@@ -19,7 +19,7 @@ The settings of a theme: preview, display layer, screen, position:
 
 ![Settings dialog of a theme](docs/screenshots/theme-details.png)
 
-The layout editor: the element palette on the left, blocks and elements placed freely, here with the calendar dial selected:
+The layout editor: the layers on the left, blocks and elements placed freely, and the properties of the selection:
 
 ![Theme editor, Layout tab](docs/screenshots/editor-layout.png)
 
@@ -226,6 +226,9 @@ running widget is restarted with the converted version, which then benefits from
 📄 "New theme" button: a name and a template (empty, sidebar, cards, gauges),
 then opened in the editor (`conky-studio new "My theme" --template cards`).
 
+The editor opens in the main window (a click on the image of a theme is
+enough), on the Layout tab; the back button returns to the gallery.
+
 - **Settings**: a form (refresh rate, size and margins, borders and effects,
   fonts, colours). Each value is rewritten in place in the file, comments
   and formatting kept; ↺ goes back to conky's default value.
@@ -236,7 +239,7 @@ then opened in the editor (`conky-studio new "My theme" --template cards`).
   and position, and the widget follows each change until you turn it off
   (the theme's own widget is paused meanwhile). The theme is only written
   on save (Ctrl+S). Syntax and conky errors are shown in a banner ("Go to
-  the line", "Restart").
+  the line", "Restart"). Ctrl+P does the same as the switch.
 - **Variables**: the {x} button next to each text of an element, and on
   the Code tab, lists what can be shown, by category and with a search:
   system (operating system, distribution, kernel, computer name, uptime…),
@@ -249,8 +252,11 @@ then opened in the editor (`conky-studio new "My theme" --template cards`).
 - Read-only theme (`/etc/conky`…): "Create an editable copy".
 - **Layout**: on the left, the **palette** of elements (search, click to
   add to the selected block, or drag onto the frame to drop it where you
-  want) and the list of blocks and their elements, to select one even
-  under another. In the middle, the widget frame to scale, where you place with the mouse
+  want), and the **Layers** tab: the blocks and their elements as a tree, the
+  top one first. A click selects, even under another; the eye hides, the
+  padlock makes the mouse ignore a layer, a double click (or F2) renames, and
+  dragging a row changes the order or moves an element to another block.
+  In the middle, the widget frame to scale, where you place with the mouse
   **blocks** (frames with a background, border, rounded corners) containing **elements**
   (clock, **analog clock** with a classic, Roman, modern, minimal or
   **rings** dial, **calendar dial** with the months, weekdays, time, small
@@ -300,9 +306,10 @@ Build requirement: `sudo dnf install gtksourceview5-devel`.
 
 ## Previews
 
-Each theme shows a thumbnail; a click opens it full size in the image viewer.
+Each theme shows an image; a click opens the editor. In the settings dialog, a click opens the image full size.
 The image comes from the theme if it ships one (`<config>.png`, `preview.*`, `screenshot.*`…),
-otherwise from a capture of the widget: automatic while it runs, or on demand (the
+otherwise from its layout, drawn with sample values when the theme is made with the
+layout editor, or from a capture of the widget: automatic while it runs, or on demand (the
 "Generate the preview" button, which starts it for a few seconds). Captures are stored in
 `~/.cache/conky-studio/previews`.
 

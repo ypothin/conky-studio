@@ -73,6 +73,8 @@ const MAX_AUTO_CAPTURES: u8 = 3;
 
 struct Ui {
     window: adw::ApplicationWindow,
+    /// Gallery, then the editor when a theme is open.
+    nav: adw::NavigationView,
     toasts: adw::ToastOverlay,
     /// Theme cards, or the empty state.
     grid: gtk::FlowBox,
@@ -211,16 +213,20 @@ pub fn build(app: &adw::Application) {
     toolbar.add_top_bar(&header);
     toolbar.set_content(Some(&toasts));
 
+    // The editor opens as a page above the gallery, in the same window.
+    let nav = adw::NavigationView::new();
+    nav.add(&adw::NavigationPage::new(&toolbar, "conky studio"));
     let window = adw::ApplicationWindow::builder()
         .application(app)
         .title("conky studio")
-        .default_width(1000)
-        .default_height(760)
-        .content(&toolbar)
+        .default_width(1200)
+        .default_height(800)
+        .content(&nav)
         .build();
 
     let ui = Rc::new(Ui {
         window: window.clone(),
+        nav,
         toasts,
         grid,
         grid_stack,
@@ -295,18 +301,6 @@ pub fn build(app: &adw::Application) {
         true
     });
     toolbar.add_controller(drop);
-    // Screenshots: previews drawn from the layouts, with sample values.
-    #[cfg(debug_assertions)]
-    if crate::screenshot::folder().is_some() {
-        let catalog = conky_studio_core::blocks::catalog();
-        for t in theme::discover() {
-            if let (Ok(Some(layout)), Some(path)) = (conky_studio_core::layout::load(&t.path), preview::cache_path(&t))
-                && let Err(e) = crate::layout_view::render_png(&layout, &catalog, &path)
-            {
-                eprintln!("screenshot preview {}: {e}", t.name);
-            }
-        }
-    }
     ui.reload_themes();
 
     add_actions(&ui);
@@ -323,9 +317,8 @@ pub fn build(app: &adw::Application) {
     // The interface callbacks only keep weak references to
     // `Ui`: the window keeps it alive until it is closed.
     let keep_alive = RefCell::new(Some(ui.clone()));
-    window.connect_close_request(move |_| {
+    window.connect_destroy(move |_| {
         keep_alive.borrow_mut().take();
-        glib::Propagation::Proceed
     });
 
     window.present();
@@ -580,7 +573,9 @@ impl Ui {
             .set_visible_child_name(if themes.is_empty() { "empty" } else { "grid" });
 
         let running = process::running();
+        let catalog = conky_studio_core::blocks::catalog();
         for t in themes {
+            thumbnails::draw_preview(&t, &catalog);
             let on = running.iter().any(|r| r.config.as_deref() == Some(t.path.as_path()));
             let card = self.theme_card(t, on);
             let child = gtk::FlowBoxChild::builder().child(&card).focusable(false).build();
