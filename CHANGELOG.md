@@ -6,6 +6,12 @@ All notable changes to conky studio are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- Exporting a theme whose config is directly in a shared folder (the home
+  folder, `~/.config/conky`, Downloads…) put every file of that folder in the
+  archive, private ones included. Only the config and its layout are exported
+  now, and conky studio says so.
+
 ## [0.5.0] - 2026-12-17
 
 ### Added

@@ -902,11 +902,18 @@ fn export_theme(query: &str, file: &Path) -> Result<()> {
     if file.exists() {
         bail!(tr!("{} already exists: choose another file", pretty(file)));
     }
-    let n = manager::export_theme(&t, file)?;
+    let done = manager::export_theme(&t, file)?;
+    let n = done.files;
     println!(
         "✓ {}",
         trn!("{} file exported to {}", "{} files exported to {}", n, n, pretty(file))
     );
+    if done.config_only {
+        println!(
+            "  {}",
+            tr!("Only the configuration was exported: its folder is shared with other files")
+        );
+    }
     Ok(())
 }
 

@@ -23,7 +23,7 @@ use crate::layout::{self, Layout};
 use crate::manager;
 use crate::process;
 use crate::settings::Settings;
-use crate::theme::{self, ConfigFormat, Theme};
+use crate::theme::{ConfigFormat, Theme};
 use crate::{Error, Result, tr};
 
 /// Value of a setting as written in the theme.
@@ -342,10 +342,7 @@ pub fn is_writable(theme: &Theme) -> bool {
 /// folder…): then only the file is copied.
 pub fn editable_copy(theme: &Theme) -> Result<Theme> {
     let dir = theme.dir();
-    let shared = dirs::home_dir().as_deref() == Some(dir)
-        || theme::search_paths().iter().any(|p| p == dir)
-        || dir == Path::new("/");
-    let report = import::import(if shared { &theme.path } else { dir })?;
+    let report = import::import(if theme.in_shared_dir() { &theme.path } else { dir })?;
     let file_name = theme
         .path
         .file_name()

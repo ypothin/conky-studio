@@ -774,10 +774,7 @@ impl Ui {
     }
 
     pub(super) fn export_dialog(self: &Rc<Self>, theme: &Theme) {
-        let name = theme
-            .dir()
-            .file_name()
-            .map_or_else(|| "theme".into(), |n| n.to_string_lossy().into_owned());
+        let name = conky_studio_core::history::export_name(theme);
         let weak = Rc::downgrade(self);
         let t = theme.clone();
         gtk::FileDialog::builder()
@@ -797,13 +794,20 @@ impl Ui {
                     move |res| {
                         let Some(ui) = weak.upgrade() else { return };
                         match res {
-                            Ok(n) => ui.toast(&trn!(
-                                "{} file exported to {}",
-                                "{} files exported to {}",
-                                n,
-                                n,
-                                pretty(&shown)
-                            )),
+                            Ok(done) => {
+                                ui.toast(&trn!(
+                                    "{} file exported to {}",
+                                    "{} files exported to {}",
+                                    done.files,
+                                    done.files,
+                                    pretty(&shown)
+                                ));
+                                if done.config_only {
+                                    ui.toast(&tr!(
+                                        "Only the configuration was exported: its folder is shared with other files"
+                                    ));
+                                }
+                            }
                             Err(e) => ui.toast(&tr!("Error: {}", e)),
                         }
                     },

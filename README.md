@@ -207,6 +207,10 @@ layout) in `~/.local/share/conky-studio/history/`; the last 30 are
 kept. Going back to a version first keeps the current state, and restarts the widget
 if it is running. In the interface: the "Versions" row and the export button on the theme's card.
 
+The archive holds the whole folder of the theme. If the config is in a folder
+shared with other files (`~/.config/conky`, the home folder, Downloads…), only the
+config and its layout are exported. To export scripts and images too, give the theme a folder of its own.
+
 ## Converting 1.9 themes
 
 ```bash

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: conky-studio\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 11:23+0100\n"
+"POT-Creation-Date: 2026-12-17 14:41+0100\n"
 "PO-Revision-Date: 2026-12-10 09:09+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: French\n"
@@ -247,7 +247,7 @@ msgstr "Commandes"
 #: crates/gui/src/window/theme_card.rs:631
 #: crates/gui/src/window/theme_card.rs:675
 #: crates/gui/src/window/theme_card.rs:758
-#: crates/gui/src/window/theme_card.rs:807
+#: crates/gui/src/window/theme_card.rs:811
 #, rust-format
 msgid "Error: {}"
 msgstr "Erreur : {}"
@@ -611,58 +611,63 @@ msgstr ""
 msgid "with layout"
 msgstr "avec disposition"
 
-#: crates/cli/src/main.rs:903 crates/cli/src/main.rs:924
+#: crates/cli/src/main.rs:903 crates/cli/src/main.rs:931
 #, rust-format
 msgid "{} already exists: choose another file"
 msgstr "{} existe déjà : choisis un autre fichier"
 
-#: crates/cli/src/main.rs:908 crates/gui/src/window/theme_card.rs:801
+#: crates/cli/src/main.rs:909 crates/gui/src/window/theme_card.rs:799
 #, rust-format
 msgid "{} file exported to {}"
 msgid_plural "{} files exported to {}"
 msgstr[0] "{} fichier exporté dans {}"
 msgstr[1] "{} fichiers exportés dans {}"
 
-#: crates/cli/src/main.rs:916 crates/gui/src/window/theme_card.rs:911
+#: crates/cli/src/main.rs:914 crates/gui/src/window/theme_card.rs:807
+msgid ""
+"Only the configuration was exported: its folder is shared with other files"
+msgstr "Seule la configuration a été exportée : son dossier contient d'autres fichiers"
+
+#: crates/cli/src/main.rs:923 crates/gui/src/window/theme_card.rs:915
 #, rust-format
 msgid "Theme deleted: {}"
 msgstr "Thème supprimé : {}"
 
-#: crates/cli/src/main.rs:932
+#: crates/cli/src/main.rs:939
 #, rust-format
 msgid "“{}” converted ({} setting) into {}"
 msgid_plural "“{}” converted ({} settings) into {}"
 msgstr[0] "« {} » converti ({} réglage) dans {}"
 msgstr[1] "« {} » converti ({} réglages) dans {}"
 
-#: crates/cli/src/main.rs:946
+#: crates/cli/src/main.rs:953
 #, rust-format
 msgid "“{}” converted to the Lua syntax ({} setting)"
 msgid_plural "“{}” converted to the Lua syntax ({} settings)"
 msgstr[0] "« {} » converti en syntaxe Lua ({} réglage)"
 msgstr[1] "« {} » converti en syntaxe Lua ({} réglages)"
 
-#: crates/cli/src/main.rs:953
+#: crates/cli/src/main.rs:960
 #, rust-format
 msgid "original saved as: {}"
 msgstr "original sauvegardé : {}"
 
-#: crates/cli/src/main.rs:958
+#: crates/cli/src/main.rs:965
 #, rust-format
 msgid "widget restarted with the new config (PID {})"
 msgstr "widget relancé avec la nouvelle config (PID {})"
 
-#: crates/cli/src/main.rs:968
+#: crates/cli/src/main.rs:975
 #, rust-format
 msgid "Preview shipped with the theme: {}"
 msgstr "Aperçu fourni avec le thème : {}"
 
-#: crates/cli/src/main.rs:972
+#: crates/cli/src/main.rs:979
 #, rust-format
 msgid "Generated preview: {}"
 msgstr "Aperçu généré : {}"
 
-#: crates/cli/src/main.rs:977
+#: crates/cli/src/main.rs:984
 #, rust-format
 msgid "Preview generated: {}"
 msgstr "Aperçu généré : {}"
@@ -1315,7 +1320,7 @@ msgstr "ligne {} : {}"
 msgid "no conky.config table found (or invalid Lua)"
 msgstr "table conky.config introuvable (ou Lua invalide)"
 
-#: crates/core/src/editor.rs:409
+#: crates/core/src/editor.rs:406
 msgid "the editor needs the Lua syntax: convert the theme first"
 msgstr "l'éditeur a besoin de la syntaxe Lua : convertis d'abord le thème"
 
@@ -2238,7 +2243,7 @@ msgid "Unsaved changes will be lost."
 msgstr "Les modifications non enregistrées seront perdues."
 
 #: crates/gui/src/editor.rs:977 crates/gui/src/window/dialogs.rs:46
-#: crates/gui/src/window/theme_card.rs:894
+#: crates/gui/src/window/theme_card.rs:898
 msgid "Cancel"
 msgstr "Annuler"
 
@@ -2567,7 +2572,9 @@ msgstr "Effet"
 msgid ""
 "Glossy highlight, glass edge, glowing border, or the blurred wallpaper "
 "behind the block"
-msgstr "Reflet brillant, bord de verre, bordure lumineuse, ou fond d'écran flouté derrière le bloc"
+msgstr ""
+"Reflet brillant, bord de verre, bordure lumineuse, ou fond d'écran flouté "
+"derrière le bloc"
 
 #: crates/gui/src/layout_view/properties.rs:313
 msgid "Wallpaper not found"
@@ -2577,7 +2584,9 @@ msgstr "Fond d'écran introuvable"
 msgid ""
 "The block is simply transparent. Only the wallpaper of GNOME can be read for "
 "now."
-msgstr "Le bloc est simplement transparent. Seul le fond d'écran de GNOME peut être lu pour l'instant."
+msgstr ""
+"Le bloc est simplement transparent. Seul le fond d'écran de GNOME peut être "
+"lu pour l'instant."
 
 #: crates/gui/src/layout_view/properties.rs:335
 msgid "Blur"
@@ -3324,57 +3333,57 @@ msgstr "Restaurer"
 msgid "Version restored"
 msgstr "Version restaurée"
 
-#: crates/gui/src/window/theme_card.rs:784
+#: crates/gui/src/window/theme_card.rs:781
 msgid "Export the theme"
 msgstr "Exporter le thème"
 
-#: crates/gui/src/window/theme_card.rs:815
+#: crates/gui/src/window/theme_card.rs:819
 msgid "Files"
 msgstr "Fichiers"
 
-#: crates/gui/src/window/theme_card.rs:826
+#: crates/gui/src/window/theme_card.rs:830
 msgid "Open the config in a text editor"
 msgstr "Ouvrir la config dans un éditeur de texte"
 
-#: crates/gui/src/window/theme_card.rs:827
+#: crates/gui/src/window/theme_card.rs:831
 msgid "Open the theme folder"
 msgstr "Ouvrir le dossier du thème"
 
-#: crates/gui/src/window/theme_card.rs:828
+#: crates/gui/src/window/theme_card.rs:832
 msgid "Show the conky log"
 msgstr "Voir le journal de conky"
 
-#: crates/gui/src/window/theme_card.rs:829
+#: crates/gui/src/window/theme_card.rs:833
 msgid "Export the theme to a zip archive"
 msgstr "Exporter le thème dans une archive zip"
 
-#: crates/gui/src/window/theme_card.rs:850
+#: crates/gui/src/window/theme_card.rs:854
 #, rust-format
 msgid "Could not open the folder: {}"
 msgstr "Impossible d'ouvrir le dossier : {}"
 
-#: crates/gui/src/window/theme_card.rs:861
+#: crates/gui/src/window/theme_card.rs:865
 msgid "No log yet: start the widget first"
 msgstr "Pas encore de journal : lance le widget d'abord"
 
-#: crates/gui/src/window/theme_card.rs:871
+#: crates/gui/src/window/theme_card.rs:875
 msgid "Delete this imported theme"
 msgstr "Supprimer ce thème importé"
 
-#: crates/gui/src/window/theme_card.rs:888
+#: crates/gui/src/window/theme_card.rs:892
 msgid "Delete this theme?"
 msgstr "Supprimer ce thème ?"
 
-#: crates/gui/src/window/theme_card.rs:890
+#: crates/gui/src/window/theme_card.rs:894
 #, rust-format
 msgid "The folder {} and its fonts will be deleted, and its widgets stopped."
 msgstr "Le dossier {} et ses polices seront effacés, et ses widgets arrêtés."
 
-#: crates/gui/src/window/theme_card.rs:895
+#: crates/gui/src/window/theme_card.rs:899
 msgid "Delete"
 msgstr "Supprimer"
 
-#: crates/gui/src/window/theme_card.rs:912
+#: crates/gui/src/window/theme_card.rs:916
 #, rust-format
 msgid "Could not delete: {}"
 msgstr "Suppression impossible : {}"

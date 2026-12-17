@@ -218,49 +218,97 @@ fn skipped(name: &str) -> bool {
     name.starts_with('.') || name.ends_with(".bak") || name.ends_with('~')
 }
 
-/// Exports the theme folder to a zip archive, ready to be imported
-/// elsewhere (by conky-studio or by hand). Returns the number of files.
-pub(crate) fn export(theme: &Theme, dest: &Path) -> Result<usize> {
-    let dir = theme.dir();
-    let base = dir
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "theme".into());
-    if dest.starts_with(dir) {
-        return Err(Error::ExportInsideTheme);
+/// Result of [`export`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Exported {
+    /// Number of files in the archive.
+    pub files: usize,
+    /// The folder of the config is shared with other files: only the config
+    /// and its layout were exported.
+    pub config_only: bool,
+}
+
+/// Name given to an exported theme, without extension: its folder, or its
+/// config when the folder is shared (the home folder has the user's name).
+pub fn export_name(theme: &Theme) -> String {
+    let name = if theme.in_shared_dir() {
+        theme.path.file_stem()
+    } else {
+        theme.dir().file_name()
+    };
+    let name = name.map(|n| n.to_string_lossy()).unwrap_or_default();
+    match name.trim_start_matches('.') {
+        "" => "theme".into(),
+        n => n.to_owned(),
     }
+}
+
+/// The config and its layout, when they are regular files.
+fn own_files(theme: &Theme) -> Vec<PathBuf> {
+    let lua = theme.path.with_file_name(layout::lua_file_name(&theme.path));
+    [theme.path.clone(), lua, layout::toml_file(&theme.path)]
+        .into_iter()
+        .filter(|p| fs::symlink_metadata(p).is_ok_and(|m| m.is_file()))
+        .collect()
+}
+
+/// Every file of a folder reserved for a theme, except the [`skipped`] ones.
+fn folder_files(dir: &Path) -> Result<Vec<PathBuf>> {
+    let mut out = Vec::new();
+    let walker = WalkDir::new(dir)
+        .follow_links(false)
+        .into_iter()
+        .filter_entry(|e| e.depth() == 0 || !skipped(&e.file_name().to_string_lossy()));
+    for entry in walker {
+        let entry = entry.map_err(|e| io::Error::other(e.to_string()))?;
+        // Symbolic links are not followed: they could lead outside the theme.
+        if entry.file_type().is_file() {
+            out.push(entry.into_path());
+        }
+    }
+    Ok(out)
+}
+
+/// Exports a theme to a zip archive, ready to be imported elsewhere (by
+/// conky-studio or by hand): its folder, or only its own files when the folder
+/// is shared, so that no unrelated file leaves the computer.
+pub(crate) fn export(theme: &Theme, dest: &Path) -> Result<Exported> {
+    let dir = theme.dir();
+    let base = export_name(theme);
+    let config_only = theme.in_shared_dir();
+    let files = if config_only {
+        let files = own_files(theme);
+        if files.iter().any(|f| f == dest) {
+            return Err(Error::ExportInsideTheme);
+        }
+        files
+    } else {
+        if dest.starts_with(dir) {
+            return Err(Error::ExportInsideTheme);
+        }
+        folder_files(dir)?
+    };
     let tmp = dest.with_file_name(format!(".{}.part", file_name(dest)));
-    let result = (|| -> Result<usize> {
+    let result = (|| -> Result<()> {
         let mut zip = zip::ZipWriter::new(File::create(&tmp)?);
         let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
-        let mut count = 0;
-        let walker = WalkDir::new(dir)
-            .follow_links(false)
-            .into_iter()
-            .filter_entry(|e| e.depth() == 0 || !skipped(&e.file_name().to_string_lossy()));
-        for entry in walker {
-            let entry = entry.map_err(|e| io::Error::other(e.to_string()))?;
-            // Symbolic links are not followed: they could lead outside the theme.
-            if !entry.file_type().is_file() {
-                continue;
-            }
-            let rel = entry
-                .path()
-                .strip_prefix(dir)
-                .map_err(|e| io::Error::other(e.to_string()))?;
+        for path in &files {
+            let rel = path.strip_prefix(dir).map_err(|e| io::Error::other(e.to_string()))?;
             let name = format!("{base}/{}", rel.to_string_lossy());
             zip.start_file(name, opts)
                 .map_err(|e| io::Error::other(e.to_string()))?;
-            io::copy(&mut File::open(entry.path())?, &mut zip)?;
-            count += 1;
+            io::copy(&mut File::open(path)?, &mut zip)?;
         }
         zip.finish().map_err(|e| io::Error::other(e.to_string()))?.flush()?;
-        Ok(count)
+        Ok(())
     })();
     match result {
-        Ok(n) => {
+        Ok(()) => {
             fs::rename(&tmp, dest)?;
-            Ok(n)
+            Ok(Exported {
+                files: files.len(),
+                config_only,
+            })
         }
         Err(e) => {
             let _ = fs::remove_file(&tmp);
@@ -323,7 +371,13 @@ mod tests {
             format: crate::theme::ConfigFormat::Lua,
         };
         let out = themes.path().join("demo.zip");
-        assert_eq!(export(&theme, &out).unwrap(), 2);
+        assert_eq!(
+            export(&theme, &out).unwrap(),
+            Exported {
+                files: 2,
+                config_only: false
+            }
+        );
         let mut zip = zip::ZipArchive::new(File::open(&out).unwrap()).unwrap();
         let mut names: Vec<String> = (0..zip.len())
             .map(|i| zip.by_index(i).unwrap().name().unwrap().into_owned())
@@ -331,5 +385,45 @@ mod tests {
         names.sort();
         assert_eq!(names, ["Demo/demo.conf", "Demo/images/bg.png"]);
         assert!(export(&theme, &dir.join("inside.zip")).is_err());
+    }
+
+    #[test]
+    fn export_from_a_shared_folder_takes_only_the_theme() {
+        let home = tempfile::tempdir().unwrap();
+        for (name, text) in [
+            (".conkyrc", "conky.config = {}\nconky.text = [[x]]"),
+            (".conkyrc.layout.lua", "lua"),
+            ("taxes.ods", "private"),
+        ] {
+            fs::write(home.path().join(name), text).unwrap();
+        }
+        // A layout that is a link would lead to another file.
+        std::os::unix::fs::symlink(home.path().join("taxes.ods"), home.path().join(".conkyrc.layout.toml")).unwrap();
+        let theme = Theme {
+            name: "x".into(),
+            path: home.path().join(".conkyrc"),
+            format: crate::theme::ConfigFormat::Lua,
+        };
+        // Inside the shared folder: allowed, except over the theme itself.
+        assert!(export(&theme, &theme.path).is_err());
+        let out = home.path().join("x.zip");
+        assert_eq!(
+            export(&theme, &out).unwrap(),
+            Exported {
+                files: 2,
+                config_only: true
+            }
+        );
+        let mut zip = zip::ZipArchive::new(File::open(&out).unwrap()).unwrap();
+        let names: Vec<String> = (0..zip.len())
+            .map(|i| zip.by_index(i).unwrap().name().unwrap().into_owned())
+            .collect();
+        assert_eq!(names, ["conkyrc/.conkyrc", "conkyrc/.conkyrc.layout.lua"]);
+        // It can be imported again.
+        let themes = tempfile::tempdir().unwrap();
+        assert_eq!(
+            crate::import::import_into(&out, themes.path()).unwrap().configs.len(),
+            1
+        );
     }
 }

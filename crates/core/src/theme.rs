@@ -45,6 +45,18 @@ impl Theme {
     pub fn dir(&self) -> &Path {
         self.path.parent().unwrap_or(Path::new("/"))
     }
+
+    /// Is the config directly in a folder that also holds files unrelated to
+    /// the theme (`~/.config/conky`, the home folder, Downloads…)? Such a
+    /// folder must not be copied or exported whole. A hidden config
+    /// (`.conkyrc`) never has a folder of its own.
+    pub fn in_shared_dir(&self) -> bool {
+        let hidden = self
+            .path
+            .file_name()
+            .is_some_and(|n| n.as_encoded_bytes().starts_with(b"."));
+        hidden || is_shared(self.dir(), &shared_dirs())
+    }
 }
 
 /// Locations to search for themes, by priority.
@@ -63,6 +75,38 @@ pub fn search_paths() -> Vec<PathBuf> {
     }
     out.push(PathBuf::from("/etc/conky"));
     out
+}
+
+/// Folders that are never reserved for one theme.
+fn shared_dirs() -> Vec<PathBuf> {
+    let mut out = search_paths();
+    out.push(std::env::temp_dir());
+    out.extend(
+        [
+            dirs::home_dir(),
+            dirs::config_dir(),
+            dirs::data_dir(),
+            dirs::desktop_dir(),
+            dirs::document_dir(),
+            dirs::download_dir(),
+            dirs::picture_dir(),
+            dirs::public_dir(),
+            dirs::template_dir(),
+            dirs::video_dir(),
+            dirs::audio_dir(),
+        ]
+        .into_iter()
+        .flatten(),
+    );
+    out
+}
+
+/// `dir` is one of the `shared` folders, or contains one of them.
+fn is_shared(dir: &Path, shared: &[PathBuf]) -> bool {
+    shared
+        .iter()
+        // Theme paths are canonical: these must be too (`~/.conky` may be a link).
+        .any(|s| s.starts_with(dir) || s.canonicalize().is_ok_and(|s| s.starts_with(dir)))
 }
 
 /// Guesses the syntax of a file; `None` if it is not a conky config.
@@ -198,6 +242,31 @@ pub fn find(themes: &[Theme], query: &str) -> Result<Theme> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shared_folders() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().canonicalize().unwrap();
+        fs::create_dir_all(root.join("home/real/Gotham")).unwrap();
+        std::os::unix::fs::symlink(root.join("home/real"), root.join("home/.conky")).unwrap();
+        let shared = [root.join("home"), root.join("home/.conky"), root.join("missing")];
+        for dir in ["home", "home/real", "", "missing"] {
+            assert!(is_shared(&root.join(dir), &shared), "{dir}");
+        }
+        assert!(is_shared(Path::new("/"), &shared));
+        assert!(!is_shared(&root.join("home/real/Gotham"), &shared));
+        assert!(!is_shared(&root.join("home/other"), &shared));
+
+        let at = |path: PathBuf| Theme {
+            name: "x".into(),
+            path,
+            format: ConfigFormat::Lua,
+        };
+        let home = dirs::home_dir().unwrap();
+        assert!(at(home.join("clock.conf")).in_shared_dir());
+        assert!(at(home.join("dotfiles/.conkyrc")).in_shared_dir());
+        assert!(!at(home.join(".config/conky/Gotham/gotham.conf")).in_shared_dir());
+    }
 
     #[test]
     fn templates_are_not_themes() {

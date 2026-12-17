@@ -411,8 +411,9 @@ pub fn repair_paths(theme: &Theme) -> Result<usize> {
     crate::paths::fix_theme(theme, true)
 }
 
-/// Exports the theme folder to a zip archive.
-pub fn export_theme(theme: &Theme, dest: &std::path::Path) -> Result<usize> {
+/// Exports a theme to a zip archive: its folder, or only its own files when
+/// the folder is shared.
+pub fn export_theme(theme: &Theme, dest: &std::path::Path) -> Result<crate::history::Exported> {
     crate::history::export(theme, dest)
 }
 
