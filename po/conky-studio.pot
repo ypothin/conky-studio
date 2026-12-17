@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: conky-studio\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 14:41+0100\n"
+"POT-Creation-Date: 2026-12-17 14:54+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -677,589 +677,590 @@ msgstr ""
 msgid "Bottom right"
 msgstr ""
 
-#: crates/core/src/blocks.rs:121
-msgid "Label"
+#: crates/core/src/blocks/basic.rs:12
+msgid "Section title"
 msgstr ""
 
-#: crates/core/src/blocks.rs:129 crates/core/src/blocks.rs:1248
-msgid "Text only"
+#: crates/core/src/blocks/basic.rs:13
+msgid "A colored heading with a line"
 msgstr ""
 
-#: crates/core/src/blocks.rs:130
-msgid "Text and bar"
+#: crates/core/src/blocks/basic.rs:16 crates/core/src/templates.rs:143
+msgid "SYSTEM"
 msgstr ""
 
-#: crates/core/src/blocks.rs:133 crates/core/src/blocks.rs:1249
-msgid "Text and graph"
+#: crates/core/src/blocks/basic.rs:19
+msgid "Line after the title"
 msgstr ""
 
-#: crates/core/src/blocks.rs:137 crates/core/src/blocks.rs:1246
-#: crates/gui/src/layout_view/properties.rs:629
-msgid "Style"
+#: crates/core/src/blocks/basic.rs:39
+msgid "Separator"
 msgstr ""
 
-#: crates/core/src/blocks.rs:394 crates/core/src/blocks.rs:1167
-#: crates/core/src/blocks.rs:1525
+#: crates/core/src/blocks/basic.rs:40
+msgid "A line or an empty line between two blocks"
+msgstr ""
+
+#: crates/core/src/blocks/basic.rs:45 crates/core/src/blocks/basic.rs:137
+msgid "Kind"
+msgstr ""
+
+#: crates/core/src/blocks/basic.rs:47 crates/core/src/style.rs:128
+msgid "Line"
+msgstr ""
+
+#: crates/core/src/blocks/basic.rs:48
+msgid "Dotted line"
+msgstr ""
+
+#: crates/core/src/blocks/basic.rs:49
+msgid "Empty line"
+msgstr ""
+
+#: crates/core/src/blocks/basic.rs:54 crates/core/src/blocks/gauges.rs:105
+msgid "Thickness"
+msgstr ""
+
+#: crates/core/src/blocks/basic.rs:77
+msgid "Free text"
+msgstr ""
+
+#: crates/core/src/blocks/basic.rs:78
+msgid "Any text, with conky variables such as ${cpu} or ${time %H:%M}"
+msgstr ""
+
+#: crates/core/src/blocks/basic.rs:83
+msgid "Text"
+msgstr ""
+
+#: crates/core/src/blocks/basic.rs:89
+msgid "Bold"
+msgstr ""
+
+#: crates/core/src/blocks/basic.rs:95
+msgid "Alignment"
+msgstr ""
+
+#: crates/core/src/blocks/basic.rs:97
+msgid "Left"
+msgstr ""
+
+#: crates/core/src/blocks/basic.rs:98
+msgid "Centered"
+msgstr ""
+
+#: crates/core/src/blocks/basic.rs:99
+msgid "Right"
+msgstr ""
+
+#: crates/core/src/blocks/basic.rs:125
+msgid "Custom bar or graph"
+msgstr ""
+
+#: crates/core/src/blocks/basic.rs:126
+msgid "A bar (value from 0 to 100) or a graph of any conky variable"
+msgstr ""
+
+#: crates/core/src/blocks/basic.rs:131
+msgid "Conky variable"
+msgstr ""
+
+#: crates/core/src/blocks/basic.rs:138
+msgid "Bar"
+msgstr ""
+
+#: crates/core/src/blocks/basic.rs:138
+msgid "Graph"
+msgstr ""
+
+#: crates/core/src/blocks/basic.rs:142
+msgid "Graph maximum (0: automatic)"
+msgstr ""
+
+#: crates/core/src/blocks/basic.rs:166
+msgid "Image"
+msgstr ""
+
+#: crates/core/src/blocks/basic.rs:167
+msgid "A PNG picture"
+msgstr ""
+
+#: crates/core/src/blocks/basic.rs:172
+msgid "PNG file"
+msgstr ""
+
+#: crates/core/src/blocks/basic.rs:178
+#: crates/gui/src/layout_view/properties.rs:136
+#: crates/gui/src/layout_view/properties.rs:807
+msgid "Height"
+msgstr ""
+
+#: crates/core/src/blocks/clock.rs:11 crates/core/src/templates.rs:131
+msgid "Clock"
+msgstr ""
+
+#: crates/core/src/blocks/clock.rs:12
+msgid "Time in a large font, with the date"
+msgstr ""
+
+#: crates/core/src/blocks/clock.rs:17 crates/core/src/blocks/gauges.rs:209
+msgid "Format"
+msgstr ""
+
+#: crates/core/src/blocks/clock.rs:26
+msgid "Size"
+msgstr ""
+
+#: crates/core/src/blocks/clock.rs:32
+msgid "Show the date"
+msgstr ""
+
+#: crates/core/src/blocks/clock.rs:62
+msgid "Analog clock"
+msgstr ""
+
+#: crates/core/src/blocks/clock.rs:63
+msgid "A watch face with hands, at the current time"
+msgstr ""
+
+#: crates/core/src/blocks/clock.rs:68
+msgid "Dial"
+msgstr ""
+
+#: crates/core/src/blocks/clock.rs:70
+msgid "Classic (numerals)"
+msgstr ""
+
+#: crates/core/src/blocks/clock.rs:71
+msgid "Roman (XII, III, VI, IX)"
+msgstr ""
+
+#: crates/core/src/blocks/clock.rs:72
+msgid "Modern (bars)"
+msgstr ""
+
+#: crates/core/src/blocks/clock.rs:73
+msgid "Minimal (dots)"
+msgstr ""
+
+#: crates/core/src/blocks/clock.rs:74
+msgid "Rings (day, hours, minutes, seconds)"
+msgstr ""
+
+#: crates/core/src/blocks/clock.rs:79
+msgid "Hands"
+msgstr ""
+
+#: crates/core/src/blocks/clock.rs:81
+msgid "Sword (faceted)"
+msgstr ""
+
+#: crates/core/src/blocks/clock.rs:82
+msgid "Baton (rounded)"
+msgstr ""
+
+#: crates/core/src/blocks/clock.rs:87
+msgid "Seconds hand"
+msgstr ""
+
+#: crates/core/src/blocks/clock.rs:93
+msgid "Date window"
+msgstr ""
+
+#: crates/core/src/blocks/clock.rs:99
+msgid "Tinted dial"
+msgstr ""
+
+#: crates/core/src/blocks/clock.rs:105
+msgid "Text under the center"
+msgstr ""
+
+#: crates/core/src/blocks/gauges.rs:13 crates/core/src/blocks/mod.rs:180
+#: crates/core/src/blocks/system.rs:49
 msgid "CPU"
 msgstr ""
 
-#: crates/core/src/blocks.rs:398 crates/core/src/blocks.rs:422
-#: crates/core/src/blocks.rs:661
+#: crates/core/src/blocks/gauges.rs:17 crates/core/src/blocks/gauges.rs:41
+#: crates/core/src/blocks/system.rs:105
 #, rust-format
 msgid "Core {}"
 msgstr ""
 
-#: crates/core/src/blocks.rs:401 crates/core/src/blocks.rs:1203
+#: crates/core/src/blocks/gauges.rs:20 crates/core/src/blocks/system.rs:120
 msgid "RAM"
 msgstr ""
 
-#: crates/core/src/blocks.rs:404 crates/core/src/blocks.rs:424
-#: crates/core/src/blocks.rs:673
+#: crates/core/src/blocks/gauges.rs:23 crates/core/src/blocks/gauges.rs:43
+#: crates/core/src/blocks/system.rs:138
 msgid "Swap"
 msgstr ""
 
-#: crates/core/src/blocks.rs:410 crates/core/src/blocks.rs:1272
-#: crates/core/src/blocks.rs:1276 crates/core/src/blocks.rs:1277
+#: crates/core/src/blocks/gauges.rs:29 crates/core/src/blocks/system.rs:267
+#: crates/core/src/blocks/system.rs:271 crates/core/src/blocks/system.rs:272
 #: crates/core/src/variables.rs:216
 msgid "Battery"
 msgstr ""
 
-#: crates/core/src/blocks.rs:414 crates/core/src/blocks.rs:649
+#: crates/core/src/blocks/gauges.rs:33 crates/core/src/blocks/system.rs:73
 #: crates/core/src/variables.rs:136
 msgid "Temperature"
 msgstr ""
 
-#: crates/core/src/blocks.rs:421 crates/core/src/blocks.rs:1163
-#: crates/core/src/blocks.rs:1360 crates/core/src/templates.rs:181
+#: crates/core/src/blocks/gauges.rs:40 crates/core/src/blocks/system.rs:45
+#: crates/core/src/blocks/system.rs:317 crates/core/src/templates.rs:181
 #: crates/core/src/variables.rs:124
 msgid "Processor"
 msgstr ""
 
-#: crates/core/src/blocks.rs:423 crates/core/src/blocks.rs:1199
-#: crates/core/src/blocks.rs:1360 crates/core/src/templates.rs:149
+#: crates/core/src/blocks/gauges.rs:42 crates/core/src/blocks/system.rs:116
+#: crates/core/src/blocks/system.rs:317 crates/core/src/templates.rs:149
 #: crates/core/src/templates.rs:187 crates/core/src/variables.rs:142
 msgid "Memory"
 msgstr ""
 
-#: crates/core/src/blocks.rs:428
+#: crates/core/src/blocks/gauges.rs:47
 #, rust-format
 msgid "Disk {}"
 msgstr ""
 
-#: crates/core/src/blocks.rs:433
+#: crates/core/src/blocks/gauges.rs:52
 #, rust-format
 msgid "Battery {}"
 msgstr ""
 
-#: crates/core/src/blocks.rs:436
+#: crates/core/src/blocks/gauges.rs:55
 msgid "Processor temperature"
 msgstr ""
 
-#: crates/core/src/blocks.rs:604
-msgid "Clear sky"
-msgstr ""
-
-#: crates/core/src/blocks.rs:605
-msgid "Partly cloudy"
-msgstr ""
-
-#: crates/core/src/blocks.rs:606
-msgid "Cloudy"
-msgstr ""
-
-#: crates/core/src/blocks.rs:607
-msgid "Fog"
-msgstr ""
-
-#: crates/core/src/blocks.rs:608
-msgid "Drizzle"
-msgstr ""
-
-#: crates/core/src/blocks.rs:609
-msgid "Rain"
-msgstr ""
-
-#: crates/core/src/blocks.rs:610
-msgid "Snow"
-msgstr ""
-
-#: crates/core/src/blocks.rs:611
-msgid "Thunderstorm"
-msgstr ""
-
-#: crates/core/src/blocks.rs:612
-msgid "Waiting for the weather…"
-msgstr ""
-
-#: crates/core/src/blocks.rs:634
-msgid "Kernel"
-msgstr ""
-
-#: crates/core/src/blocks.rs:636 crates/core/src/variables.rs:79
-msgid "Uptime"
-msgstr ""
-
-#: crates/core/src/blocks.rs:644
-msgid "Frequency"
-msgstr ""
-
-#: crates/core/src/blocks.rs:697
-msgid "Read / write"
-msgstr ""
-
-#: crates/core/src/blocks.rs:717
-msgid "Address"
-msgstr ""
-
-#: crates/core/src/blocks.rs:719
-msgid "Down"
-msgstr ""
-
-#: crates/core/src/blocks.rs:723
-msgid "Up"
-msgstr ""
-
-#: crates/core/src/blocks.rs:729 crates/core/src/variables.rs:146
-msgid "Total"
-msgstr ""
-
-#: crates/core/src/blocks.rs:749
-msgid "Remaining"
-msgstr ""
-
-#: crates/core/src/blocks.rs:957
-msgid "Do not show"
-msgstr ""
-
-#: crates/core/src/blocks.rs:965
-msgid "Section title"
-msgstr ""
-
-#: crates/core/src/blocks.rs:966
-msgid "A colored heading with a line"
-msgstr ""
-
-#: crates/core/src/blocks.rs:969 crates/core/src/templates.rs:143
-msgid "SYSTEM"
-msgstr ""
-
-#: crates/core/src/blocks.rs:972
-msgid "Line after the title"
-msgstr ""
-
-#: crates/core/src/blocks.rs:982 crates/core/src/templates.rs:131
-msgid "Clock"
-msgstr ""
-
-#: crates/core/src/blocks.rs:983
-msgid "Time in a large font, with the date"
-msgstr ""
-
-#: crates/core/src/blocks.rs:988 crates/core/src/blocks.rs:1088
-msgid "Format"
-msgstr ""
-
-#: crates/core/src/blocks.rs:997
-msgid "Size"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1003
-msgid "Show the date"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1013
-msgid "Analog clock"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1014
-msgid "A watch face with hands, at the current time"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1019
-msgid "Dial"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1021
-msgid "Classic (numerals)"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1022
-msgid "Roman (XII, III, VI, IX)"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1023
-msgid "Modern (bars)"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1024
-msgid "Minimal (dots)"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1025
-msgid "Rings (day, hours, minutes, seconds)"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1030
-msgid "Hands"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1032
-msgid "Sword (faceted)"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1033
-msgid "Baton (rounded)"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1038
-msgid "Seconds hand"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1044
-msgid "Date window"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1050
-msgid "Tinted dial"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1056
-msgid "Text under the center"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1065 crates/core/src/blocks.rs:1290
+#: crates/core/src/blocks/gauges.rs:83 crates/core/src/blocks/gauges.rs:186
 #: crates/core/src/style.rs:74
 msgid "None"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1082
+#: crates/core/src/blocks/gauges.rs:88
+msgid "Ring gauge"
+msgstr ""
+
+#: crates/core/src/blocks/gauges.rs:89
+msgid "A circular gauge, with an optional inner ring"
+msgstr ""
+
+#: crates/core/src/blocks/gauges.rs:92
+msgid "Value"
+msgstr ""
+
+#: crates/core/src/blocks/gauges.rs:93
+msgid "Inner ring"
+msgstr ""
+
+#: crates/core/src/blocks/gauges.rs:96
+msgid "Shape"
+msgstr ""
+
+#: crates/core/src/blocks/gauges.rs:98
+msgid "Gauge (270°)"
+msgstr ""
+
+#: crates/core/src/blocks/gauges.rs:99
+msgid "Full circle"
+msgstr ""
+
+#: crates/core/src/blocks/gauges.rs:100
+msgid "Half circle"
+msgstr ""
+
+#: crates/core/src/blocks/gauges.rs:111
+msgid "Rotation (degrees)"
+msgstr ""
+
+#: crates/core/src/blocks/gauges.rs:117
+msgid "Rounded ends"
+msgstr ""
+
+#: crates/core/src/blocks/gauges.rs:123
+msgid "Value in the center"
+msgstr ""
+
+#: crates/core/src/blocks/gauges.rs:129
+msgid "Label in the center"
+msgstr ""
+
+#: crates/core/src/blocks/gauges.rs:135
+msgid "Label (empty: name of the value)"
+msgstr ""
+
+#: crates/core/src/blocks/gauges.rs:203
 msgid "Calendar dial"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1083
+#: crates/core/src/blocks/gauges.rs:204
 msgid ""
 "Months and weekdays around the time, with small gauges and the hours of the "
 "day"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1091
+#: crates/core/src/blocks/gauges.rs:212
 msgid "First gauge"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1092
+#: crates/core/src/blocks/gauges.rs:213
 msgid "Second gauge"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1093
+#: crates/core/src/blocks/gauges.rs:214
 msgid "Third gauge"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1096
+#: crates/core/src/blocks/gauges.rs:217
 msgid "Minute and second markers"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1102
+#: crates/core/src/blocks/gauges.rs:223
 msgid "Hours of the day"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1113
-msgid "Weather"
+#: crates/core/src/blocks/options.rs:34
+msgid "Label"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1114
-msgid "Current weather and forecast (Open-Meteo, needs curl and Internet)"
+#: crates/core/src/blocks/options.rs:42 crates/core/src/blocks/system.rs:208
+msgid "Text only"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1119
-msgid "City (or latitude, longitude)"
+#: crates/core/src/blocks/options.rs:43
+msgid "Text and bar"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1125
-msgid "Units"
+#: crates/core/src/blocks/options.rs:46 crates/core/src/blocks/system.rs:209
+msgid "Text and graph"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1126
-msgid "°C, km/h"
+#: crates/core/src/blocks/options.rs:50 crates/core/src/blocks/system.rs:206
+#: crates/gui/src/layout_view/properties.rs:629
+msgid "Style"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1126
-msgid "°F, mph"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1130
-msgid "Days of forecast"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1136
-msgid "Show the city name"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1146 crates/core/src/templates.rs:138
+#: crates/core/src/blocks/system.rs:12 crates/core/src/templates.rs:138
 #: crates/core/src/variables.rs:68 crates/gui/src/window/theme_card.rs:35
 msgid "System"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1147
+#: crates/core/src/blocks/system.rs:13
 msgid "Computer name, kernel and uptime"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1150
+#: crates/core/src/blocks/system.rs:16
 msgid "Host"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1153
+#: crates/core/src/blocks/system.rs:19
 msgid "Show the kernel"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1164
+#: crates/core/src/blocks/system.rs:32
+msgid "Kernel"
+msgstr ""
+
+#: crates/core/src/blocks/system.rs:34 crates/core/src/variables.rs:79
+msgid "Uptime"
+msgstr ""
+
+#: crates/core/src/blocks/system.rs:40 crates/core/src/blocks/system.rs:41
+msgid "Do not show"
+msgstr ""
+
+#: crates/core/src/blocks/system.rs:46
 msgid "Total CPU usage, frequency and temperature"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1171
+#: crates/core/src/blocks/system.rs:53
 msgid "Show the frequency"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1175
+#: crates/core/src/blocks/system.rs:57
 msgid "Temperature sensor"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1182
+#: crates/core/src/blocks/system.rs:68
+msgid "Frequency"
+msgstr ""
+
+#: crates/core/src/blocks/system.rs:84
 msgid "Processor cores"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1183
+#: crates/core/src/blocks/system.rs:85
 msgid "Usage of each core"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1188 crates/core/src/variables.rs:133
+#: crates/core/src/blocks/system.rs:90 crates/core/src/variables.rs:133
 msgid "Number of cores"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1200
+#: crates/core/src/blocks/system.rs:117
 msgid "RAM used, and swap"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1207
+#: crates/core/src/blocks/system.rs:124
 msgid "Show the swap"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1217 crates/core/src/blocks.rs:1221
+#: crates/core/src/blocks/system.rs:150 crates/core/src/blocks/system.rs:154
 #: crates/core/src/templates.rs:189
 msgid "Disk"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1218
+#: crates/core/src/blocks/system.rs:151
 msgid "Space used on a disk, and activity"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1226
+#: crates/core/src/blocks/system.rs:159
 msgid "Show the disk activity"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1238 crates/core/src/templates.rs:159
+#: crates/core/src/blocks/system.rs:185
+msgid "Read / write"
+msgstr ""
+
+#: crates/core/src/blocks/system.rs:198 crates/core/src/templates.rs:159
 #: crates/core/src/templates.rs:196
 msgid "Network"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1239
+#: crates/core/src/blocks/system.rs:199
 msgid "Download and upload speed of an interface"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1242
+#: crates/core/src/blocks/system.rs:202
 msgid "Interface"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1243
+#: crates/core/src/blocks/system.rs:203
 msgid "NETWORK"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1254
+#: crates/core/src/blocks/system.rs:214
 msgid "Show the IP address"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1260
+#: crates/core/src/blocks/system.rs:220
 msgid "Show the totals"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1273
+#: crates/core/src/blocks/system.rs:242
+msgid "Address"
+msgstr ""
+
+#: crates/core/src/blocks/system.rs:244
+msgid "Down"
+msgstr ""
+
+#: crates/core/src/blocks/system.rs:248
+msgid "Up"
+msgstr ""
+
+#: crates/core/src/blocks/system.rs:254 crates/core/src/variables.rs:146
+msgid "Total"
+msgstr ""
+
+#: crates/core/src/blocks/system.rs:268
 msgid "Charge level and remaining time"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1281
+#: crates/core/src/blocks/system.rs:276
 msgid "Show the remaining time"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1295
-msgid "Ring gauge"
+#: crates/core/src/blocks/system.rs:298
+msgid "Remaining"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1296
-msgid "A circular gauge, with an optional inner ring"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1299
-msgid "Value"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1300
-msgid "Inner ring"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1303
-msgid "Shape"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1305
-msgid "Gauge (270°)"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1306
-msgid "Full circle"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1307
-msgid "Half circle"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1312 crates/core/src/blocks.rs:1389
-msgid "Thickness"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1318
-msgid "Rotation (degrees)"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1324
-msgid "Rounded ends"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1330
-msgid "Value in the center"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1336
-msgid "Label in the center"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1342
-msgid "Label (empty: name of the value)"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1352
+#: crates/core/src/blocks/system.rs:309
 msgid "Top processes"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1353
+#: crates/core/src/blocks/system.rs:310
 msgid "The programs using the most CPU or memory"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1356
+#: crates/core/src/blocks/system.rs:313
 msgid "PROCESSES"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1359
+#: crates/core/src/blocks/system.rs:316
 msgid "Sort by"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1364
+#: crates/core/src/blocks/system.rs:321
 msgid "Number of processes"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1374
-msgid "Separator"
+#: crates/core/src/blocks/weather.rs:11
+msgid "Clear sky"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1375
-msgid "A line or an empty line between two blocks"
+#: crates/core/src/blocks/weather.rs:12
+msgid "Partly cloudy"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1380 crates/core/src/blocks.rs:1442
-msgid "Kind"
+#: crates/core/src/blocks/weather.rs:13
+msgid "Cloudy"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1382 crates/core/src/style.rs:128
-msgid "Line"
+#: crates/core/src/blocks/weather.rs:14
+msgid "Fog"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1383
-msgid "Dotted line"
+#: crates/core/src/blocks/weather.rs:15
+msgid "Drizzle"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1384
-msgid "Empty line"
+#: crates/core/src/blocks/weather.rs:16
+msgid "Rain"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1399
-msgid "Free text"
+#: crates/core/src/blocks/weather.rs:17
+msgid "Snow"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1400
-msgid "Any text, with conky variables such as ${cpu} or ${time %H:%M}"
+#: crates/core/src/blocks/weather.rs:18
+msgid "Thunderstorm"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1405
-msgid "Text"
+#: crates/core/src/blocks/weather.rs:19
+msgid "Waiting for the weather…"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1411
-msgid "Bold"
+#: crates/core/src/blocks/weather.rs:41
+msgid "Weather"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1417
-msgid "Alignment"
+#: crates/core/src/blocks/weather.rs:42
+msgid "Current weather and forecast (Open-Meteo, needs curl and Internet)"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1419
-msgid "Left"
+#: crates/core/src/blocks/weather.rs:47
+msgid "City (or latitude, longitude)"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1420
-msgid "Centered"
+#: crates/core/src/blocks/weather.rs:53
+msgid "Units"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1421
-msgid "Right"
+#: crates/core/src/blocks/weather.rs:54
+msgid "°C, km/h"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1430
-msgid "Custom bar or graph"
+#: crates/core/src/blocks/weather.rs:54
+msgid "°F, mph"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1431
-msgid "A bar (value from 0 to 100) or a graph of any conky variable"
+#: crates/core/src/blocks/weather.rs:58
+msgid "Days of forecast"
 msgstr ""
 
-#: crates/core/src/blocks.rs:1436
-msgid "Conky variable"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1443
-msgid "Bar"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1443
-msgid "Graph"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1447
-msgid "Graph maximum (0: automatic)"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1457
-msgid "Image"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1458
-msgid "A PNG picture"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1463
-msgid "PNG file"
-msgstr ""
-
-#: crates/core/src/blocks.rs:1469 crates/gui/src/layout_view/properties.rs:136
-#: crates/gui/src/layout_view/properties.rs:807
-msgid "Height"
+#: crates/core/src/blocks/weather.rs:64
+msgid "Show the city name"
 msgstr ""
 
 #: crates/core/src/convert.rs:184
@@ -2283,73 +2284,73 @@ msgstr ""
 msgid "Hide"
 msgstr ""
 
-#: crates/gui/src/layout_view/mod.rs:198
+#: crates/gui/src/layout_view/mod.rs:200
 msgid "Undo (Ctrl+Z)"
 msgstr ""
 
-#: crates/gui/src/layout_view/mod.rs:203
+#: crates/gui/src/layout_view/mod.rs:205
 msgid "Redo (Ctrl+Shift+Z)"
 msgstr ""
 
-#: crates/gui/src/layout_view/mod.rs:209
+#: crates/gui/src/layout_view/mod.rs:211
 msgid ""
 "Center guides: show the middle of the frame and of the selected block (G)"
 msgstr ""
 
-#: crates/gui/src/layout_view/mod.rs:346
+#: crates/gui/src/layout_view/mod.rs:348
 msgid "Elements"
 msgstr ""
 
-#: crates/gui/src/layout_view/mod.rs:347
+#: crates/gui/src/layout_view/mod.rs:349
 msgid "Layers"
 msgstr ""
 
-#: crates/gui/src/layout_view/mod.rs:533
+#: crates/gui/src/layout_view/mod.rs:535
 msgid "The block already fills the frame"
 msgstr ""
 
-#: crates/gui/src/layout_view/mod.rs:557
+#: crates/gui/src/layout_view/mod.rs:559
 #, rust-format
 msgid "{} block resized to fit the frame"
 msgid_plural "{} blocks resized to fit the frame"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/gui/src/layout_view/mod.rs:565
+#: crates/gui/src/layout_view/mod.rs:567
 #, rust-format
 msgid "{} element adjusted to fit its block"
 msgid_plural "{} elements adjusted to fit their block"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/gui/src/layout_view/mod.rs:573
+#: crates/gui/src/layout_view/mod.rs:575
 #, rust-format
 msgid "{} element is taller than its block and overflows"
 msgid_plural "{} elements are taller than their block and overflow"
 msgstr[0] ""
 msgstr[1] ""
 
-#: crates/gui/src/layout_view/mod.rs:639
+#: crates/gui/src/layout_view/mod.rs:641
 msgid "Add a block, then elements inside it"
 msgstr ""
 
-#: crates/gui/src/layout_view/mod.rs:991
+#: crates/gui/src/layout_view/mod.rs:993
 msgid "This layer is locked: unlock it in the Layers tab"
 msgstr ""
 
-#: crates/gui/src/layout_view/mod.rs:1096
+#: crates/gui/src/layout_view/mod.rs:1098
 msgid "Block copied: Ctrl+V to paste it"
 msgstr ""
 
-#: crates/gui/src/layout_view/mod.rs:1097
+#: crates/gui/src/layout_view/mod.rs:1099
 msgid "Element copied: Ctrl+V to paste it, as many times as needed"
 msgstr ""
 
-#: crates/gui/src/layout_view/mod.rs:1114
+#: crates/gui/src/layout_view/mod.rs:1116
 msgid "Nothing to paste: copy an element or a block first (Ctrl+C)"
 msgstr ""
 
-#: crates/gui/src/layout_view/mod.rs:1208
+#: crates/gui/src/layout_view/mod.rs:1210
 #, rust-format
 msgid "Block {}"
 msgstr ""

@@ -1,7 +1,16 @@
 crates/cli/src/main.rs
 crates/core/src/autostart.rs
 crates/core/src/backend.rs
-crates/core/src/blocks.rs
+crates/core/src/blocks/basic.rs
+crates/core/src/blocks/clock.rs
+crates/core/src/blocks/detect.rs
+crates/core/src/blocks/gauges.rs
+crates/core/src/blocks/item.rs
+crates/core/src/blocks/mod.rs
+crates/core/src/blocks/options.rs
+crates/core/src/blocks/sample.rs
+crates/core/src/blocks/system.rs
+crates/core/src/blocks/weather.rs
 crates/core/src/convert.rs
 crates/core/src/editor.rs
 crates/core/src/error.rs
