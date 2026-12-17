@@ -9,6 +9,7 @@
 //! - [`import`]: secure theme import (archives, folders, files)
 //! - [`manager`]: high-level operations (start / update / stop / restore)
 //! - [`autostart`]: restarting the widgets when the session opens
+//! - [`glass`]: the blurred wallpaper behind the frosted blocks
 //! - [`variables`]: conky variables and system information to insert in texts
 
 // A library does not write to the console and does not panic on `unwrap`:
@@ -24,6 +25,7 @@ pub mod editor;
 pub mod error;
 pub(crate) mod font_metrics;
 pub mod geometry;
+pub mod glass;
 pub mod history;
 pub mod i18n;
 pub mod import;

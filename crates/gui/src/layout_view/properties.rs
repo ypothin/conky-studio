@@ -2,6 +2,7 @@
 //! styles and looks, adding blocks and elements.
 
 use super::*;
+use conky_studio_core::glass;
 
 impl LayoutView {
     pub(super) fn convert_group(convert: Rc<dyn Fn()>) -> adw::PreferencesGroup {
@@ -220,9 +221,13 @@ impl LayoutView {
                     }
                 }));
             };
-        colour_and_opacity(tr!("Background"), tr!("Background opacity"), &p.background, |p| {
-            &mut p.background
-        });
+        // Over the blurred wallpaper, the background is its tint.
+        let names = if p.effect == Effect::Frosted {
+            (tr!("Tint"), tr!("Tint opacity"))
+        } else {
+            (tr!("Background"), tr!("Background opacity"))
+        };
+        colour_and_opacity(names.0, names.1, &p.background, |p| &mut p.background);
         // Gradient: a second colour at the bottom, same opacity as the first.
         let gradient = adw::SwitchRow::builder()
             .title(tr!("Gradient background"))
@@ -276,7 +281,7 @@ impl LayoutView {
         let effect = adw::ComboRow::builder()
             .title(tr!("Effect"))
             .subtitle(tr!(
-                "Glossy highlight, glass edge or glowing border, drawn over the background"
+                "Glossy highlight, glass edge, glowing border, or the blurred wallpaper behind the block"
             ))
             .model(&gtk::StringList::new(&strings))
             .selected(Effect::ALL.iter().position(|e| *e == p.effect).unwrap_or(0) as u32)
@@ -285,14 +290,61 @@ impl LayoutView {
         effect.connect_selected_notify(move |row| {
             let chosen = Effect::ALL[(row.selected() as usize).min(Effect::ALL.len() - 1)];
             if let Some(v) = weak.upgrade() {
-                v.edit_panel(pi, |p| p.effect = chosen);
+                v.edit_panel(pi, |p| {
+                    p.effect = chosen;
+                    // An opaque background would hide the glass.
+                    if chosen == Effect::Frosted {
+                        for colour in [&mut p.background, &mut p.background2] {
+                            if layout::parse_rgba(colour)[3] > 0.5 && !colour.is_empty() {
+                                let mut c = hex_rgba(colour);
+                                c.set_alpha(0.4);
+                                *colour = rgba_hex(&c);
+                            }
+                        }
+                    }
+                });
                 v.rebuild_soon();
             }
         });
         group.add(&effect);
+        if p.effect == Effect::Frosted {
+            if self.backdrop.is_missing() {
+                let row = adw::ActionRow::builder()
+                    .title(tr!("Wallpaper not found"))
+                    .subtitle(tr!(
+                        "The block is simply transparent. Only the wallpaper of GNOME can be read for now."
+                    ))
+                    .build();
+                row.add_prefix(&gtk::Image::from_icon_name("dialog-information-symbolic"));
+                group.add(&row);
+            }
+            let slider = |title: String, max: u32, unit, value: u32, set: fn(&mut Panel, u32)| {
+                let weak = Rc::downgrade(self);
+                group.add(&slider_row(
+                    title,
+                    f64::from(max),
+                    unit,
+                    f64::from(value),
+                    move |value| {
+                        if let Some(v) = weak.upgrade() {
+                            v.edit_panel(pi, |p| set(p, value as u32));
+                        }
+                    },
+                ));
+            };
+            slider(tr!("Blur"), glass::MAX_BLUR, "px", p.blur, |p, v| p.blur = v);
+            slider(tr!("Saturation"), glass::MAX_SATURATION, "%", p.saturation, |p, v| {
+                p.saturation = v
+            });
+        }
         if p.effect != Effect::None {
             let weak = Rc::downgrade(self);
-            group.add(&opacity_row(tr!("Effect strength"), p.effect_strength, move |s| {
+            let title = if p.effect == Effect::Frosted {
+                tr!("Light on the edge")
+            } else {
+                tr!("Effect strength")
+            };
+            group.add(&opacity_row(title, p.effect_strength, move |s| {
                 if let Some(v) = weak.upgrade() {
                     v.edit_panel(pi, |p| p.effect_strength = s);
                 }

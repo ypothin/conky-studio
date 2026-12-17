@@ -5,6 +5,7 @@
 //! The preview uses the geometry of `core::layout` (the same as the script
 //! drawn by conky), with sample values.
 
+mod backdrop;
 mod layers;
 mod palette;
 mod properties;
@@ -23,6 +24,7 @@ use conky_studio_core::{tr, trn};
 use gtk::cairo::{self, Context, FontSlant, FontWeight, LineCap};
 use gtk::{gdk, glib, pango};
 
+use backdrop::Backdrop;
 use render::*;
 use widgets::*;
 /// Snapping grid step, in pixels.
@@ -126,6 +128,11 @@ pub struct LayoutView {
     pub redo_button: gtk::Button,
     /// Shows the centre lines of the frame and of the selected block.
     pub guides_button: gtk::ToggleButton,
+    /// Wallpaper under the frosted blocks, where it is read, and where the
+    /// widget of a given size is on the screens.
+    backdrop: Backdrop,
+    wallpaper: std::cell::OnceCell<Option<Box<dyn conky_studio_core::glass::wallpaper::Source>>>,
+    origin: RefCell<Option<OriginOf>>,
     history: RefCell<History>,
     history_pending: Rc<RefCell<Option<glib::SourceId>>>,
     /// Link to self, for deferred callbacks.
@@ -150,6 +157,9 @@ const SCALE_STEP: f64 = 1.1;
 fn snap(v: f64) -> f64 {
     (v / SNAP).round() * SNAP
 }
+
+/// Position on the screens of the widget, for a frame of this size.
+type OriginOf = Box<dyn Fn((u32, u32)) -> (i32, i32)>;
 
 /// Applies choice number `usize` of a list to an element.
 type SetIndex = Box<dyn Fn(&mut Placed, usize)>;
@@ -209,6 +219,9 @@ impl LayoutView {
             folded: RefCell::new(BTreeSet::new()),
             renaming: Cell::new(false),
             guides_button: guides_button.clone(),
+            backdrop: Backdrop::default(),
+            wallpaper: std::cell::OnceCell::new(),
+            origin: RefCell::new(None),
             history: RefCell::new(History {
                 undo: Vec::new(),
                 redo: Vec::new(),
@@ -321,6 +334,7 @@ impl LayoutView {
         }
         view.widget.add_controller(shortcuts);
 
+        view.follow_backdrop();
         view.rebuild();
         view
     }
@@ -352,6 +366,12 @@ impl LayoutView {
         side.append(&switcher);
         side.append(&stack);
         side.upcast()
+    }
+
+    /// Gives the position of the widget, for the wallpaper under its blocks.
+    pub fn set_origin(self: &Rc<Self>, origin: impl Fn((u32, u32)) -> (i32, i32) + 'static) {
+        *self.origin.borrow_mut() = Some(Box::new(origin));
+        self.update_backdrop();
     }
 
     /// Records the current state as a step (if it changed).
@@ -444,6 +464,12 @@ impl LayoutView {
     /// Redraws and notifies the editor.
     fn changed(&self) {
         self.area.queue_draw();
+        // Another blur: at once; the rest is followed every second.
+        if let Some(v) = self.me.borrow().upgrade()
+            && !v.backdrop.has(&v.layout.borrow())
+        {
+            v.update_backdrop();
+        }
         (self.changed)();
         self.update_history_buttons();
         // History step once the change is finished.
@@ -624,7 +650,7 @@ impl LayoutView {
                 continue;
             }
             if !panel.hidden {
-                draw_panel(cr, panel);
+                draw_panel(cr, panel, &self.backdrop);
             }
             for e in panel.elements.iter().filter(|e| !e.hidden && !panel.hidden) {
                 let Some(block) = self.block(&e.kind) else { continue };
@@ -1326,8 +1352,9 @@ pub(crate) fn render_png(layout: &Layout, catalog: &[Block], path: &std::path::P
     .map_err(|e| e.to_string())?;
     let cr = Context::new(&surface).map_err(|e| e.to_string())?;
     cr.translate(MARGIN, MARGIN);
+    let backdrop = Backdrop::sample(layout);
     for panel in layout.panels.iter().filter(|p| !p.hidden) {
-        draw_panel(&cr, panel);
+        draw_panel(&cr, panel, &backdrop);
         for e in panel.elements.iter().filter(|e| !e.hidden) {
             let Some(block) = catalog.iter().find(|b| b.id == e.kind) else {
                 continue;

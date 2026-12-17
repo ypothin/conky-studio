@@ -80,6 +80,26 @@ impl Alignment {
         (gaps.0 + sx * delta.0, gaps.1 + sy * delta.1)
     }
 
+    /// Corner of a widget of this size aligned in `area` (x, y, width, height).
+    pub fn origin(self, area: (i32, i32, i32, i32), size: (i32, i32), gaps: (i32, i32)) -> (i32, i32) {
+        let name = self.conky_name();
+        let axis = |start: i32, extent: i32, size: i32, gap: i32, first: bool, last: bool| {
+            if first {
+                start + gap
+            } else if last {
+                start + extent - size - gap
+            } else {
+                start + (extent - size) / 2 - gap
+            }
+        };
+        let (left, right) = (name.ends_with("left"), name.ends_with("right"));
+        let (top, bottom) = (name.starts_with("top"), name.starts_with("bottom"));
+        (
+            axis(area.0, area.2, size.0, gaps.0, left, right),
+            axis(area.1, area.3, size.1, gaps.1, top, bottom),
+        )
+    }
+
     pub const ALL: [Alignment; 9] = [
         Alignment::TopLeft,
         Alignment::TopMiddle,
@@ -352,6 +372,14 @@ mod tests {
         assert_eq!(Alignment::BottomRight.drag_gaps((10, 10), (5, -3)), (5, 13));
         // Centered: measured with conky, a positive gap goes left/up.
         assert_eq!(Alignment::MiddleMiddle.drag_gaps((0, 0), (100, 50)), (-100, -50));
+    }
+
+    #[test]
+    fn origin_of_an_aligned_widget() {
+        let at = |a: Alignment| a.origin((100, 0, 1000, 800), (200, 100), (10, 20));
+        assert_eq!(at(Alignment::TopLeft), (110, 20));
+        assert_eq!(at(Alignment::BottomRight), (890, 680));
+        assert_eq!(at(Alignment::MiddleMiddle), (490, 330));
     }
 
     #[test]

@@ -302,6 +302,28 @@ enough), on the Layout tab; the back button returns to the gallery.
 Themes' Lua scripts get the `cairo_xlib` module (loaded before them), which
 old ring scripts need with conky ≥ 1.22.
 
+### Frosted glass
+
+The **Frosted glass** effect of a block shows the blurred wallpaper behind it
+(blur, saturation, tint, light on the edge), as in macOS. The looks "Frosted
+glass, dark" and "Frosted glass, light" set it in one click.
+
+- conky cannot see the desktop: conky studio reads the wallpaper of GNOME (all
+  its placement modes, light and dark images, slideshows, several screens),
+  blurs it once for each screen and keeps the images in
+  `~/.cache/conky-studio/glass`. conky only draws the part under the block.
+- A small process (`conky-studio glass-watch`, started by itself) follows the
+  wallpaper, the dark mode, the screens and the position of the widgets. It
+  sleeps between two changes and ends with the last widget that needs it.
+- The glass shows the wallpaper, not the windows: for a widget above the
+  windows, the ones behind it are not seen through the block.
+- Without conky studio, on another desktop or without a wallpaper, the block is
+  transparent and the theme works as usual. The theme never holds the
+  wallpaper, nor a path to it: exporting it is safe. The images of the gallery
+  and the README screenshots use a made-up wallpaper.
+
+Another desktop is one more `Source` in `crates/core/src/glass/wallpaper.rs`.
+
 Build requirement: `sudo dnf install gtksourceview5-devel`.
 
 ## Previews

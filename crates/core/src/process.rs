@@ -231,6 +231,9 @@ fn write_wrapper(theme: &Theme, backend: Backend, opts: &LaunchOptions) -> Resul
 /// wrapper changes too.
 pub fn refresh(theme: &Theme, backend: Backend, opts: &LaunchOptions) -> Result<()> {
     write_wrapper(theme, backend, opts)?;
+    if backend != Backend::LayerShell {
+        crate::glass::ensure_watcher(theme);
+    }
     Ok(())
 }
 
@@ -288,7 +291,18 @@ pub fn start_in(theme: &Theme, backend: Backend, opts: &LaunchOptions, raw: bool
 
     let log_file = log_path(theme);
     let log = fs::File::create(&log_file)?;
-    let mut child = Command::new("conky")
+    let mut command = Command::new("conky");
+    // Frosted glass. With layer-shell, the position of the widget is unknown:
+    // an old state (another session) would be wrong.
+    command.env_remove(crate::glass::STATE_ENV);
+    let managed = config != theme.path;
+    if managed
+        && backend != Backend::LayerShell
+        && let Some(state) = crate::glass::state_path(theme)
+    {
+        command.env(crate::glass::STATE_ENV, state);
+    }
+    let mut child = command
         .arg("-c")
         .arg(&config)
         .current_dir(cwd)
@@ -306,6 +320,9 @@ pub fn start_in(theme: &Theme, backend: Backend, opts: &LaunchOptions, raw: bool
             }
         })?;
 
+    if managed && backend != Backend::LayerShell {
+        crate::glass::ensure_watcher(theme);
+    }
     thread::sleep(STARTUP_CHECK);
     if child.try_wait()?.is_some() {
         return Err(Error::ConkyExited { log: log_file });

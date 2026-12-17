@@ -514,6 +514,35 @@ impl Session {
         Some((monitor, geometry::usable_area(&monitor, &geometry::work_areas())))
     }
 
+    /// Where the window of the widget is on the screens, or would be for a
+    /// frame of this size if it is not running.
+    pub fn window_origin(&self, (width, height): (u32, u32), src: &str) -> (i32, i32) {
+        let shown = geometry::widget_rect(&self.working).or_else(|| geometry::widget_rect(&self.theme));
+        if let Some(r) = shown {
+            return (r.x, r.y);
+        }
+        let monitors = geometry::monitors();
+        // Without a chosen screen, conky uses the first one.
+        let chosen = self.screen.and_then(|i| monitors.get(i as usize));
+        let Some(area) = chosen.or(monitors.first()) else {
+            return (0, 0);
+        };
+        let gap = |chosen: Option<i32>, key: &str| {
+            chosen.unwrap_or_else(|| config_value(src, key).and_then(|v| v.as_num()).map_or(5, |v| v as i32))
+        };
+        let alignment = self.options.alignment.or_else(|| match config_value(src, "alignment") {
+            Some(ConfigValue::Str(s)) => backend::Alignment::from_conky(&s),
+            _ => None,
+        });
+        let margin = layout::window_margin(src) as i32;
+        let origin = alignment.unwrap_or(backend::Alignment::BottomLeft).origin(
+            (area.x, area.y, area.w as i32, area.h as i32),
+            (width as i32, height as i32),
+            (gap(self.options.gap_x, "gap_x"), gap(self.options.gap_y, "gap_y")),
+        );
+        (origin.0 - margin / 2, origin.1 - margin / 2)
+    }
+
     /// Places the widget in the top-left corner of the usable area of its
     /// screen (for a frame that fills it). Applied right away,
     /// saved in the theme's settings with [`Session::save`].

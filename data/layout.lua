@@ -468,8 +468,76 @@ local function panel_shadow(cr, p)
   cairo_restore(cr)
 end
 
+-- Frosted glass: conky-studio prepares blurred images of the wallpaper, one for
+-- each screen, and gives in a small file their paths and the position of this
+-- window. Without it, the block is simply transparent.
+local glass_file = os.getenv('CONKY_STUDIO_GLASS')
+local glass_text, glass_images = nil, {}
+local glass = { x = 0, y = 0, shots = {} }
+
+local function read_glass()
+  local f = glass_file and io.open(glass_file)
+  if not f then return end
+  local text = f:read('*a')
+  f:close()
+  if not text or text == glass_text or not text:find('^conky%-studio%-glass 1\n') then return end
+  glass_text = text
+  glass = { x = 0, y = 0, shots = {} }
+  local wanted = {}
+  for line in text:gmatch('[^\n]+') do
+    local wx, wy = line:match('^window (%-?%d+) (%-?%d+)$')
+    if wx then glass.x, glass.y = tonumber(wx), tonumber(wy) end
+    local bl, sa, x, y, w, h, path = line:match('^image (%d+) (%d+) (%-?%d+) (%-?%d+) (%d+) (%d+) (.+)$')
+    if bl then
+      table.insert(glass.shots, { bl = bl, sa = sa, x = tonumber(x), y = tonumber(y),
+        w = tonumber(w), h = tonumber(h), path = path })
+      wanted[path] = true
+    end
+  end
+  -- The images of the previous wallpaper are freed.
+  for path, img in pairs(glass_images) do
+    if not wanted[path] then
+      if img then cairo_surface_destroy(img) end
+      glass_images[path] = nil
+    end
+  end
+end
+
+local function glass_image(path)
+  local img = glass_images[path]
+  if img == nil then
+    img = cairo_image_surface_create_from_png(path)
+    if cairo_surface_status(img) ~= CAIRO_STATUS_SUCCESS then
+      cairo_surface_destroy(img)
+      img = false
+    end
+    glass_images[path] = img
+  end
+  return img
+end
+
+local function draw_glass(cr, p)
+  for _, s in ipairs(glass.shots) do
+    local img = s.bl == p.bl and s.sa == p.sa and glass_image(s.path)
+    if img then
+      cairo_save(cr)
+      rounded(cr, p.x, p.y, p.w, p.h, p.r)
+      cairo_clip(cr)
+      cairo_translate(cr, s.x - glass.x, s.y - glass.y)
+      cairo_rectangle(cr, 0, 0, s.w, s.h)
+      cairo_clip(cr)
+      cairo_scale(cr, s.w / cairo_image_surface_get_width(img), s.h / cairo_image_surface_get_height(img))
+      cairo_set_source_surface(cr, img, 0, 0)
+      cairo_pattern_set_extend(cairo_get_source(cr), CAIRO_EXTEND_PAD)
+      cairo_paint(cr)
+      cairo_restore(cr)
+    end
+  end
+end
+
 local function draw_panel(cr, p)
   if p.sh then panel_shadow(cr, p) end
+  if p.fx == 'frosted' then draw_glass(cr, p) end
   if p.bg[4] > 0 or (p.bg2 and p.bg2[4] > 0) then
     rounded(cr, p.x, p.y, p.w, p.h, p.r)
     if p.bg2 then
@@ -501,6 +569,15 @@ local function draw_panel(cr, p)
     rounded(cr, p.x + 0.5, p.y + 0.5, p.w - 1, p.h - 1, p.r)
     local pat = linear(0, p.y, 0, p.y + p.h,
       { { 0, white, 0.7 * s }, { 0.35, white, 0.15 * s }, { 1, white, 0.05 * s } })
+    cairo_set_source(cr, pat)
+    cairo_set_line_width(cr, 1)
+    cairo_stroke(cr)
+    cairo_pattern_destroy(pat)
+  elseif p.fx == 'frosted' then
+    -- Light caught by the edge: bright at the top, fainter at the bottom.
+    rounded(cr, p.x + 0.5, p.y + 0.5, p.w - 1, p.h - 1, p.r)
+    local pat = linear(0, p.y, 0, p.y + p.h,
+      { { 0, white, 0.75 * s }, { 0.5, white, 0.15 * s }, { 1, white, 0.35 * s } })
     cairo_set_source(cr, pat)
     cairo_set_line_width(cr, 1)
     cairo_stroke(cr)
@@ -1362,6 +1439,9 @@ function conky_studio_layout()
     cs = conky_surface()
   end
   if not cs then return end
+  for _, p in ipairs(L.panels) do
+    if p.fx == 'frosted' then read_glass() break end
+  end
   local cr = cairo_create(cs)
   if L.under then
     -- The theme's own Lua drawing goes over the backgrounds and images, and

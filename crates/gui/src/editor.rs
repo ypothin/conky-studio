@@ -461,6 +461,12 @@ fn build(
         warning: RefCell::new(None),
     });
     *editor_cell.borrow_mut() = Rc::downgrade(&ed);
+    let weak = Rc::downgrade(&ed);
+    ed.layout_view.set_origin(move |size| {
+        weak.upgrade()
+            .and_then(|ed| Some(ed.session.borrow().as_ref()?.window_origin(size, &ed.text())))
+            .unwrap_or_default()
+    });
     ed.layout_view.refresh();
     ed.update_title();
     ed.rebuild_settings();

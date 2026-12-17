@@ -56,10 +56,13 @@ fn panel_shadow(cr: &Context, x: f64, y: f64, w: f64, h: f64, r: f64) {
     let _ = cr.restore();
 }
 
-pub(super) fn draw_panel(cr: &Context, p: &Panel) {
+pub(super) fn draw_panel(cr: &Context, p: &Panel, backdrop: &Backdrop) {
     let (x, y, w, h) = (f64::from(p.x), f64::from(p.y), f64::from(p.width), f64::from(p.height));
     if p.shadow {
         panel_shadow(cr, x, y, w, h, p.radius);
+    }
+    if p.effect == Effect::Frosted {
+        backdrop.draw(cr, p);
     }
     let bg2 = (!p.background2.is_empty()).then(|| layout::parse_rgba(&p.background2));
     if layout::parse_rgba(&p.background)[3] > 0.0 || bg2.is_some_and(|c| c[3] > 0.0) {
@@ -87,6 +90,18 @@ pub(super) fn draw_panel(cr: &Context, p: &Panel) {
                     let _ = cr.stroke();
                 }
             }
+        }
+        Effect::Frosted => {
+            rounded(cr, x + 0.5, y + 0.5, w - 1.0, h - 1.0, p.radius);
+            let _ = cr.set_source(linear(
+                0.0,
+                y,
+                0.0,
+                y + h,
+                &[(0.0, WHITE, 0.75 * s), (0.5, WHITE, 0.15 * s), (1.0, WHITE, 0.35 * s)],
+            ));
+            cr.set_line_width(1.0);
+            let _ = cr.stroke();
         }
         Effect::Gloss => {
             gloss(cr, x, y, w, h, p.radius, s);

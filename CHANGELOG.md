@@ -6,6 +6,16 @@ All notable changes to conky studio are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Frosted glass** effect for the blocks of the layout editor: the wallpaper,
+  blurred, shows behind the block, exactly where the widget is. Blur,
+  saturation, tint and its opacity, and light on the edge can be set. Two
+  looks use it, dark and light, in the style of macOS.
+- The glass follows the wallpaper, the light or dark mode, the position of the
+  widget and the screens. The images are prepared once and kept in the cache:
+  conky blurs nothing, and no GNOME extension is needed. GNOME only for now;
+  elsewhere the block is simply transparent.
+
 ## [0.4.0] - 2026-12-17
 
 ### Added

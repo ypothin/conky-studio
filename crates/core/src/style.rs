@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::layout::{Panel, Placed};
+use crate::layout::{self, Panel, Placed};
 use crate::tr;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -57,16 +57,25 @@ pub enum Effect {
     Glass,
     /// Neon: the border glows, in its own colour.
     Neon,
+    /// Frosted glass: the blurred wallpaper behind the block, luminous edge.
+    Frosted,
 }
 
 impl Effect {
-    pub const ALL: [Effect; 4] = [Effect::None, Effect::Gloss, Effect::Glass, Effect::Neon];
+    pub const ALL: [Effect; 5] = [
+        Effect::None,
+        Effect::Gloss,
+        Effect::Glass,
+        Effect::Neon,
+        Effect::Frosted,
+    ];
     pub fn label(self) -> String {
         match self {
             Effect::None => tr!("None"),
             Effect::Gloss => tr!("Glossy"),
             Effect::Glass => tr!("Glass"),
             Effect::Neon => tr!("Neon edge"),
+            Effect::Frosted => tr!("Frosted glass"),
         }
     }
     pub fn id(self) -> &'static str {
@@ -75,6 +84,7 @@ impl Effect {
             Effect::Gloss => "gloss",
             Effect::Glass => "glass",
             Effect::Neon => "neon",
+            Effect::Frosted => "frosted",
         }
     }
 }
@@ -241,6 +251,10 @@ impl Look {
         p.border = self.border.into();
         p.radius = self.radius;
         p.effect = self.effect;
+        if self.effect == Effect::Frosted {
+            p.blur = layout::DEFAULT_BLUR;
+            p.saturation = layout::DEFAULT_SATURATION;
+        }
         p.background2 = self.background2.into();
         p.shadow = self.shadow;
         if p.border_width <= 0.0 {
@@ -545,6 +559,48 @@ pub fn looks() -> Vec<Look> {
             gloss: false,
             font: Some("Adwaita Sans"),
             background2: "#f3f4f6e6",
+            shadow: true,
+        },
+        Look {
+            id: "frosted-dark",
+            name: tr!("Frosted glass, dark"),
+            colour: "#ffffffff",
+            label: "#ffffffb3",
+            accent: "#0a84ffff",
+            accent2: "#64d2ffff",
+            bar: BarStyle::Rounded,
+            graph: GraphStyle::Smooth,
+            ring: RingStyle::Solid,
+            glow: false,
+            levels: false,
+            background: "#1e1e2466",
+            border: "#00000000",
+            radius: 20.0,
+            effect: Effect::Frosted,
+            gloss: false,
+            font: None,
+            background2: "",
+            shadow: true,
+        },
+        Look {
+            id: "frosted-light",
+            name: tr!("Frosted glass, light"),
+            colour: "#1d1d1fff",
+            label: "#1d1d1fb3",
+            accent: "#007affff",
+            accent2: "#34aadcff",
+            bar: BarStyle::Rounded,
+            graph: GraphStyle::Smooth,
+            ring: RingStyle::Solid,
+            glow: false,
+            levels: false,
+            background: "#ffffff80",
+            border: "#00000000",
+            radius: 20.0,
+            effect: Effect::Frosted,
+            gloss: false,
+            font: None,
+            background2: "",
             shadow: true,
         },
     ]

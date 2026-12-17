@@ -4,15 +4,26 @@ use super::*;
 
 /// Row with an opacity slider from 0 to 100 % (`set` receives 0 to 1).
 pub(super) fn opacity_row(title: String, alpha: f64, set: impl Fn(f64) + 'static) -> adw::ActionRow {
+    slider_row(title, 100.0, "%", (alpha * 100.0).round(), move |v| set(v / 100.0))
+}
+
+/// Row with a slider, from 0 to `max`.
+pub(super) fn slider_row(
+    title: String,
+    max: f64,
+    unit: &'static str,
+    value: f64,
+    set: impl Fn(f64) + 'static,
+) -> adw::ActionRow {
     let row = adw::ActionRow::builder().title(title).build();
-    let scale = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 100.0, 1.0);
-    scale.set_value((alpha * 100.0).round());
+    let scale = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, max, 1.0);
+    scale.set_value(value);
     scale.set_draw_value(true);
     scale.set_value_pos(gtk::PositionType::Left);
-    scale.set_format_value_func(|_, v| format!("{v:.0} %"));
+    scale.set_format_value_func(move |_, v| format!("{v:.0} {unit}"));
     scale.set_width_request(170);
     scale.set_valign(gtk::Align::Center);
-    scale.connect_value_changed(move |s| set(s.value() / 100.0));
+    scale.connect_value_changed(move |s| set(s.value()));
     row.add_suffix(&scale);
     row
 }

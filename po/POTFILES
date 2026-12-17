@@ -7,6 +7,10 @@ crates/core/src/editor.rs
 crates/core/src/error.rs
 crates/core/src/font_metrics.rs
 crates/core/src/geometry.rs
+crates/core/src/glass/mod.rs
+crates/core/src/glass/render.rs
+crates/core/src/glass/wallpaper.rs
+crates/core/src/glass/watch.rs
 crates/core/src/history.rs
 crates/core/src/import.rs
 crates/core/src/layout.rs
@@ -18,10 +22,11 @@ crates/core/src/settings.rs
 crates/core/src/style.rs
 crates/core/src/templates.rs
 crates/core/src/text_import.rs
-crates/core/src/theme_config.rs
 crates/core/src/theme.rs
+crates/core/src/theme_config.rs
 crates/core/src/variables.rs
 crates/gui/src/editor.rs
+crates/gui/src/layout_view/backdrop.rs
 crates/gui/src/layout_view/layers.rs
 crates/gui/src/layout_view/mod.rs
 crates/gui/src/layout_view/palette.rs

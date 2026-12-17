@@ -156,6 +156,10 @@ enum Cmd {
     },
     #[command(about = HELP_LIST_RUNNING_CONKY_INSTANCES)]
     Status,
+    /// Keeps the frosted glass of the running widgets up to date (started by
+    /// conky-studio itself).
+    #[command(name = conky_studio_core::glass::WATCH_COMMAND, hide = true)]
+    GlassWatch,
     #[command(about = HELP_MANAGE_STARTING_THE_WIDGETS)]
     Autostart {
         #[command(subcommand)]
@@ -413,6 +417,7 @@ fn run(cmd: Cmd) -> Result<()> {
             println!("✓ {}", tr!("Theme “{}” created: {}", theme.name, pretty(&theme.path)));
             Ok(())
         }
+        Cmd::GlassWatch => Ok(conky_studio_core::glass::watch::run()?),
         Cmd::Status => status(),
         Cmd::Autostart { action } => match action {
             AutostartCmd::Enable { method } => autostart_enable(method.map(Into::into)),
