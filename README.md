@@ -11,11 +11,15 @@ that aims to work in as many environments as possible: X11, Wayland (layer-shell
 
 ## Screenshots
 
-The theme list, with a preview of each theme:
+The gallery of themes, with a preview of each:
 
-![Main window: theme list with previews](docs/screenshots/main-window.png)
+![Main window: gallery of themes with previews](docs/screenshots/main-window.png)
 
-The layout editor: blocks and elements placed freely, here with the analog clock selected:
+The settings of a theme: preview, display layer, screen, position:
+
+![Settings dialog of a theme](docs/screenshots/theme-details.png)
+
+The layout editor: the element palette on the left, blocks and elements placed freely, here with the calendar dial selected:
 
 ![Theme editor, Layout tab](docs/screenshots/editor-layout.png)
 
@@ -51,6 +55,11 @@ in `$XDG_RUNTIME_DIR/conky-studio/` that loads the theme (`dofile`) and then adj
 ```bash
 sudo dnf install conky rust cargo
 ```
+
+The weather element also needs `curl` (installed on most systems) and an
+Internet connection: it asks [Open-Meteo](https://open-meteo.com) for the
+weather of the chosen city every 30 minutes; the city name is sent once to
+its geocoding service, unless you give coordinates.
 
 Minimum versions: Rust 1.93 (build), GTK 4.10, libadwaita 1.5 and
 GtkSourceView 5.4 (graphical interface). They are available on Fedora 40 and
@@ -123,8 +132,12 @@ sudo dnf install gtk4-devel libadwaita-devel   # build dependencies
 cargo run -p conky-studio-gui
 ```
 
-For each theme: a start/stop switch, display layer, screen, and quick access
-to the config, the folder and the log. The state is synced with the processes every 2 s
+The themes are shown as a gallery of cards: a large preview, the name, its
+origin (system or personal), a start/stop switch, and buttons to edit the
+theme or open its settings (display layer, screen, position, opacity,
+preview, repairs, versions, and quick access to the config, the folder and
+the log). "New theme" creates one from a template; its menu imports an
+archive, a config or a folder. The state is synced with the processes every 2 s
 (a conky started or stopped from the CLI shows up in the interface).
 Autostart is enabled in one click (it uses the `conky-studio` program).
 
@@ -234,10 +247,15 @@ then opened in the editor (`conky-studio new "My theme" --template cards`).
   (`${execi …}`), run once an hour or every 30 seconds. The editor preview
   shows sample values, never those of the machine.
 - Read-only theme (`/etc/conky`…): "Create an editable copy".
-- **Layout**: the widget frame to scale, where you place with the mouse
+- **Layout**: on the left, the **palette** of elements (search, click to
+  add to the selected block, or drag onto the frame to drop it where you
+  want) and the list of blocks and their elements, to select one even
+  under another. In the middle, the widget frame to scale, where you place with the mouse
   **blocks** (frames with a background, border, rounded corners) containing **elements**
-  (clock, system, CPU, cores, memory, disk, network, battery, processes,
-  title, separator), detected for the machine (network interface, disks, battery,
+  (clock, **analog clock** with a classic, Roman, modern, minimal or
+  **rings** dial, **calendar dial** with the months, weekdays, time, small
+  gauges and hours of the day, **weather** with its forecast, system, CPU,
+  cores, memory, disk, network, battery, processes, title, separator), detected for the machine (network interface, disks, battery,
   sensor), and **circular gauges** (circle, 270°, half circle, optional inner
   ring). Background and border opacity for each block. Sizes as Tailwind-like
   fractions: the frame from 1/4 … full of the usable screen area (without the top
@@ -248,10 +266,23 @@ then opened in the editor (`conky-studio new "My theme" --template cards`).
   of the default route), **bar or graph** of any variable, PNG **image**.
   **Styles**: flat, rounded, gradient or LED bars; area, smoothed
   curve, line or column graphs; solid, gradient or segmented gauges; glow, glossy
-  highlight, colour by level (warning and alert thresholds). Glossy or glass block
-  **effects**. One-click **looks** (element, block or the whole layout):
+  highlight, colour by level (warning and alert thresholds). Blocks: glossy,
+  glass or **neon edge** effects, **gradient background**, soft
+  **shadow**. One-click **looks** (element, block or the whole layout):
   GNOME blue, Ocean, Sunset, Mint, Neon, Monochrome, Dark glass, Light
-  glass, Aqua. Ctrl+Z / Ctrl+Shift+Z undo and redo.
+  glass, Aqua, and modern ones with their own font, gradient and shadow:
+  Arctic, Midnight purple, Mocha, Cyber, Paper. Ctrl+Z / Ctrl+Shift+Z undo and redo.
+  **Resizing**: the corner handle, the + and − keys or the "Size, keeping
+  proportions" buttons scale an element with its text, bars and gauges;
+  its block grows to fit, and the blocks below move down.
+  **Centering**: an element in its block, or a block in the frame,
+  horizontally, vertically or both. The center guides (grid button or G)
+  show the middle of the frame and of the selected block, and a dragged
+  block or element sticks to it.
+  **Copy and paste**: Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+D (or the buttons of
+  the selection). A pasted element goes right below the selected one, so
+  pasting again stacks copies (five separators: five Ctrl+V); the copy can
+  go to another block or another theme.
 - **Converting an existing theme**: "Convert into elements" turns the
   `conky.text` into elements placed the way conky would (font, colour, `offset`,
   `voffset`, `goto`, `alignr`, conditions, comments, actual font metrics);
@@ -287,11 +318,13 @@ With a throwaway HOME holding sample themes (`conky-studio new … -t sidebar`):
 
 ```bash
 gtk4-broadwayd :7 &
-HOME=/tmp/shots-home GDK_BACKEND=broadway BROADWAY_DISPLAY=:7 \
+HOME=/tmp/shots-home GDK_BACKEND=broadway BROADWAY_DISPLAY=:7 ADW_DEBUG_COLOR_SCHEME=prefer-dark \
 CONKY_STUDIO_SCREENSHOTS=docs/screenshots dbus-run-session -- target/debug/conky-studio-gui
 ```
 
-This saves the main window, then the editor of the "Sidebar" theme
+The previews of the themes are first drawn from their layouts with the
+editor's sample values (never those of the machine). This then saves the
+main window, the settings dialog and the editor of the "Sidebar" theme
 (`CONKY_STUDIO_SCREENSHOTS_THEME` to choose another), and quits.
 
 ## Translations

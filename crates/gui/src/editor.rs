@@ -354,9 +354,12 @@ fn build(parent: &adw::ApplicationWindow, session: Session, initial: Option<Stri
     header.pack_end(&save);
     header.pack_end(&preview_box);
     // Layout undo / redo, shown on its tab.
-    let history = gtk::Box::builder().css_classes(["linked"]).visible(false).build();
-    history.append(&layout_view.undo_button);
-    history.append(&layout_view.redo_button);
+    let history = gtk::Box::builder().spacing(6).visible(false).build();
+    let undo_redo = gtk::Box::builder().css_classes(["linked"]).build();
+    undo_redo.append(&layout_view.undo_button);
+    undo_redo.append(&layout_view.redo_button);
+    history.append(&undo_redo);
+    history.append(&layout_view.guides_button);
     header.pack_start(&history);
     // Variables for the code, shown on its tab.
     let b = buffer.clone();

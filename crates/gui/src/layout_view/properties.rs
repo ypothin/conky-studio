@@ -34,16 +34,22 @@ impl LayoutView {
         row
     }
 
-    /// "Duplicate" and "Remove" buttons in a group header.
+    /// "Copy", "Paste" and "Remove" buttons in a group header.
     pub(super) fn header_buttons(self: &Rc<Self>, sel: Sel, extra: Option<gtk::Button>) -> gtk::Box {
         let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 4);
         if let Some(b) = extra {
             buttons.append(&b);
         }
-        let dup = gtk::Button::builder()
+        let copy = gtk::Button::builder()
             .icon_name("edit-copy-symbolic")
-            .tooltip_text(tr!("Duplicate"))
+            .tooltip_text(tr!("Copy (Ctrl+C); Ctrl+D duplicates"))
             .css_classes(["flat"])
+            .build();
+        let paste = gtk::Button::builder()
+            .icon_name("edit-paste-symbolic")
+            .tooltip_text(tr!("Paste (Ctrl+V): an element goes below the selected one"))
+            .css_classes(["flat"])
+            .sensitive(Self::can_paste())
             .build();
         let del = gtk::Button::builder()
             .icon_name("user-trash-symbolic")
@@ -51,9 +57,17 @@ impl LayoutView {
             .css_classes(["flat"])
             .build();
         let weak = Rc::downgrade(self);
-        dup.connect_clicked(move |_| {
+        let p = paste.clone();
+        copy.connect_clicked(move |_| {
             if let Some(v) = weak.upgrade() {
-                v.duplicate(sel);
+                v.copy(sel);
+                p.set_sensitive(true);
+            }
+        });
+        let weak = Rc::downgrade(self);
+        paste.connect_clicked(move |_| {
+            if let Some(v) = weak.upgrade() {
+                v.paste();
             }
         });
         let weak = Rc::downgrade(self);
@@ -62,7 +76,8 @@ impl LayoutView {
                 v.remove(sel);
             }
         });
-        buttons.append(&dup);
+        buttons.append(&copy);
+        buttons.append(&paste);
         buttons.append(&del);
         buttons
     }
@@ -156,6 +171,12 @@ impl LayoutView {
                 v.rebuild();
             }));
         }
+        let weak = Rc::downgrade(self);
+        group.add(&center_row(tr!("Center in the frame"), move |h, vert| {
+            if let Some(v) = weak.upgrade() {
+                v.center(Sel::Panel(pi), h, vert);
+            }
+        }));
         num(tr!("Border thickness"), 0.0, 20.0, p.border_width, |p, v| {
             p.border_width = v
         });
@@ -202,6 +223,51 @@ impl LayoutView {
         colour_and_opacity(tr!("Background"), tr!("Background opacity"), &p.background, |p| {
             &mut p.background
         });
+        // Gradient: a second colour at the bottom, same opacity as the first.
+        let gradient = adw::SwitchRow::builder()
+            .title(tr!("Gradient background"))
+            .subtitle(tr!("From the background color at the top to a second color"))
+            .active(!p.background2.is_empty())
+            .build();
+        let weak = Rc::downgrade(self);
+        gradient.connect_active_notify(move |row| {
+            let on = row.is_active();
+            if let Some(v) = weak.upgrade() {
+                v.edit_panel(pi, |p| {
+                    p.background2 = if on {
+                        // Start from a darker shade of the background.
+                        let mut c = hex_rgba(&p.background);
+                        c = gtk::gdk::RGBA::new(c.red() * 0.55, c.green() * 0.55, c.blue() * 0.55, c.alpha());
+                        rgba_hex(&c)
+                    } else {
+                        String::new()
+                    };
+                });
+                v.rebuild_soon();
+            }
+        });
+        group.add(&gradient);
+        if !p.background2.is_empty() {
+            let weak = Rc::downgrade(self);
+            group.add(&Self::colour_row(tr!("Second color"), &p.background2, move |c| {
+                if let Some(v) = weak.upgrade() {
+                    v.edit_panel(pi, |p| p.background2 = c);
+                }
+            }));
+        }
+        let shadow = adw::SwitchRow::builder()
+            .title(tr!("Shadow"))
+            .subtitle(tr!("A soft shadow around the block"))
+            .active(p.shadow)
+            .build();
+        let weak = Rc::downgrade(self);
+        shadow.connect_active_notify(move |row| {
+            let on = row.is_active();
+            if let Some(v) = weak.upgrade() {
+                v.edit_panel(pi, |p| p.shadow = on);
+            }
+        });
+        group.add(&shadow);
         colour_and_opacity(tr!("Border"), tr!("Border opacity"), &p.border, |p| &mut p.border);
 
         // Material effect (drawn over the background: a few gradients).
@@ -209,7 +275,9 @@ impl LayoutView {
         let strings: Vec<&str> = labels.iter().map(String::as_str).collect();
         let effect = adw::ComboRow::builder()
             .title(tr!("Effect"))
-            .subtitle(tr!("Glossy highlight or glass edge, drawn over the background"))
+            .subtitle(tr!(
+                "Glossy highlight, glass edge or glowing border, drawn over the background"
+            ))
             .model(&gtk::StringList::new(&strings))
             .selected(Effect::ALL.iter().position(|e| *e == p.effect).unwrap_or(0) as u32)
             .build();
@@ -310,6 +378,12 @@ impl LayoutView {
         num(tr!("Width"), 40.0, 8000.0, f64::from(p.width), |p, v| {
             p.width = v as u32
         });
+        let weak = Rc::downgrade(self);
+        group.add(&center_row(tr!("Center in the block"), move |h, vert| {
+            if let Some(v) = weak.upgrade() {
+                v.center(Sel::Element(pi, ei), h, vert);
+            }
+        }));
         let weak = Rc::downgrade(self);
         group.add(&fractions_row(
             tr!("Width in the block"),
@@ -497,7 +571,9 @@ impl LayoutView {
         let has_bar = items.iter().any(|i| matches!(i, blocks::Item::Bar { .. }));
         let has_graph = items.iter().any(|i| matches!(i, blocks::Item::Graph { .. }));
         let has_ring = items.iter().any(|i| matches!(i, blocks::Item::Ring(_)));
-        let has_dial = items.iter().any(|i| matches!(i, blocks::Item::Dial(_)));
+        let has_dial = items
+            .iter()
+            .any(|i| matches!(i, blocks::Item::Dial(_) | blocks::Item::Calendar(_)));
         let group = adw::PreferencesGroup::builder().title(tr!("Style")).build();
 
         let weak = Rc::downgrade(self);
@@ -663,72 +739,6 @@ impl LayoutView {
             }));
         }
         Some(group)
-    }
-
-    pub(super) fn add_group(self: &Rc<Self>) -> adw::PreferencesGroup {
-        let target = {
-            let l = self.layout.borrow();
-            let pi = match self.selected.get() {
-                Some(sel) => Some(sel.panel()),
-                None => l.panels.len().checked_sub(1),
-            };
-            pi.and_then(|pi| l.panels.get(pi)).map(|p| p.name.clone())
-        };
-        let group = adw::PreferencesGroup::builder()
-            .title(tr!("Add"))
-            .description(match &target {
-                Some(name) => tr!(
-                    "Elements are added to the block “{}”: select another block to fill it.",
-                    name
-                ),
-                None => tr!("A first block is created with the first element."),
-            })
-            .build();
-
-        let new_block = gtk::Button::builder()
-            .label(tr!("New block"))
-            .css_classes(["suggested-action"])
-            .valign(gtk::Align::Center)
-            .build();
-        let row = adw::ActionRow::builder()
-            .title(tr!("Block"))
-            .subtitle(tr!("A frame with a background, to group elements"))
-            .build();
-        row.add_prefix(&gtk::Image::from_icon_name("window-new-symbolic"));
-        row.add_suffix(&new_block);
-        let weak = Rc::downgrade(self);
-        new_block.connect_clicked(move |_| {
-            if let Some(v) = weak.upgrade() {
-                v.add_panel();
-            }
-        });
-        group.add(&row);
-
-        let elements = adw::ExpanderRow::builder()
-            .title(tr!("Elements"))
-            .subtitle(tr!("Clock, processor, memory, network…"))
-            .expanded(true)
-            .build();
-        elements.add_prefix(&gtk::Image::from_icon_name("view-app-grid-symbolic"));
-        for block in self.catalog.iter() {
-            let row = adw::ActionRow::builder()
-                .title(block.title.as_str())
-                .subtitle(block.description.as_str())
-                .activatable(true)
-                .build();
-            row.add_prefix(&gtk::Image::from_icon_name(block.icon));
-            row.add_suffix(&gtk::Image::from_icon_name("list-add-symbolic"));
-            let (weak, id) = (Rc::downgrade(self), block.id);
-            row.connect_activated(move |_| {
-                let Some(v) = weak.upgrade() else { return };
-                if let Some(block) = v.block(id).cloned() {
-                    v.add_element(&block);
-                }
-            });
-            elements.add_row(&row);
-        }
-        group.add(&elements);
-        group
     }
 
     pub(super) fn frame_group(self: &Rc<Self>) -> adw::PreferencesGroup {

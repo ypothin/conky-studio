@@ -5,6 +5,7 @@
 //! The preview uses the geometry of `core::layout` (the same as the script
 //! drawn by conky), with sample values.
 
+mod palette;
 mod properties;
 mod render;
 mod widgets;
@@ -26,6 +27,30 @@ use widgets::*;
 const SNAP: f64 = 5.0;
 /// Margin around the frame in the preview.
 const PAD: f64 = 24.0;
+
+/// What Ctrl+C keeps, for Ctrl+V: shared by every editor, so an element
+/// can go from one theme to another.
+#[derive(Clone)]
+enum Clip {
+    Element(Placed),
+    Panel(Panel),
+}
+
+thread_local! {
+    static CLIPBOARD: RefCell<Option<Clip>> = const { RefCell::new(None) };
+    /// Centre guides shown, shared by every editor of the session.
+    static GUIDES: Cell<bool> = const { Cell::new(true) };
+}
+
+/// Distance (screen pixels) under which a dragged block or element
+/// sticks to the centre of its frame or block, while the guides are shown.
+const MAGNET: f64 = 6.0;
+
+/// Start of a span of length `size` in `extent`, pulled to the centre when close.
+fn magnet(start: f64, size: f64, extent: f64, tol: f64) -> f64 {
+    let centred = ((extent - size) / 2.0).round();
+    if (start - centred).abs() <= tol { centred } else { start }
+}
 
 /// Selection: a block, or an element of a block.
 #[derive(Clone, Copy, PartialEq)]
@@ -63,7 +88,9 @@ enum Drag {
 }
 
 pub struct LayoutView {
-    pub widget: gtk::Paned,
+    pub widget: gtk::Box,
+    /// Blocks and their elements, in the left-hand panel.
+    outline: gtk::ListBox,
     pub layout: Rc<RefCell<Layout>>,
     catalog: Rc<Vec<Block>>,
     area: gtk::DrawingArea,
@@ -89,6 +116,8 @@ pub struct LayoutView {
     /// Undo / redo (Ctrl+Z, Ctrl+Shift+Z), placed by the editor in its bar.
     pub undo_button: gtk::Button,
     pub redo_button: gtk::Button,
+    /// Shows the centre lines of the frame and of the selected block.
+    pub guides_button: gtk::ToggleButton,
     history: RefCell<History>,
     history_pending: Rc<RefCell<Option<glib::SourceId>>>,
     /// Link to self, for deferred callbacks.
@@ -132,12 +161,19 @@ impl LayoutView {
             .focusable(true)
             .build();
         let page = adw::PreferencesPage::builder().width_request(400).build();
-        let widget = gtk::Paned::builder()
+        let paned = gtk::Paned::builder()
             .orientation(gtk::Orientation::Horizontal)
             .start_child(&area)
             .end_child(&page)
             .resize_end_child(false)
             .shrink_end_child(false)
+            .hexpand(true)
+            .build();
+        // Palette and outline on the left, filled once the view exists.
+        let widget = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        let outline = gtk::ListBox::builder()
+            .selection_mode(gtk::SelectionMode::Single)
+            .css_classes(["boxed-list"])
             .build();
         let undo_button = gtk::Button::builder()
             .icon_name("edit-undo-symbolic")
@@ -149,8 +185,17 @@ impl LayoutView {
             .tooltip_text(tr!("Redo (Ctrl+Shift+Z)"))
             .sensitive(false)
             .build();
+        let guides_button = gtk::ToggleButton::builder()
+            .icon_name("view-grid-symbolic")
+            .tooltip_text(tr!(
+                "Center guides: show the middle of the frame and of the selected block (G)"
+            ))
+            .active(GUIDES.get())
+            .build();
         let view = Rc::new(LayoutView {
-            widget,
+            widget: widget.clone(),
+            outline,
+            guides_button: guides_button.clone(),
             history: RefCell::new(History {
                 undo: Vec::new(),
                 redo: Vec::new(),
@@ -178,6 +223,10 @@ impl LayoutView {
         });
 
         *view.me.borrow_mut() = Rc::downgrade(&view);
+        widget.append(&view.palette());
+        widget.append(&gtk::Separator::new(gtk::Orientation::Vertical));
+        widget.append(&paned);
+        view.accept_drops();
         let weak = Rc::downgrade(&view);
         area.set_draw_func(move |_, cr, w, h| {
             if let Some(v) = weak.upgrade() {
@@ -215,14 +264,21 @@ impl LayoutView {
 
         let keys = gtk::EventControllerKey::new();
         let weak = Rc::downgrade(&view);
-        keys.connect_key_pressed(move |_, key, _, _| {
+        keys.connect_key_pressed(move |_, key, _, state| {
             let Some(v) = weak.upgrade() else {
                 return glib::Propagation::Proceed;
             };
-            v.key(key)
+            v.key(key, state)
         });
         area.add_controller(keys);
 
+        let weak = Rc::downgrade(&view);
+        guides_button.connect_toggled(move |b| {
+            GUIDES.set(b.is_active());
+            if let Some(v) = weak.upgrade() {
+                v.area.queue_draw();
+            }
+        });
         let weak = Rc::downgrade(&view);
         undo_button.connect_clicked(move |_| {
             if let Some(v) = weak.upgrade() {
@@ -374,6 +430,8 @@ impl LayoutView {
         {
             f(e);
         }
+        // An element that grows makes its block grow (and moves the ones below).
+        self.layout.borrow_mut().fit_block_to_element(pi, ei, &self.catalog);
         self.changed();
     }
 
@@ -381,35 +439,15 @@ impl LayoutView {
         self.layout.borrow().panels.get(pi)?.elements.get(ei).cloned()
     }
 
-    /// Largest factor for which the element still fits in its block.
-    fn fit_factor(&self, pi: usize, ei: usize) -> Option<f64> {
-        let l = self.layout.borrow();
-        let p = l.panels.get(pi)?;
-        let e = p.elements.get(ei)?;
-        let (w, h) = (f64::from(e.width), self.height(e).max(1.0));
-        let fit = ((f64::from(p.width) - f64::from(e.x)) / w).min((f64::from(p.height) - f64::from(e.y)) / h);
-        // An element that already overflows may not grow, but is not shrunk either.
-        Some(fit.max(1.0))
-    }
-
     /// Enlarges (`factor` > 1) or shrinks the selection keeping its
-    /// proportions: an element within its block, a block with its elements
-    /// within the frame.
+    /// proportions: an element (its block grows with it), a block with its
+    /// elements within the frame.
     fn scale(self: &Rc<Self>, sel: Sel, factor: f64) {
         match sel {
             Sel::Element(pi, ei) => {
                 let Some(e) = self.element(pi, ei) else { return };
                 let Some(block) = self.block(&e.kind) else { return };
-                let f = if factor > 1.0 {
-                    factor.min(self.fit_factor(pi, ei).unwrap_or(factor))
-                } else {
-                    factor
-                };
-                if (f - 1.0).abs() < 1e-3 {
-                    (self.warn)(&tr!("The element already fills its block"));
-                    return;
-                }
-                let scaled = e.scaled(block, f);
+                let scaled = e.scaled(block, factor);
                 self.edit_element(pi, ei, |e| *e = scaled);
             }
             Sel::Panel(pi) => {
@@ -589,11 +627,72 @@ impl LayoutView {
                 let _ = cr.fill();
             }
         }
+        if self.guides_button.is_active() {
+            self.draw_guides(cr, &layout, z);
+        }
         cr.set_source_rgba(1.0, 1.0, 1.0, 0.3);
         cr.set_line_width(1.0 / z);
         cr.rectangle(0.0, 0.0, fw, fh);
         let _ = cr.stroke();
         let _ = cr.restore();
+    }
+
+    /// Centre lines of the frame and of the block in use; a line turns solid
+    /// when the selection sits exactly on it.
+    fn draw_guides(&self, cr: &Context, layout: &Layout, z: f64) {
+        let (fw, fh) = (f64::from(layout.width), f64::from(layout.height));
+        let sel = self.selected.get();
+        let panel = sel.and_then(|s| layout.panels.get(s.panel()));
+        // Centre of the selection, to know which line it sits on.
+        let centre = match sel {
+            Some(Sel::Panel(_)) => panel.map(|p| {
+                (
+                    f64::from(p.x) + f64::from(p.width) / 2.0,
+                    f64::from(p.y) + f64::from(p.height) / 2.0,
+                )
+            }),
+            Some(Sel::Element(_, ei)) => panel.and_then(|p| {
+                let e = p.elements.get(ei)?;
+                Some((
+                    f64::from(p.x + e.x) + f64::from(e.width) / 2.0,
+                    f64::from(p.y + e.y) + self.height(e) / 2.0,
+                ))
+            }),
+            None => None,
+        };
+        let on = |a: f64, b: f64| (a - b).abs() <= 0.5;
+        // (x0, y0, x1, y1, centred) for each line; frame first, then the block.
+        let mut lines = Vec::new();
+        let mut area = |x: f64, y: f64, w: f64, h: f64, mine: bool| {
+            let (mx, my) = (x + w / 2.0, y + h / 2.0);
+            let hit = |f: fn((f64, f64)) -> f64, m: f64| mine && centre.is_some_and(|c| on(f(c), m));
+            lines.push((mx, y, mx, y + h, hit(|c| c.0, mx)));
+            lines.push((x, my, x + w, my, hit(|c| c.1, my)));
+        };
+        area(0.0, 0.0, fw, fh, matches!(sel, Some(Sel::Panel(_))));
+        if let Some(p) = panel {
+            area(
+                f64::from(p.x),
+                f64::from(p.y),
+                f64::from(p.width),
+                f64::from(p.height),
+                matches!(sel, Some(Sel::Element(..))),
+            );
+        }
+        cr.set_line_width(1.0 / z);
+        for (x0, y0, x1, y1, centred) in lines {
+            if centred {
+                cr.set_source_rgba(0.93, 0.27, 0.6, 0.95);
+                cr.set_dash(&[], 0.0);
+            } else {
+                cr.set_source_rgba(0.93, 0.27, 0.6, 0.45);
+                cr.set_dash(&[6.0 / z, 4.0 / z], 0.0);
+            }
+            cr.move_to(x0, y0);
+            cr.line_to(x1, y1);
+            let _ = cr.stroke();
+        }
+        cr.set_dash(&[], 0.0);
     }
 
     /// What lies under the point (frame coordinates), handles included.
@@ -681,10 +780,20 @@ impl LayoutView {
             let l = self.layout.borrow();
             (f64::from(l.width), f64::from(l.height))
         };
+        // Pull towards the centre, only while the guides show it.
+        let tol = if self.guides_button.is_active() {
+            MAGNET / z
+        } else {
+            -1.0
+        };
         match (sel, drag) {
             (Sel::Panel(pi), Drag::Move { x, y }) => self.edit_panel(pi, |p| {
-                p.x = snap(f64::from(x) + dx / z).clamp(0.0, (fw - f64::from(p.width)).max(0.0)) as i32;
-                p.y = snap(f64::from(y) + dy / z).clamp(0.0, (fh - f64::from(p.height)).max(0.0)) as i32;
+                let (w, h) = (f64::from(p.width), f64::from(p.height));
+                let nx = magnet(f64::from(x) + dx / z, w, fw, tol);
+                let ny = magnet(f64::from(y) + dy / z, h, fh, tol);
+                let pull = |n: f64, raw: f64| if n == raw { snap(n) } else { n };
+                p.x = pull(nx, f64::from(x) + dx / z).clamp(0.0, (fw - w).max(0.0)) as i32;
+                p.y = pull(ny, f64::from(y) + dy / z).clamp(0.0, (fh - h).max(0.0)) as i32;
             }),
             (Sel::Panel(pi), Drag::ResizePanel { width, height }) => self.edit_panel(pi, |p| {
                 p.width = snap(f64::from(width) + dx / z).clamp(40.0, (fw - f64::from(p.x)).max(40.0)) as u32;
@@ -701,10 +810,8 @@ impl LayoutView {
                     // Drag projected on the diagonal of the element.
                     let (w, h) = (f64::from(width), height.max(1.0));
                     let f = 1.0 + (dx / z * w + dy / z * h) / (w * w + h * h);
-                    let fit = self.fit_factor(pi, ei).unwrap_or(f);
-                    let f = f.min(fit);
-                    // Snapped width, never past what fits.
-                    let nw = snap(w * f).min(w * fit).max(layout::MIN_ELEMENT_WIDTH);
+                    // Snapped width; the block grows if needed.
+                    let nw = snap(w * f).max(layout::MIN_ELEMENT_WIDTH);
                     let f = nw / w;
                     let scaled = self
                         .scale_from
@@ -718,8 +825,12 @@ impl LayoutView {
                 }
                 self.edit_element(pi, ei, |e| match drag {
                     Drag::Move { x, y } => {
-                        e.x = snap(f64::from(x) + dx / z).clamp(0.0, (pw - f64::from(e.width)).max(0.0)) as i32;
-                        e.y = snap(f64::from(y) + dy / z).clamp(0.0, (ph - eh).max(0.0)) as i32;
+                        let w = f64::from(e.width);
+                        let (rx, ry) = (f64::from(x) + dx / z, f64::from(y) + dy / z);
+                        let (nx, ny) = (magnet(rx, w, pw, tol), magnet(ry, eh, ph, tol));
+                        let pull = |n: f64, raw: f64| if n == raw { snap(n) } else { n };
+                        e.x = pull(nx, rx).clamp(0.0, (pw - w).max(0.0)) as i32;
+                        e.y = pull(ny, ry).clamp(0.0, (ph - eh).max(0.0)) as i32;
                     }
                     Drag::ResizeElement { width } => {
                         e.width = snap(f64::from(width) + dx / z).clamp(40.0, (pw - f64::from(e.x)).max(40.0)) as u32;
@@ -731,7 +842,25 @@ impl LayoutView {
         }
     }
 
-    fn key(self: &Rc<Self>, key: gdk::Key) -> glib::Propagation {
+    fn key(self: &Rc<Self>, key: gdk::Key, state: gdk::ModifierType) -> glib::Propagation {
+        if state.contains(gdk::ModifierType::CONTROL_MASK) {
+            let sel = self.selected.get();
+            match (key.to_lower(), sel) {
+                (gdk::Key::c, Some(sel)) => self.copy(sel),
+                (gdk::Key::x, Some(sel)) => {
+                    self.copy(sel);
+                    self.remove(sel);
+                }
+                (gdk::Key::v, _) => self.paste(),
+                (gdk::Key::d, Some(sel)) => self.duplicate(sel),
+                _ => return glib::Propagation::Proceed,
+            }
+            return glib::Propagation::Stop;
+        }
+        if key.to_lower() == gdk::Key::g && !state.contains(gdk::ModifierType::ALT_MASK) {
+            self.guides_button.set_active(!self.guides_button.is_active());
+            return glib::Propagation::Stop;
+        }
         let Some(sel) = self.selected.get() else {
             return glib::Propagation::Proceed;
         };
@@ -792,6 +921,137 @@ impl LayoutView {
         });
     }
 
+    /// Centers the selection horizontally and / or vertically: an element
+    /// in its block, a block in the frame.
+    fn center(self: &Rc<Self>, sel: Sel, h: bool, v: bool) {
+        let mid = |outer: f64, inner: f64| ((outer - inner) / 2.0).round().max(0.0) as i32;
+        match sel {
+            Sel::Element(pi, ei) => {
+                let Some((pw, ph)) = self
+                    .layout
+                    .borrow()
+                    .panels
+                    .get(pi)
+                    .map(|p| (f64::from(p.width), f64::from(p.height)))
+                else {
+                    return;
+                };
+                let eh = match self.element(pi, ei) {
+                    Some(e) => self.height(&e),
+                    None => return,
+                };
+                self.edit_element(pi, ei, |e| {
+                    if h {
+                        e.x = mid(pw, f64::from(e.width));
+                    }
+                    if v {
+                        e.y = mid(ph, eh);
+                    }
+                });
+            }
+            Sel::Panel(pi) => {
+                let (fw, fh) = {
+                    let l = self.layout.borrow();
+                    (f64::from(l.width), f64::from(l.height))
+                };
+                self.edit_panel(pi, |p| {
+                    if h {
+                        p.x = mid(fw, f64::from(p.width));
+                    }
+                    if v {
+                        p.y = mid(fh, f64::from(p.height));
+                    }
+                });
+            }
+        }
+        // The position rows show the new values once the click is over.
+        self.rebuild_soon();
+    }
+
+    /// Keeps the selection for [`LayoutView::paste`].
+    fn copy(self: &Rc<Self>, sel: Sel) {
+        let clip = {
+            let l = self.layout.borrow();
+            match sel {
+                Sel::Panel(pi) => l.panels.get(pi).cloned().map(Clip::Panel),
+                Sel::Element(pi, ei) => l
+                    .panels
+                    .get(pi)
+                    .and_then(|p| p.elements.get(ei))
+                    .cloned()
+                    .map(Clip::Element),
+            }
+        };
+        if let Some(clip) = clip {
+            (self.warn)(&match clip {
+                Clip::Panel(_) => tr!("Block copied: Ctrl+V to paste it"),
+                Clip::Element(_) => tr!("Element copied: Ctrl+V to paste it, as many times as needed"),
+            });
+            CLIPBOARD.with(|c| *c.borrow_mut() = Some(clip));
+            // The "Paste" buttons become available.
+            self.rebuild_soon();
+        }
+    }
+
+    pub(super) fn can_paste() -> bool {
+        CLIPBOARD.with(|c| c.borrow().is_some())
+    }
+
+    /// Pastes what was copied: an element right below the selected one (so
+    /// pasting again stacks them) or at the bottom of the selected block; a
+    /// block below the others. Blocks and frame grow to fit.
+    fn paste(self: &Rc<Self>) {
+        let Some(clip) = CLIPBOARD.with(|c| c.borrow().clone()) else {
+            (self.warn)(&tr!("Nothing to paste: copy an element or a block first (Ctrl+C)"));
+            return;
+        };
+        let new = match clip {
+            Clip::Panel(mut panel) => {
+                let mut l = self.layout.borrow_mut();
+                let bottom = l.panels.iter().map(|p| p.y + p.height as i32).max();
+                panel.y = bottom.map_or(10, |b| b + 10);
+                l.panels.push(panel);
+                let pi = l.panels.len() - 1;
+                Self::grow_frame(&mut l, pi);
+                Sel::Panel(pi)
+            }
+            Clip::Element(mut e) => {
+                let pi = match self.selected.get() {
+                    Some(sel) => sel.panel(),
+                    None => match self.layout.borrow().panels.len() {
+                        0 => usize::MAX,
+                        n => n - 1,
+                    },
+                };
+                let pi = if pi == usize::MAX { self.add_panel() } else { pi };
+                let mut l = self.layout.borrow_mut();
+                let Some(panel) = l.panels.get_mut(pi) else { return };
+                let (x, y) = match self.selected.get().and_then(|s| match s {
+                    Sel::Element(_, ei) => panel.elements.get(ei),
+                    Sel::Panel(_) => None,
+                }) {
+                    Some(under) => (under.x, f64::from(under.y) + self.height(under) + 8.0),
+                    None => {
+                        let bottom = panel
+                            .elements
+                            .iter()
+                            .map(|o| f64::from(o.y) + self.height(o))
+                            .fold(0.0, f64::max);
+                        (10, if panel.elements.is_empty() { 10.0 } else { bottom + 8.0 })
+                    }
+                };
+                e.x = x;
+                e.y = snap(y) as i32;
+                panel.elements.push(e);
+                let ei = panel.elements.len() - 1;
+                l.fit_block_to_element(pi, ei, &self.catalog);
+                Sel::Element(pi, ei)
+            }
+        };
+        self.changed();
+        self.select(Some(new));
+    }
+
     fn duplicate(self: &Rc<Self>, sel: Sel) {
         let new = {
             let mut l = self.layout.borrow_mut();
@@ -845,16 +1105,41 @@ impl LayoutView {
         pi
     }
 
-    /// Adds an element to the selected block (or to the last one, or to a new one).
-    fn add_element(self: &Rc<Self>, block: &Block) {
-        let pi = match self.selected.get() {
-            Some(sel) => sel.panel(),
-            None => match self.layout.borrow().panels.len() {
-                0 => usize::MAX,
-                n => n - 1,
-            },
+    /// Adds an element. `at` (frame coordinates, from a drop): in the block
+    /// under that point, there; outside any block, in a new block there.
+    /// Otherwise: below the others in the selected block (or the last one,
+    /// or a new one).
+    fn add_element(self: &Rc<Self>, block: &Block, at: Option<(f64, f64)>) {
+        let under = at.and_then(|(fx, fy)| {
+            let l = self.layout.borrow();
+            l.panels
+                .iter()
+                .rposition(|p| {
+                    fx >= f64::from(p.x)
+                        && fy >= f64::from(p.y)
+                        && fx < f64::from(p.x) + f64::from(p.width)
+                        && fy < f64::from(p.y) + f64::from(p.height)
+                })
+                .map(|pi| (pi, fx - f64::from(l.panels[pi].x), fy - f64::from(l.panels[pi].y)))
+        });
+        let (pi, spot) = match (under, at) {
+            (Some((pi, x, y)), _) => (pi, Some((x, y))),
+            (None, Some((fx, fy))) => {
+                let pi = self.add_panel();
+                if let Some(p) = self.layout.borrow_mut().panels.get_mut(pi) {
+                    p.x = snap(fx.max(0.0)) as i32;
+                    p.y = snap(fy.max(0.0)) as i32;
+                }
+                (pi, Some((10.0, 10.0)))
+            }
+            (None, None) => {
+                let pi = match self.selected.get() {
+                    Some(sel) => Some(sel.panel()),
+                    None => self.layout.borrow().panels.len().checked_sub(1),
+                };
+                (pi.unwrap_or_else(|| self.add_panel()), None)
+            }
         };
-        let pi = if pi == usize::MAX { self.add_panel() } else { pi };
         let ei = {
             let mut l = self.layout.borrow_mut();
             let Some(panel) = l.panels.get_mut(pi) else { return };
@@ -865,19 +1150,24 @@ impl LayoutView {
                 .fold(0.0, f64::max);
             let mut e = Placed::new(block, 10, 0);
             e.width = e.width.min(panel.width.saturating_sub(20).max(40));
-            e.y = if panel.elements.is_empty() {
-                10
-            } else {
-                snap(bottom + 8.0) as i32
-            };
-            // The block grows to fit the element.
-            let need = (f64::from(e.y) + self.height(&e) + 10.0).ceil() as u32;
-            panel.height = panel.height.max(need);
+            match spot {
+                Some((x, y)) => {
+                    e.x = snap(x).clamp(0.0, f64::from(panel.width.saturating_sub(e.width))) as i32;
+                    e.y = snap(y.max(0.0)) as i32;
+                }
+                None => {
+                    e.y = if panel.elements.is_empty() {
+                        10
+                    } else {
+                        snap(bottom + 8.0) as i32
+                    };
+                }
+            }
             panel.elements.push(e);
-            let ei = panel.elements.len() - 1;
-            Self::grow_frame(&mut l, pi);
-            ei
+            panel.elements.len() - 1
         };
+        // The block grows to fit the element, and the frame to fit the block.
+        self.layout.borrow_mut().fit_block_to_element(pi, ei, &self.catalog);
         self.changed();
         self.select(Some(Sel::Element(pi, ei)));
     }
@@ -919,12 +1209,12 @@ impl LayoutView {
         {
             groups.push(Self::convert_group(convert));
         }
-        groups.push(self.add_group());
         groups.push(self.frame_group());
         for g in &groups {
             self.page.add(g);
         }
         *self.groups.borrow_mut() = groups;
+        self.rebuild_outline();
     }
 
     /// Offers (or withdraws, with `None`) the conversion of the theme's text.
@@ -933,4 +1223,48 @@ impl LayoutView {
         self.rebuild();
         self.area.queue_draw();
     }
+}
+
+/// Draws a layout, with the sample values of the editor, into a PNG file:
+/// previews for the README screenshots, without any value of the machine.
+#[cfg(debug_assertions)]
+pub(crate) fn render_png(layout: &Layout, catalog: &[Block], path: &std::path::Path) -> Result<(), String> {
+    // Room around the frame for the shadows of the blocks.
+    const MARGIN: f64 = 12.0;
+    let (w, h) = (f64::from(layout.width.max(1)), f64::from(layout.height.max(1)));
+    let surface = cairo::ImageSurface::create(
+        cairo::Format::ARgb32,
+        (w + 2.0 * MARGIN) as i32,
+        (h + 2.0 * MARGIN) as i32,
+    )
+    .map_err(|e| e.to_string())?;
+    let cr = Context::new(&surface).map_err(|e| e.to_string())?;
+    cr.translate(MARGIN, MARGIN);
+    for panel in &layout.panels {
+        draw_panel(&cr, panel);
+        for e in &panel.elements {
+            let Some(block) = catalog.iter().find(|b| b.id == e.kind) else {
+                continue;
+            };
+            let mut abs = e.clone();
+            abs.x += panel.x;
+            abs.y += panel.y;
+            draw_block(&cr, &abs, &layout::geometry(e, block).0);
+        }
+    }
+    drop(cr);
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    // cairo's PNG support is not built in: the pixels go through a GDK texture.
+    let (width, height, stride) = (surface.width(), surface.height(), surface.stride() as usize);
+    let data = surface.take_data().map_err(|e| e.to_string())?;
+    let texture = gdk::MemoryTexture::new(
+        width,
+        height,
+        gdk::MemoryFormat::B8g8r8a8Premultiplied,
+        &glib::Bytes::from(&data[..]),
+        stride,
+    );
+    texture.save_to_png(path).map_err(|e| e.to_string())
 }

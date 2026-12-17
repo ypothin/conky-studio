@@ -1,7 +1,7 @@
 //! Screenshots of the interface for the README (development builds only).
 //!
 //! `CONKY_STUDIO_SCREENSHOTS=<folder>` makes the application save its main
-//! window, then the editor of a theme (`CONKY_STUDIO_SCREENSHOTS_THEME`,
+//! window, the settings dialog and the editor of a theme (`CONKY_STUDIO_SCREENSHOTS_THEME`,
 //! "Sidebar" by default) on each tab, as PNG files, and quit. Run it with a
 //! throwaway HOME holding sample themes, so no personal data shows up.
 

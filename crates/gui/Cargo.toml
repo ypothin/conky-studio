@@ -33,7 +33,7 @@ license-file = ["../../LICENSE", "0"]
 section = "utils"
 priority = "optional"
 depends = "$auto, conky, fontconfig"
-recommends = "iw"
+recommends = "iw, curl"
 extended-description = """\
 conky studio launches and places Conky widgets and starts them at login, \
 on X11, Wayland and GNOME. It imports and repairs themes, converts old \

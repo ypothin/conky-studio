@@ -31,6 +31,7 @@ impl PreviewWidgets {
         thumb.add_named(
             &gtk::Image::builder()
                 .icon_name("image-x-generic-symbolic")
+                .pixel_size(32)
                 .css_classes(["dim-label"])
                 .build(),
             Some("none"),
@@ -109,7 +110,13 @@ impl PreviewWidgets {
         let texture = path.and_then(|p| gtk::gdk::Texture::from_filename(p).ok());
         *self.current.borrow_mut() = texture.as_ref().and(path.map(Path::to_path_buf));
         let page = if texture.is_some() { "image" } else { "none" };
-        self.thumb_picture.set_paintable(texture.as_ref());
+        // The card gets a reduced copy: the image's own size would set the
+        // card's natural width, and the gallery would show one card a line.
+        let thumb = path
+            .filter(|_| texture.is_some())
+            .and_then(|p| gtk::gdk_pixbuf::Pixbuf::from_file_at_scale(p, 320, 200, true).ok())
+            .map(|pixbuf| gtk::gdk::Texture::for_pixbuf(&pixbuf));
+        self.thumb_picture.set_paintable(thumb.as_ref().or(texture.as_ref()));
         self.big_picture.set_paintable(texture.as_ref());
         self.thumb.set_visible_child_name(page);
         self.big.set_visible_child_name(page);

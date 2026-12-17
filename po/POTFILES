@@ -23,6 +23,7 @@ crates/core/src/theme.rs
 crates/core/src/variables.rs
 crates/gui/src/editor.rs
 crates/gui/src/layout_view/mod.rs
+crates/gui/src/layout_view/palette.rs
 crates/gui/src/layout_view/properties.rs
 crates/gui/src/layout_view/render.rs
 crates/gui/src/layout_view/widgets.rs

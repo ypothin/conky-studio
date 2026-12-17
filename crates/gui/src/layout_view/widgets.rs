@@ -45,6 +45,30 @@ pub(super) fn fractions_row(title: String, subtitle: Option<String>, pick: impl 
     row
 }
 
+/// "Center" row: horizontally, vertically or both (`pick` receives
+/// whether to center on each axis).
+pub(super) fn center_row(title: String, pick: impl Fn(bool, bool) + 'static) -> adw::ActionRow {
+    let row = adw::ActionRow::builder().title(title).build();
+    let buttons = gtk::Box::builder()
+        .orientation(gtk::Orientation::Horizontal)
+        .valign(gtk::Align::Center)
+        .css_classes(["linked"])
+        .build();
+    let pick = Rc::new(pick);
+    for (label, h, v) in [
+        (tr!("Horizontally"), true, false),
+        (tr!("Vertically"), false, true),
+        (tr!("Both"), true, true),
+    ] {
+        let button = gtk::Button::builder().label(label).css_classes(["caption"]).build();
+        let pick = pick.clone();
+        button.connect_clicked(move |_| pick(h, v));
+        buttons.append(&button);
+    }
+    row.add_suffix(&buttons);
+    row
+}
+
 /// "Size" row: buttons that shrink or enlarge, keeping the proportions
 /// (`step` receives the factor).
 pub(super) fn scale_row(subtitle: String, step: impl Fn(f64) + 'static) -> adw::ActionRow {

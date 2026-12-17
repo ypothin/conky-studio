@@ -1,4 +1,5 @@
-//! Main window: autostart + theme list.
+//! Main window: autostart + gallery of themes (a card each; the display
+//! settings and details of a theme open in a dialog).
 //!
 //! Operations that start or stop conky can block for a few hundred
 //! milliseconds: they run in a thread (`spawn`) and the
@@ -57,10 +58,9 @@ const LAYERS: [(Layer, &str); 2] = [
     (Layer::Above, n_!("Above windows")),
 ];
 
-/// A theme row, kept to sync its switch and its preview.
+/// A theme card, kept to sync its switch and its preview.
 struct Row {
     theme: Theme,
-    expander: adw::ExpanderRow,
     switch: gtk::Switch,
     handler: glib::SignalHandlerId,
     preview: PreviewWidgets,
@@ -74,9 +74,13 @@ const MAX_AUTO_CAPTURES: u8 = 3;
 struct Ui {
     window: adw::ApplicationWindow,
     toasts: adw::ToastOverlay,
-    page: adw::PreferencesPage,
-    themes_group: RefCell<Option<adw::PreferencesGroup>>,
+    /// Theme cards, or the empty state.
+    grid: gtk::FlowBox,
+    grid_stack: gtk::Stack,
+    count: gtk::Label,
     rows: RefCell<Vec<Row>>,
+    /// Settings and details of a theme, when open.
+    details: RefCell<Option<adw::Dialog>>,
     backend: Backend,
 }
 
@@ -113,13 +117,8 @@ fn monitor_count() -> u32 {
 pub fn build(app: &adw::Application) {
     let backend = backend::detect().backend;
 
-    let refresh = gtk::Button::builder()
-        .icon_name("view-refresh-symbolic")
-        .tooltip_text(tr!("Refresh the theme list"))
-        .build();
-
     let menu = gio::Menu::new();
-    menu.append(Some(&tr!("Import a theme folder…")), Some("win.import-folder"));
+    menu.append(Some(&tr!("Refresh the list")), Some("win.refresh"));
     menu.append(Some(&tr!("Restart enabled widgets")), Some("win.restore"));
     menu.append(Some(&tr!("Stop all")), Some("win.stop-all"));
     menu.append(Some(&tr!("About conky studio")), Some("win.about"));
@@ -134,22 +133,79 @@ pub fn build(app: &adw::Application) {
         "conky studio",
         &tr!("Display: {}", backend),
     )));
-    let import_button = gtk::Button::builder()
-        .icon_name("list-add-symbolic")
-        .tooltip_text(tr!("Import a theme (archive or config)…"))
-        .build();
-    let new_button = gtk::Button::builder()
-        .icon_name("document-new-symbolic")
-        .tooltip_text(tr!("New theme…"))
+    // "New theme", and the imports in its menu.
+    let import_menu = gio::Menu::new();
+    import_menu.append(
+        Some(&tr!("Import a theme (archive or config)…")),
+        Some("win.import-file"),
+    );
+    import_menu.append(Some(&tr!("Import a theme folder…")), Some("win.import-folder"));
+    let new_button = adw::SplitButton::builder()
+        .child(
+            &adw::ButtonContent::builder()
+                .icon_name("list-add-symbolic")
+                .label(tr!("New theme"))
+                .build(),
+        )
+        .menu_model(&import_menu)
+        .tooltip_text(tr!("New theme from a template"))
+        .dropdown_tooltip(tr!("Import a theme"))
+        .css_classes(["suggested-action"])
         .build();
     header.pack_start(&new_button);
-    header.pack_start(&import_button);
-    header.pack_start(&refresh);
     header.pack_end(&menu_button);
 
-    let page = adw::PreferencesPage::new();
+    // Gallery: autostart, then the theme cards.
+    let grid = gtk::FlowBox::builder()
+        .selection_mode(gtk::SelectionMode::None)
+        .homogeneous(true)
+        .min_children_per_line(1)
+        .max_children_per_line(5)
+        .column_spacing(16)
+        .row_spacing(16)
+        .valign(gtk::Align::Start)
+        .build();
+    let empty = adw::StatusPage::builder()
+        .icon_name("view-grid-symbolic")
+        .title(tr!("No theme yet"))
+        .description(tr!(
+            "Create one from a template with “New theme”, or drop a theme archive, folder or config on this window."
+        ))
+        .vexpand(true)
+        .build();
+    let grid_stack = gtk::Stack::builder()
+        .transition_type(gtk::StackTransitionType::Crossfade)
+        .build();
+    grid_stack.add_named(&grid, Some("grid"));
+    grid_stack.add_named(&empty, Some("empty"));
+
+    let count = gtk::Label::builder().css_classes(["dim-label"]).build();
+    let title = gtk::Box::builder().spacing(10).margin_top(6).build();
+    title.append(
+        &gtk::Label::builder()
+            .label(tr!("Themes"))
+            .css_classes(["title-3"])
+            .xalign(0.0)
+            .build(),
+    );
+    title.append(&count);
+
+    let content = gtk::Box::builder()
+        .orientation(gtk::Orientation::Vertical)
+        .spacing(14)
+        .margin_top(24)
+        .margin_bottom(24)
+        .margin_start(24)
+        .margin_end(24)
+        .build();
     let toasts = adw::ToastOverlay::new();
-    toasts.set_child(Some(&page));
+    let clamp = adw::Clamp::builder().maximum_size(1400).child(&content).build();
+    toasts.set_child(Some(
+        &gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            .child(&clamp)
+            .build(),
+    ));
 
     let toolbar = adw::ToolbarView::new();
     toolbar.add_top_bar(&header);
@@ -158,32 +214,42 @@ pub fn build(app: &adw::Application) {
     let window = adw::ApplicationWindow::builder()
         .application(app)
         .title("conky studio")
-        .default_width(640)
-        .default_height(720)
+        .default_width(1000)
+        .default_height(760)
         .content(&toolbar)
         .build();
 
     let ui = Rc::new(Ui {
         window: window.clone(),
         toasts,
-        page,
-        themes_group: RefCell::new(None),
+        grid,
+        grid_stack,
+        count,
         rows: RefCell::new(Vec::new()),
+        details: RefCell::new(None),
         backend,
     });
 
-    ui.page.add(&autostart_group(&ui));
+    content.append(&autostart_group(&ui));
+    content.append(&title);
+    if let Backend::XWayland { gnome: true } = backend {
+        content.append(
+            &gtk::Label::builder()
+                .label(tr!(
+                    "On GNOME, a widget “on the desktop” is hidden by windows: choose “above windows” to keep it visible."
+                ))
+                .css_classes(["dim-label", "caption"])
+                .wrap(true)
+                .xalign(0.0)
+                .build(),
+        );
+    }
+    content.append(&ui.grid_stack);
 
     let weak = Rc::downgrade(&ui);
     new_button.connect_clicked(move |_| {
         if let Some(ui) = weak.upgrade() {
             ui.new_theme_dialog();
-        }
-    });
-    let weak = Rc::downgrade(&ui);
-    import_button.connect_clicked(move |_| {
-        if let Some(ui) = weak.upgrade() {
-            ui.choose_import_file();
         }
     });
 
@@ -220,7 +286,7 @@ pub fn build(app: &adw::Application) {
         }
         let Some(ui) = weak.upgrade() else { return false };
         if paths.is_empty() {
-            ui.toast(&tr!("No local file received: use the “+” button to import"));
+            ui.toast(&tr!("No local file received: use the menu of “New theme” to import"));
             return false;
         }
         for path in paths {
@@ -229,14 +295,19 @@ pub fn build(app: &adw::Application) {
         true
     });
     toolbar.add_controller(drop);
-    ui.reload_themes();
-
-    let weak = Rc::downgrade(&ui);
-    refresh.connect_clicked(move |_| {
-        if let Some(ui) = weak.upgrade() {
-            ui.reload_themes();
+    // Screenshots: previews drawn from the layouts, with sample values.
+    #[cfg(debug_assertions)]
+    if crate::screenshot::folder().is_some() {
+        let catalog = conky_studio_core::blocks::catalog();
+        for t in theme::discover() {
+            if let (Ok(Some(layout)), Some(path)) = (conky_studio_core::layout::load(&t.path), preview::cache_path(&t))
+                && let Err(e) = crate::layout_view::render_png(&layout, &catalog, &path)
+            {
+                eprintln!("screenshot preview {}: {e}", t.name);
+            }
         }
-    });
+    }
+    ui.reload_themes();
 
     add_actions(&ui);
 
@@ -267,12 +338,32 @@ pub fn build(app: &adw::Application) {
                 let ui = ui.clone();
                 move || crate::screenshot::save(&ui.window, "main-window")
             }),
-            Box::new(
-                move || match theme::find(&theme::discover(), &crate::screenshot::theme()) {
+            Box::new({
+                let ui = ui.clone();
+                move || {
+                    if let Ok(t) = theme::find(&theme::discover(), &crate::screenshot::theme()) {
+                        ui.show_details(&t);
+                    }
+                }
+            }),
+            Box::new({
+                let ui = ui.clone();
+                move || match ui.details.borrow().as_ref() {
+                    Some(d) => crate::screenshot::save(d, "theme-details"),
+                    None => eprintln!("screenshot: no settings dialog"),
+                }
+            }),
+            Box::new(move || {
+                // Closed once its capture is saved.
+                let open = ui.details.borrow_mut().take();
+                if let Some(d) = open {
+                    d.close();
+                }
+                match theme::find(&theme::discover(), &crate::screenshot::theme()) {
                     Ok(t) => ui.open_editor(t),
                     Err(e) => eprintln!("screenshot: {e}"),
-                },
-            ),
+                }
+            }),
         ]);
     }
 }
@@ -348,7 +439,29 @@ fn add_actions(ui: &Rc<Ui>) {
         })
         .build();
 
-    ui.window.add_action_entries([about, stop_all, restore, import_folder]);
+    let weak = Rc::downgrade(ui);
+    let import_file = gio::ActionEntry::builder("import-file")
+        .activate(move |_: &adw::ApplicationWindow, _, _| {
+            if let Some(ui) = weak.upgrade() {
+                ui.choose_import_file();
+            }
+        })
+        .build();
+
+    let weak = Rc::downgrade(ui);
+    let refresh = gio::ActionEntry::builder("refresh")
+        .activate(move |_: &adw::ApplicationWindow, _, _| {
+            if let Some(ui) = weak.upgrade() {
+                ui.reload_themes();
+            }
+        })
+        .build();
+
+    ui.window
+        .add_action_entries([about, stop_all, restore, import_folder, import_file, refresh]);
+    if let Some(app) = ui.window.application() {
+        app.set_accels_for_action("win.refresh", &["<Control>r", "F5"]);
+    }
 }
 
 /// "Autostart" group.
@@ -429,57 +542,31 @@ impl Ui {
         }
     }
 
-    /// Rebuilds the theme list.
+    /// Rebuilds the gallery.
     fn reload_themes(self: &Rc<Self>) {
-        if let Some(old) = self.themes_group.borrow_mut().take() {
-            self.page.remove(&old);
+        while let Some(child) = self.grid.first_child() {
+            self.grid.remove(&child);
         }
         self.rows.borrow_mut().clear();
 
-        let group = adw::PreferencesGroup::builder().title(tr!("Themes")).build();
-        if let Backend::XWayland { gnome: true } = self.backend {
-            group.set_description(Some(&tr!(
-                "On GNOME, a widget “on the desktop” is hidden by windows: choose “above windows” to keep it visible."
-            )));
-        }
-
-        let settings = match Settings::load() {
-            Ok(s) => s,
-            Err(e) => {
-                self.toast(&tr!("Unreadable settings: {}", e));
-                Settings::default()
-            }
-        };
         let themes = theme::discover();
-        if themes.is_empty() {
-            let dirs: Vec<String> = theme::search_paths().iter().map(|p| pretty(p)).collect();
-            group.add(
-                &adw::ActionRow::builder()
-                    .title(tr!("No theme found"))
-                    .subtitle(tr!("Folders searched: {}", dirs.join(", ")))
-                    .use_markup(false)
-                    .build(),
-            );
-        }
+        self.count.set_label(&themes.len().to_string());
+        self.grid_stack
+            .set_visible_child_name(if themes.is_empty() { "empty" } else { "grid" });
 
         let running = process::running();
-        let monitors = monitor_count();
         for t in themes {
             let on = running.iter().any(|r| r.config.as_deref() == Some(t.path.as_path()));
-            let w = settings.get_or_default(&t.path);
-            let cfg = theme_config::read(&t);
-            group.add(&self.theme_row(t, &w, &cfg, on, monitors));
+            let card = self.theme_card(t, on);
+            let child = gtk::FlowBoxChild::builder().child(&card).focusable(false).build();
+            self.grid.append(&child);
         }
-
-        self.page.add(&group);
-        *self.themes_group.borrow_mut() = Some(group);
     }
 
-    /// Expands a theme's row.
-    fn expand(&self, theme: &Theme) {
-        if let Some(r) = self.rows.borrow().iter().find(|r| r.theme.path == theme.path) {
-            r.expander.set_expanded(true);
-        }
+    /// Opens the settings and details of a theme (after a change that
+    /// rebuilt the gallery, to show the theme again).
+    fn expand(self: &Rc<Self>, theme: &Theme) {
+        self.show_details(theme);
     }
 
     fn open_file(self: &Rc<Self>, path: &Path) {

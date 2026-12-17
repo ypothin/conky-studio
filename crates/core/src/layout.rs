@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::blocks::{Block, Dial, Item, OptKind, OptValue, Track, Values};
+use crate::blocks::{self, Block, Calendar, Dial, Gauge, Item, OptKind, OptValue, Track, Values, Weather};
 use crate::editor::{self, ConfigValue};
 use crate::style::{Effect, Style};
 use crate::{Error, Result, tr};
@@ -130,7 +130,53 @@ impl Layout {
     pub fn is_empty(&self) -> bool {
         self.panels.is_empty()
     }
+
+    /// Grows block `pi` so that its element `ei` fits in it, with a
+    /// [`GROW_MARGIN`] around it. The blocks below it move down to make
+    /// room, and the frame grows to contain them all. Never shrinks
+    /// anything; returns whether the block grew.
+    pub fn fit_block_to_element(&mut self, pi: usize, ei: usize, catalog: &[Block]) -> bool {
+        let Some(p) = self.panels.get(pi) else { return false };
+        let Some(e) = p.elements.get(ei) else { return false };
+        let need_w = (e.x.max(0) + e.width as i32 + GROW_MARGIN) as u32;
+        let need_h = (f64::from(e.y.max(0)) + element_height(e, catalog)).ceil() as u32 + GROW_MARGIN as u32;
+        let (w, h) = (p.width.max(need_w), p.height.max(need_h));
+        if (w, h) == (p.width, p.height) {
+            return false;
+        }
+        let (bottom, dh) = (p.y + p.height as i32, (h - p.height) as i32);
+        let (left, right) = (p.x, p.x + w as i32);
+        if dh > 0 {
+            for (i, q) in self.panels.iter_mut().enumerate() {
+                let side_by_side = q.x >= right || q.x + q.width as i32 <= left;
+                if i != pi && q.y >= bottom && !side_by_side {
+                    q.y += dh;
+                }
+            }
+        }
+        let p = &mut self.panels[pi];
+        p.width = w;
+        p.height = h;
+        let width = self
+            .panels
+            .iter()
+            .map(|q| q.x.max(0) as u32 + q.width)
+            .max()
+            .unwrap_or(0);
+        let height = self
+            .panels
+            .iter()
+            .map(|q| q.y.max(0) as u32 + q.height)
+            .max()
+            .unwrap_or(0);
+        self.width = self.width.max(width);
+        self.height = self.height.max(height);
+        true
+    }
 }
+
+/// Space kept between an element and the edge of the block it makes grow.
+pub const GROW_MARGIN: i32 = 10;
 
 /// What [`Layout::constrain`] had to change.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
@@ -166,6 +212,12 @@ pub struct Panel {
     pub effect: Effect,
     #[serde(default = "default_strength")]
     pub effect_strength: f64,
+    /// Second background colour: gradient from top to bottom ("" for none).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub background2: String,
+    /// Soft shadow around the block.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shadow: bool,
     /// Elements, positioned relative to the top-left corner of the block.
     #[serde(default)]
     pub elements: Vec<Placed>,
@@ -189,6 +241,8 @@ impl Panel {
             radius: 10.0,
             effect: Effect::None,
             effect_strength: default_strength(),
+            background2: String::new(),
+            shadow: false,
             elements: Vec::new(),
         }
     }
@@ -391,6 +445,35 @@ pub enum Drawn {
     },
     Ring(RingGeometry),
     Dial(DialGeometry),
+    Calendar(CalendarGeometry),
+    Weather(WeatherGeometry),
+}
+
+/// Placed weather card. `y`: top; sizes in pixels.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WeatherGeometry {
+    pub y: f64,
+    pub weather: Weather,
+    /// Text size.
+    pub s: f64,
+    /// Height of the place name line (0 when hidden).
+    pub place_h: f64,
+    /// Side of the big icon.
+    pub icon: f64,
+    /// Side of the icons of the forecast.
+    pub day_icon: f64,
+}
+
+/// Placed calendar dial: center relative to the block, radius.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CalendarGeometry {
+    pub cx: f64,
+    pub cy: f64,
+    pub r: f64,
+    pub gauges: Vec<Gauge>,
+    pub seconds: bool,
+    pub hours: bool,
+    pub twelve: bool,
 }
 
 /// Placed analog clock: center relative to the block, radius.
@@ -620,6 +703,45 @@ pub fn geometry(placed: &Placed, block: &Block) -> (Vec<Drawn>, f64) {
                 }));
                 top += d;
             }
+            Item::Calendar(Calendar {
+                gauges,
+                seconds,
+                hours,
+                twelve,
+            }) => {
+                let d = f64::from(placed.width).max(80.0);
+                out.push(Drawn::Calendar(CalendarGeometry {
+                    cx: d / 2.0,
+                    cy: top + d / 2.0,
+                    r: d / 2.0,
+                    gauges,
+                    seconds,
+                    hours,
+                    twelve,
+                }));
+                top += d;
+            }
+            Item::Weather(weather) => {
+                let w = f64::from(placed.width).max(60.0);
+                let place_h = if weather.show_place { s * 1.6 } else { 0.0 };
+                let icon = (w * 0.3).clamp(32.0, 120.0);
+                let days = f64::from(weather.days);
+                let day_icon = if days > 0.0 {
+                    (w / days * 0.5).clamp(16.0, 48.0)
+                } else {
+                    0.0
+                };
+                let forecast = if days > 0.0 { s * 3.5 + day_icon } else { 0.0 };
+                out.push(Drawn::Weather(WeatherGeometry {
+                    y: top,
+                    weather,
+                    s,
+                    place_h,
+                    icon,
+                    day_icon,
+                }));
+                top += place_h + icon + forecast;
+            }
         }
     }
     (out, top.ceil())
@@ -769,6 +891,50 @@ fn render_element(out: &mut String, p: &Placed, block: &Block, dx: i32, dy: i32,
                 lua_quote(&g.label),
                 g.label_size,
             ),
+            Drawn::Calendar(g) => {
+                let gauges: Vec<String> = g
+                    .gauges
+                    .iter()
+                    .map(|t| {
+                        format!(
+                            "{{ value = {}, max = {}, label = {}, text = {} }}",
+                            lua_quote(&t.value),
+                            t.max,
+                            lua_quote(&t.label),
+                            lua_quote(&t.text)
+                        )
+                    })
+                    .collect();
+                format!(
+                    "{{ t = 'calendar', cx = {:.1}, cy = {:.1}, r = {:.1}, sec = {}, hrs = {}, h12 = {}, gauges = {{ {} }} }}",
+                    g.cx,
+                    g.cy,
+                    g.r,
+                    g.seconds,
+                    g.hours,
+                    g.twelve,
+                    gauges.join(", "),
+                )
+            }
+            Drawn::Weather(g) => {
+                let names: Vec<String> = blocks::weather_kinds()
+                    .into_iter()
+                    .map(|(k, t)| format!("{k} = {}", lua_quote(&t)))
+                    .collect();
+                format!(
+                    "{{ t = 'weather', y = {:.1}, s = {:.1}, ph = {:.1}, icon = {:.1}, di = {:.1}, place = {}, imp = {}, days = {}, sp = {}, names = {{ {} }} }}",
+                    g.y,
+                    g.s,
+                    g.place_h,
+                    g.icon,
+                    g.day_icon,
+                    lua_quote(&g.weather.place),
+                    g.weather.imperial,
+                    g.weather.days,
+                    g.weather.show_place,
+                    names.join(", "),
+                )
+            }
         };
         let _ = writeln!(out, "        {line},");
     }
@@ -790,12 +956,18 @@ pub fn render_lua(layout: &Layout, catalog: &[Block]) -> String {
     for panel in &layout.panels {
         let _ = writeln!(
             out,
-            "    {{ x = {}, y = {}, w = {}, h = {}, bg = {}, bc = {}, bw = {:.1}, r = {:.1}, fx = '{}', fs = {:.2}, blocks = {{",
+            "    {{ x = {}, y = {}, w = {}, h = {}, bg = {}, bg2 = {}, sh = {}, bc = {}, bw = {:.1}, r = {:.1}, fx = '{}', fs = {:.2}, blocks = {{",
             panel.x,
             panel.y,
             panel.width,
             panel.height,
             lua_colour(&panel.background),
+            if panel.background2.is_empty() {
+                "nil".to_owned()
+            } else {
+                lua_colour(&panel.background2)
+            },
+            panel.shadow,
             lua_colour(&panel.border),
             panel.border_width.max(0.0),
             panel.radius.max(0.0),
@@ -938,6 +1110,98 @@ mod tests {
         assert!(lua.contains("t = 'dial'"));
         assert!(lua.contains(r#"label = "Paris \"night\"""#), "label quoted");
         assert!(lua.contains("dial = draw_dial"), "the renderer knows the element");
+    }
+
+    #[test]
+    fn calendar_dial_is_square_with_its_gauges() {
+        let catalog = blocks::catalog();
+        let block = catalog.iter().find(|b| b.id == "calendar").unwrap();
+        let mut e = Placed::new(block, 0, 0);
+        e.width = 300;
+        e.set_value("gauge1", OptValue::Choice("mem".into()));
+        e.set_value("gauge2", OptValue::Choice("cpu".into()));
+        e.set_value("gauge3", OptValue::Choice(String::new()));
+        let (items, height) = geometry(&e, block);
+        assert_eq!(height, 300.0, "as tall as it is wide");
+        let Drawn::Calendar(g) = &items[0] else { panic!() };
+        assert_eq!((g.cx, g.cy, g.r), (150.0, 150.0, 150.0));
+        let labels: Vec<&str> = g.gauges.iter().map(|t| t.label.as_str()).collect();
+        assert_eq!(labels, ["RAM", "CPU"], "an empty gauge is left out");
+
+        let mut panel = Panel::new(String::new(), 0, 0);
+        panel.elements.push(e);
+        let mut l = Layout::default();
+        l.panels.push(panel);
+        let lua = render_lua(&l, &catalog);
+        assert!(lua.contains("t = 'calendar'"));
+        assert!(lua.contains(r#"value = "${memperc}""#));
+        assert!(
+            lua.contains("calendar = draw_calendar"),
+            "the renderer knows the element"
+        );
+    }
+
+    #[test]
+    fn weather_card_grows_with_its_forecast() {
+        let catalog = blocks::catalog();
+        let block = catalog.iter().find(|b| b.id == "weather").unwrap();
+        let mut e = Placed::new(block, 0, 0);
+        e.width = 300;
+        e.set_value("place", OptValue::Text("Saint-Étienne 'x'".into()));
+        e.set_value("days", OptValue::Number(0));
+        let (_, alone) = geometry(&e, block);
+        e.set_value("days", OptValue::Number(4));
+        let (items, with_days) = geometry(&e, block);
+        assert!(with_days > alone, "the forecast adds a row");
+        let Drawn::Weather(g) = &items[0] else { panic!() };
+        assert_eq!(g.weather.days, 4);
+
+        let mut panel = Panel::new(String::new(), 0, 0);
+        panel.elements.push(e);
+        let mut l = Layout::default();
+        l.panels.push(panel);
+        let lua = render_lua(&l, &catalog);
+        assert!(lua.contains("t = 'weather'"));
+        assert!(lua.contains(r#"place = "Saint-Étienne 'x'""#), "place quoted as is");
+        assert!(lua.contains("weather = draw_weather"), "the renderer knows the element");
+    }
+
+    #[test]
+    fn weather_codes_have_a_drawn_kind() {
+        let kinds: Vec<&str> = blocks::weather_kinds().iter().map(|(k, _)| *k).collect();
+        for code in 0..=99 {
+            assert!(kinds.contains(&blocks::weather_kind(code)));
+        }
+        assert_eq!(blocks::weather_kind(61), "rain");
+        assert_eq!(blocks::weather_kind(95), "storm");
+    }
+
+    #[test]
+    fn a_growing_element_makes_its_block_grow() {
+        let catalog = blocks::catalog();
+        let dial = catalog.iter().find(|b| b.id == "dial").unwrap();
+        let mut l = Layout::default();
+        let mut top = Panel::new("Top".into(), 0, 0);
+        top.width = 200;
+        top.height = 120;
+        let mut e = Placed::new(dial, 10, 10);
+        e.width = 100;
+        top.elements.push(e);
+        let mut below = Panel::new("Below".into(), 0, 130);
+        below.width = 200;
+        let beside = Panel::new("Beside".into(), 400, 130);
+        l.panels = vec![top, below, beside];
+        let frame = l.height;
+
+        assert!(!l.fit_block_to_element(0, 0, &catalog), "it already fits");
+        l.panels[0].elements[0].width = 250; // a dial is as tall as it is wide
+        assert!(l.fit_block_to_element(0, 0, &catalog));
+        let p = &l.panels[0];
+        assert_eq!((p.width, p.height), (270, 270), "element + margin");
+        assert_eq!(l.panels[1].y, 130 + 150, "the block below moves down");
+        assert_eq!(l.panels[2].y, 130, "the block on the side stays");
+        assert!(l.height >= l.panels[1].y as u32 + l.panels[1].height && l.height > frame);
+        assert!(l.width >= 270);
     }
 
     #[test]

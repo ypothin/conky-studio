@@ -297,7 +297,52 @@ pub enum Item {
     Ring(Ring),
     /// Analog clock; its diameter is the element's width.
     Dial(Dial),
+    /// Round calendar (months, weekdays, time, hours); its diameter is the
+    /// element's width.
+    Calendar(Calendar),
+    /// Current weather and forecast, from Open-Meteo.
+    Weather(Weather),
     Space,
+}
+
+/// Weather card: the place, its units and the days of forecast.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Weather {
+    /// City name, or "latitude, longitude".
+    pub place: String,
+    /// Fahrenheit and mph instead of Celsius and km/h.
+    pub imperial: bool,
+    /// Days of forecast under the current weather (0 to 7).
+    pub days: u32,
+    /// Place name above the card.
+    pub show_place: bool,
+}
+
+/// Small gauge in the middle of the calendar dial.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Gauge {
+    pub value: String,
+    pub max: f64,
+    /// Short name above the value ("RAM", "/"…).
+    pub label: String,
+    /// Value shown (conky expression) and its sample in the preview.
+    pub text: String,
+    pub text_sample: String,
+    /// Fill in the preview (0 to 1).
+    pub sample: f64,
+}
+
+/// Calendar dial: ring of the months, ring of the weekdays (the current ones
+/// lit), ticks of the minutes, time, gauges and the hours of the day.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Calendar {
+    pub gauges: Vec<Gauge>,
+    /// Markers of the current minute and second on the ticks.
+    pub seconds: bool,
+    /// The 24 hours of the day as small bars, those past lit.
+    pub hours: bool,
+    /// 12-hour time (02:45 PM).
+    pub twelve: bool,
 }
 
 /// Analog clock face and hands.
@@ -495,6 +540,92 @@ fn gen_dial(v: &Values) -> Vec<Item> {
         fill: flag(v, "fill"),
         label: text(v, "label"),
     })]
+}
+
+/// Short name of a gauge source, for the small gauges of the calendar.
+fn short_label(id: &str) -> String {
+    if let Some(n) = id.strip_prefix("core") {
+        return format!("C{n}");
+    }
+    if let Some(m) = id.strip_prefix("fs:") {
+        return if m == "/" {
+            "/".to_owned()
+        } else {
+            m.rsplit('/').next().unwrap_or(m).to_uppercase()
+        };
+    }
+    match id {
+        "cpu" => "CPU".into(),
+        "mem" => "RAM".into(),
+        "swap" => "SWAP".into(),
+        _ if id.starts_with("bat:") => "BAT".into(),
+        _ if id.starts_with("temp:") => "TEMP".into(),
+        _ => String::new(),
+    }
+}
+
+fn gen_calendar(v: &Values) -> Vec<Item> {
+    let gauges = ["gauge1", "gauge2", "gauge3"]
+        .iter()
+        .filter_map(|g| {
+            let id = choice(v, g);
+            let (value, max, _, text, sample) = ring_source(id)?;
+            let unit = if id.starts_with("temp:") { "°C" } else { "%" };
+            Some(Gauge {
+                value,
+                max,
+                label: short_label(id),
+                text,
+                text_sample: format!("{}{unit}", (sample * max).round()),
+                sample,
+            })
+        })
+        .collect();
+    vec![Item::Calendar(Calendar {
+        gauges,
+        seconds: flag(v, "seconds"),
+        hours: flag(v, "hours"),
+        twelve: choice(v, "format") == "12h",
+    })]
+}
+
+fn gen_weather(v: &Values) -> Vec<Item> {
+    vec![Item::Weather(Weather {
+        place: text(v, "place").trim().to_owned(),
+        imperial: choice(v, "units") == "imperial",
+        days: number(v, "days").clamp(0, 7) as u32,
+        show_place: flag(v, "show_place"),
+    })]
+}
+
+/// Kinds of weather drawn, with their description: (kind, text).
+pub fn weather_kinds() -> Vec<(&'static str, String)> {
+    vec![
+        ("clear", tr!("Clear sky")),
+        ("partly", tr!("Partly cloudy")),
+        ("cloudy", tr!("Cloudy")),
+        ("fog", tr!("Fog")),
+        ("drizzle", tr!("Drizzle")),
+        ("rain", tr!("Rain")),
+        ("snow", tr!("Snow")),
+        ("storm", tr!("Thunderstorm")),
+        ("wait", tr!("Waiting for the weather…")),
+    ]
+}
+
+/// Kind of weather of a WMO code, as Open-Meteo gives it.
+pub fn weather_kind(code: u32) -> &'static str {
+    match code {
+        0 => "clear",
+        1 | 2 => "partly",
+        3 => "cloudy",
+        45 | 48 => "fog",
+        51..=57 => "drizzle",
+        61..=67 | 80..=82 => "rain",
+        71..=77 | 85 | 86 => "snow",
+        95..=99 => "storm",
+        _ => "cloudy",
+    }
 }
 
 fn gen_system(v: &Values) -> Vec<Item> {
@@ -891,6 +1022,7 @@ pub fn catalog() -> Vec<Block> {
                         ("roman".into(), tr!("Roman (XII, III, VI, IX)")),
                         ("modern".into(), tr!("Modern (bars)")),
                         ("minimal".into(), tr!("Minimal (dots)")),
+                        ("rings".into(), tr!("Rings (day, hours, minutes, seconds)")),
                     ],
                 ),
                 choice_option(
@@ -929,6 +1061,86 @@ pub fn catalog() -> Vec<Block> {
             width: 180,
             items: gen_dial,
         },
+        {
+            let mut sources = vec![(String::new(), tr!("None"))];
+            sources.extend(ring_sources());
+            let pick = |want: &[&str]| -> OptValue {
+                let id = want
+                    .iter()
+                    .find_map(|w| sources.iter().find(|(id, _)| id.starts_with(w)))
+                    .map_or(String::new(), |(id, _)| id.clone());
+                OptValue::Choice(id)
+            };
+            let gauge = |id: &'static str, label: String, default: OptValue| BlockOption {
+                id,
+                label,
+                kind: OptKind::Choice(sources.clone()),
+                default,
+            };
+            Block {
+                id: "calendar",
+                title: tr!("Calendar dial"),
+                description: tr!("Months and weekdays around the time, with small gauges and the hours of the day"),
+                icon: "x-office-calendar-symbolic",
+                options: vec![
+                    choice_option(
+                        "format",
+                        tr!("Format"),
+                        vec![("hm".into(), "14:05".into()), ("12h".into(), "02:05 PM".into())],
+                    ),
+                    gauge("gauge1", tr!("First gauge"), pick(&["fs:/"])),
+                    gauge("gauge2", tr!("Second gauge"), pick(&["mem"])),
+                    gauge("gauge3", tr!("Third gauge"), pick(&["temp:", "cpu"])),
+                    BlockOption {
+                        id: "seconds",
+                        label: tr!("Minute and second markers"),
+                        kind: OptKind::Bool,
+                        default: OptValue::Bool(true),
+                    },
+                    BlockOption {
+                        id: "hours",
+                        label: tr!("Hours of the day"),
+                        kind: OptKind::Bool,
+                        default: OptValue::Bool(true),
+                    },
+                ],
+                width: 320,
+                items: gen_calendar,
+            }
+        },
+        Block {
+            id: "weather",
+            title: tr!("Weather"),
+            description: tr!("Current weather and forecast (Open-Meteo, needs curl and Internet)"),
+            icon: "weather-few-clouds-symbolic",
+            options: vec![
+                BlockOption {
+                    id: "place",
+                    label: tr!("City (or latitude, longitude)"),
+                    kind: OptKind::Text,
+                    default: OptValue::Text("Paris".into()),
+                },
+                choice_option(
+                    "units",
+                    tr!("Units"),
+                    vec![("metric".into(), tr!("°C, km/h")), ("imperial".into(), tr!("°F, mph"))],
+                ),
+                BlockOption {
+                    id: "days",
+                    label: tr!("Days of forecast"),
+                    kind: OptKind::Number { min: 0, max: 7 },
+                    default: OptValue::Number(4),
+                },
+                BlockOption {
+                    id: "show_place",
+                    label: tr!("Show the city name"),
+                    kind: OptKind::Bool,
+                    default: OptValue::Bool(true),
+                },
+            ],
+            width: 300,
+            items: gen_weather,
+        },
         Block {
             id: "system",
             title: tr!("System"),
@@ -950,7 +1162,7 @@ pub fn catalog() -> Vec<Block> {
             id: "cpu",
             title: tr!("Processor"),
             description: tr!("Total CPU usage, frequency and temperature"),
-            icon: "speedometer-symbolic",
+            icon: "power-profile-performance-symbolic",
             options: vec![
                 label_option(tr!("CPU")),
                 style_option(true),
@@ -1217,7 +1429,7 @@ pub fn catalog() -> Vec<Block> {
         id: "meter",
         title: tr!("Custom bar or graph"),
         description: tr!("A bar (value from 0 to 100) or a graph of any conky variable"),
-        icon: "utilities-system-monitor-symbolic",
+        icon: "network-cellular-signal-excellent-symbolic",
         options: vec![
             BlockOption {
                 id: "value",

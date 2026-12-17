@@ -55,15 +55,18 @@ pub enum Effect {
     Gloss,
     /// Glass: diagonal highlight and luminous edge, light at the top.
     Glass,
+    /// Neon: the border glows, in its own colour.
+    Neon,
 }
 
 impl Effect {
-    pub const ALL: [Effect; 3] = [Effect::None, Effect::Gloss, Effect::Glass];
+    pub const ALL: [Effect; 4] = [Effect::None, Effect::Gloss, Effect::Glass, Effect::Neon];
     pub fn label(self) -> String {
         match self {
             Effect::None => tr!("None"),
             Effect::Gloss => tr!("Glossy"),
             Effect::Glass => tr!("Glass"),
+            Effect::Neon => tr!("Neon edge"),
         }
     }
     pub fn id(self) -> &'static str {
@@ -71,6 +74,7 @@ impl Effect {
             Effect::None => "none",
             Effect::Gloss => "gloss",
             Effect::Glass => "glass",
+            Effect::Neon => "neon",
         }
     }
 }
@@ -208,6 +212,11 @@ pub struct Look {
     radius: f64,
     effect: Effect,
     gloss: bool,
+    /// Font of the elements (left as it is when `None`).
+    font: Option<&'static str>,
+    /// Second background colour (gradient from top to bottom), or "".
+    background2: &'static str,
+    shadow: bool,
 }
 
 impl Look {
@@ -222,6 +231,9 @@ impl Look {
         e.style.glow = self.glow;
         e.style.gloss = self.gloss;
         e.style.levels = self.levels;
+        if let Some(font) = self.font {
+            e.font = font.into();
+        }
     }
 
     pub fn apply_to_panel(&self, p: &mut Panel) {
@@ -229,6 +241,8 @@ impl Look {
         p.border = self.border.into();
         p.radius = self.radius;
         p.effect = self.effect;
+        p.background2 = self.background2.into();
+        p.shadow = self.shadow;
         if p.border_width <= 0.0 {
             p.border_width = 1.0;
         }
@@ -255,6 +269,9 @@ pub fn looks() -> Vec<Look> {
             radius: 10.0,
             effect: Effect::None,
             gloss: false,
+            font: None,
+            background2: "",
+            shadow: false,
         },
         Look {
             id: "ocean",
@@ -273,6 +290,9 @@ pub fn looks() -> Vec<Look> {
             radius: 14.0,
             effect: Effect::None,
             gloss: false,
+            font: None,
+            background2: "",
+            shadow: false,
         },
         Look {
             id: "sunset",
@@ -291,6 +311,9 @@ pub fn looks() -> Vec<Look> {
             radius: 16.0,
             effect: Effect::None,
             gloss: false,
+            font: None,
+            background2: "",
+            shadow: false,
         },
         Look {
             id: "mint",
@@ -309,6 +332,9 @@ pub fn looks() -> Vec<Look> {
             radius: 8.0,
             effect: Effect::None,
             gloss: false,
+            font: None,
+            background2: "",
+            shadow: false,
         },
         Look {
             id: "neon",
@@ -327,6 +353,9 @@ pub fn looks() -> Vec<Look> {
             radius: 4.0,
             effect: Effect::None,
             gloss: false,
+            font: None,
+            background2: "",
+            shadow: false,
         },
         Look {
             id: "mono",
@@ -345,6 +374,9 @@ pub fn looks() -> Vec<Look> {
             radius: 0.0,
             effect: Effect::None,
             gloss: false,
+            font: None,
+            background2: "",
+            shadow: false,
         },
         Look {
             id: "glass-dark",
@@ -363,6 +395,9 @@ pub fn looks() -> Vec<Look> {
             radius: 18.0,
             effect: Effect::Glass,
             gloss: false,
+            font: None,
+            background2: "",
+            shadow: false,
         },
         Look {
             id: "glass-light",
@@ -381,6 +416,9 @@ pub fn looks() -> Vec<Look> {
             radius: 18.0,
             effect: Effect::Glass,
             gloss: false,
+            font: None,
+            background2: "",
+            shadow: false,
         },
         Look {
             id: "aqua",
@@ -399,6 +437,115 @@ pub fn looks() -> Vec<Look> {
             radius: 12.0,
             effect: Effect::Gloss,
             gloss: true,
+            font: None,
+            background2: "",
+            shadow: false,
+        },
+        // Modern looks: own font, gradient backgrounds and soft shadows.
+        Look {
+            id: "arctic",
+            name: tr!("Arctic"),
+            colour: "#eceff4ff",
+            label: "#88c0d0ff",
+            accent: "#81a1c1ff",
+            accent2: "#8fbcbbff",
+            bar: BarStyle::Rounded,
+            graph: GraphStyle::Smooth,
+            ring: RingStyle::Gradient,
+            glow: false,
+            levels: false,
+            background: "#2e3440e0",
+            border: "#eceff41f",
+            radius: 16.0,
+            effect: Effect::None,
+            gloss: false,
+            font: Some("Adwaita Sans"),
+            background2: "#3b4252e0",
+            shadow: true,
+        },
+        Look {
+            id: "midnight",
+            name: tr!("Midnight purple"),
+            colour: "#ffffffff",
+            label: "#b8bdf2ff",
+            accent: "#ee3a7aff",
+            accent2: "#ff9fc6ff",
+            bar: BarStyle::Rounded,
+            graph: GraphStyle::Smooth,
+            ring: RingStyle::Solid,
+            glow: false,
+            levels: false,
+            background: "#2a1d6be6",
+            border: "#ffffff1f",
+            radius: 20.0,
+            effect: Effect::None,
+            gloss: false,
+            font: Some("Adwaita Sans"),
+            background2: "#160f3de6",
+            shadow: true,
+        },
+        Look {
+            id: "mocha",
+            name: tr!("Mocha"),
+            colour: "#cdd6f4ff",
+            label: "#a6adc8ff",
+            accent: "#cba6f7ff",
+            accent2: "#f5c2e7ff",
+            bar: BarStyle::Rounded,
+            graph: GraphStyle::Area,
+            ring: RingStyle::Gradient,
+            glow: false,
+            levels: true,
+            background: "#1e1e2ee6",
+            border: "#cba6f733",
+            radius: 14.0,
+            effect: Effect::None,
+            gloss: false,
+            font: Some("Cantarell"),
+            background2: "#181825e6",
+            shadow: true,
+        },
+        Look {
+            id: "cyber",
+            name: tr!("Cyber"),
+            colour: "#e0fbfcff",
+            label: "#5ce1e6ff",
+            accent: "#00f5d4ff",
+            accent2: "#f15bb5ff",
+            bar: BarStyle::Segments,
+            graph: GraphStyle::Line,
+            ring: RingStyle::Segments,
+            glow: true,
+            levels: false,
+            background: "#05070fdd",
+            border: "#00f5d4cc",
+            radius: 6.0,
+            effect: Effect::Neon,
+            gloss: false,
+            font: Some("Adwaita Mono"),
+            background2: "",
+            shadow: false,
+        },
+        Look {
+            id: "paper",
+            name: tr!("Paper"),
+            colour: "#1f2328ff",
+            label: "#57606aff",
+            accent: "#0969daff",
+            accent2: "#8250dfff",
+            bar: BarStyle::Rounded,
+            graph: GraphStyle::Area,
+            ring: RingStyle::Solid,
+            glow: false,
+            levels: false,
+            background: "#ffffffe6",
+            border: "#1f232814",
+            radius: 16.0,
+            effect: Effect::None,
+            gloss: false,
+            font: Some("Adwaita Sans"),
+            background2: "#f3f4f6e6",
+            shadow: true,
         },
     ]
 }

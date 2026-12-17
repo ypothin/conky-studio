@@ -1,28 +1,12 @@
-//! Theme card: placement settings, editor, repairs, versions, files.
+//! Theme card of the gallery, and its dialog: placement settings, editor,
+//! repairs, versions, files.
 
 use super::*;
 
 impl Ui {
-    pub(super) fn theme_row(
-        self: &Rc<Self>,
-        theme: Theme,
-        w: &WidgetSettings,
-        cfg: &ThemeConfig,
-        running: bool,
-        monitors: u32,
-    ) -> adw::ExpanderRow {
-        let legacy = theme.format == ConfigFormat::Legacy && !w.raw;
-        let mut subtitle = pretty(&theme.path);
-        if theme.format == ConfigFormat::Legacy {
-            subtitle.push_str(&tr!(" · 1.9 syntax"));
-        }
-        let row = adw::ExpanderRow::builder()
-            .title(theme.name.as_str())
-            .subtitle(subtitle.as_str())
-            .use_markup(false)
-            .build();
-
-        // Preview: thumbnail in the row, large image in the details.
+    /// Card of the gallery: large preview, name, origin, buttons to edit
+    /// and to open the settings, and the started / stopped switch.
+    pub(super) fn theme_card(self: &Rc<Self>, theme: Theme, running: bool) -> gtk::Box {
         let preview = PreviewWidgets::new();
         let bundled = preview::bundled(&theme);
         preview.show(
@@ -33,10 +17,7 @@ impl Ui {
             // Without an X server, no capture is possible.
             preview.button.set_visible(false);
         }
-        row.add_prefix(&preview.thumb);
-        row.add_row(&self.preview_row(&theme, &preview));
 
-        // Started / stopped switch.
         let switch = gtk::Switch::builder()
             .valign(gtk::Align::Center)
             .active(running)
@@ -49,9 +30,139 @@ impl Ui {
             on_switch(&weak, &t, sw, want);
             glib::Propagation::Stop
         });
-        row.add_suffix(&switch);
 
-        // Display layer.
+        let mut origin = if is_system(&theme.path) {
+            tr!("System")
+        } else {
+            tr!("Personal")
+        };
+        if theme.format == ConfigFormat::Legacy {
+            origin.push_str(&tr!(" · 1.9 syntax"));
+        }
+        let names = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .spacing(2)
+            .hexpand(true)
+            .valign(gtk::Align::Center)
+            .build();
+        names.append(
+            &gtk::Label::builder()
+                .label(display_name(&theme))
+                .css_classes(["heading"])
+                .ellipsize(gtk::pango::EllipsizeMode::End)
+                .xalign(0.0)
+                .build(),
+        );
+        names.append(
+            &gtk::Label::builder()
+                .label(origin)
+                .css_classes(["caption", "dim-label"])
+                .ellipsize(gtk::pango::EllipsizeMode::End)
+                .xalign(0.0)
+                .tooltip_text(pretty(&theme.path))
+                .build(),
+        );
+
+        let edit = gtk::Button::builder()
+            .icon_name("document-edit-symbolic")
+            .tooltip_text(if theme.format == ConfigFormat::Lua {
+                tr!("Edit the theme")
+            } else {
+                tr!("Convert to the Lua syntax (a copy is kept) and edit")
+            })
+            .valign(gtk::Align::Center)
+            .css_classes(["flat", "circular"])
+            .build();
+        let (weak, t) = (Rc::downgrade(self), theme.clone());
+        edit.connect_clicked(move |button| {
+            if let Some(ui) = weak.upgrade() {
+                ui.edit_theme(&t, button);
+            }
+        });
+        let settings = gtk::Button::builder()
+            .icon_name("emblem-system-symbolic")
+            .tooltip_text(tr!("Display settings, preview and details"))
+            .valign(gtk::Align::Center)
+            .css_classes(["flat", "circular"])
+            .build();
+        let (weak, t) = (Rc::downgrade(self), theme.clone());
+        settings.connect_clicked(move |_| {
+            if let Some(ui) = weak.upgrade() {
+                ui.show_details(&t);
+            }
+        });
+
+        let bar = gtk::Box::builder()
+            .spacing(4)
+            .margin_top(10)
+            .margin_bottom(10)
+            .margin_start(14)
+            .margin_end(10)
+            .build();
+        bar.append(&names);
+        bar.append(&edit);
+        bar.append(&settings);
+        bar.append(&switch);
+
+        preview.thumb.remove_css_class("card");
+        preview.thumb.add_css_class("theme-preview");
+        preview.thumb.set_size_request(240, 160);
+        let card = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .css_classes(["card"])
+            .overflow(gtk::Overflow::Hidden)
+            .build();
+        card.append(&preview.thumb);
+        card.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        card.append(&bar);
+
+        self.rows.borrow_mut().push(Row {
+            theme,
+            switch,
+            handler,
+            preview,
+            auto_captures: Cell::new(0),
+        });
+        card
+    }
+
+    /// Settings and details of a theme, in a dialog: preview, display
+    /// layer, screen, position, editor, repairs, versions, files.
+    pub(super) fn show_details(self: &Rc<Self>, theme: &Theme) {
+        // Taken out first: closing it runs its "closed" handler at once.
+        let old = self.details.borrow_mut().take();
+        if let Some(old) = old {
+            old.close();
+        }
+        let Some(preview) = self
+            .rows
+            .borrow()
+            .iter()
+            .find(|r| r.theme.path == theme.path)
+            .map(|r| r.preview.clone())
+        else {
+            return;
+        };
+        let theme = self
+            .rows
+            .borrow()
+            .iter()
+            .find(|r| r.theme.path == theme.path)
+            .map(|r| r.theme.clone())
+            .unwrap_or_else(|| theme.clone());
+        let settings = Settings::load().unwrap_or_default();
+        let w = settings.get_or_default(&theme.path);
+        let cfg = theme_config::read(&theme);
+        let legacy = theme.format == ConfigFormat::Legacy && !w.raw;
+
+        let page = adw::PreferencesPage::new();
+        let top = adw::PreferencesGroup::builder()
+            .description(pretty(&theme.path))
+            .build();
+        top.add(&self.preview_row(&theme, &preview));
+        page.add(&top);
+
+        let display = adw::PreferencesGroup::builder().title(tr!("Display")).build();
         let layer_names: Vec<String> = LAYERS.iter().map(|(_, n)| i18n::gettext(n)).collect();
         let layer_names: Vec<&str> = layer_names.iter().map(String::as_str).collect();
         let layer_row = adw::ComboRow::builder()
@@ -68,10 +179,10 @@ impl Ui {
                 .map_or(Layer::Desktop, |(l, _)| *l);
             apply(&weak, &t, move |w| w.layer = layer);
         });
-        row.add_row(&layer_row);
+        display.add(&layer_row);
 
         // Screen (Xinerama index from 0, shown from 1).
-        let count = monitors.max(w.screen.map_or(0, |s| s + 1));
+        let count = monitor_count().max(w.screen.map_or(0, |s| s + 1));
         let mut screens = vec![tr!("Automatic")];
         screens.extend((1..=count).map(|n| tr!("Screen {}", n)));
         let screen_names: Vec<&str> = screens.iter().map(String::as_str).collect();
@@ -87,38 +198,75 @@ impl Ui {
             let screen = combo.selected().checked_sub(1);
             apply(&weak, &t, move |w| w.screen = screen);
         });
-        row.add_row(&screen_row);
+        display.add(&screen_row);
+        self.add_placement_rows(&display, &theme, &w, &cfg, legacy);
+        page.add(&display);
 
-        self.add_placement_rows(&row, &theme, w, cfg, legacy);
-
+        let theme_group = adw::PreferencesGroup::builder().title(tr!("Theme")).build();
         if theme.format == ConfigFormat::Legacy {
-            row.add_row(&self.convert_row(&theme));
+            theme_group.add(&self.convert_row(&theme));
         }
+        theme_group.add(&self.editor_row(&theme));
+        page.add(&theme_group);
+        // Repairs, versions and files need file reads and `fc-list`: they
+        // are added in the background.
+        self.load_details(&theme_group, &theme);
 
-        row.add_row(&self.editor_row(&theme));
-
-        // The rest of the card (broken paths, fonts, versions, files)
-        // needs file reads and `fc-list`: it is only prepared on
-        // first expand, in the background.
-        let (weak, t, loaded) = (Rc::downgrade(self), theme.clone(), Cell::new(false));
-        row.connect_expanded_notify(move |row| {
-            if !row.is_expanded() || loaded.replace(true) {
-                return;
-            }
-            if let Some(ui) = weak.upgrade() {
-                ui.load_details(row, &t);
+        let header = adw::HeaderBar::new();
+        let toolbar = adw::ToolbarView::new();
+        toolbar.add_top_bar(&header);
+        toolbar.set_content(Some(&page));
+        let dialog = adw::Dialog::builder()
+            .title(display_name(&theme))
+            .content_width(620)
+            .content_height(720)
+            .child(&toolbar)
+            .build();
+        let weak = Rc::downgrade(self);
+        dialog.connect_closed(move |d| {
+            if let Some(ui) = weak.upgrade()
+                && let Ok(mut open) = ui.details.try_borrow_mut()
+                && open.as_ref() == Some(d)
+            {
+                open.take();
             }
         });
+        dialog.present(Some(&self.window));
+        *self.details.borrow_mut() = Some(dialog);
+    }
 
-        self.rows.borrow_mut().push(Row {
-            theme,
-            expander: row.clone(),
-            switch,
-            handler,
-            preview,
-            auto_captures: Cell::new(0),
-        });
-        row
+    /// Opens the editor; a theme in the old syntax is first converted to
+    /// Lua (a copy is kept).
+    pub(super) fn edit_theme(self: &Rc<Self>, theme: &Theme, button: &gtk::Button) {
+        if theme.format == ConfigFormat::Lua {
+            self.open_editor(theme.clone());
+            return;
+        }
+        button.set_sensitive(false);
+        let (weak, button, t) = (Rc::downgrade(self), button.clone(), theme.clone());
+        let theme = t.clone();
+        spawn(
+            move || manager::convert(&theme),
+            move |res| {
+                button.set_sensitive(true);
+                let Some(ui) = weak.upgrade() else { return };
+                match res {
+                    Ok(converted) => {
+                        ui.toast(&tr!(
+                            "Converted to the Lua syntax (copy kept: {})",
+                            pretty(&converted.backup)
+                        ));
+                        let lua = Theme {
+                            format: ConfigFormat::Lua,
+                            ..t.clone()
+                        };
+                        ui.reload_themes();
+                        ui.open_editor(lua);
+                    }
+                    Err(e) => ui.toast(&tr!("Error: {}", e)),
+                }
+            },
+        );
     }
 
     /// Large preview image and a button to (re)generate it.
@@ -131,6 +279,12 @@ impl Ui {
             .margin_start(12)
             .margin_end(12)
             .build();
+        // The image and its button come from the previous dialog, if any.
+        for w in [preview.big.upcast_ref::<gtk::Widget>(), preview.button.upcast_ref()] {
+            if let Some(parent) = w.parent().and_downcast::<gtk::Box>() {
+                parent.remove(w);
+            }
+        }
         content.append(&preview.big);
         content.append(&preview.button);
         let (weak, t, widgets) = (Rc::downgrade(self), theme.clone(), preview.clone());
@@ -164,7 +318,7 @@ impl Ui {
     /// stays the theme's (shown as a subtitle).
     pub(super) fn add_placement_rows(
         self: &Rc<Self>,
-        row: &adw::ExpanderRow,
+        row: &adw::PreferencesGroup,
         theme: &Theme,
         w: &WidgetSettings,
         cfg: &ThemeConfig,
@@ -195,7 +349,7 @@ impl Ui {
                 .and_then(|i| Alignment::ALL.get(i as usize).copied());
             apply(&weak, &t, move |w| w.alignment = alignment);
         });
-        row.add_row(&align_row);
+        row.add(&align_row);
 
         // Gaps (in pixels from the chosen edge).
         let gap_row = |title: &str, current: Option<i32>, theme_value: Option<i32>| {
@@ -224,7 +378,7 @@ impl Ui {
                     });
                 });
             });
-            row.add_row(spin);
+            row.add(spin);
         }
 
         // Placement with the mouse (X11 / XWayland).
@@ -233,7 +387,7 @@ impl Ui {
             let theme_alignment = cfg.alignment;
             let (gx, gy) = (gap_x.clone(), gap_y.clone());
             let (sx, sy) = (gap_x.clone(), gap_y.clone());
-            row.add_row(&crate::preview::row(
+            row.add(&crate::preview::row(
                 theme,
                 move || {
                     combo
@@ -274,7 +428,7 @@ impl Ui {
                 apply(&weak, &t, move |w| w.opacity = Some(value))
             });
         });
-        row.add_row(&opacity_row);
+        row.add(&opacity_row);
 
         // Back to the theme's values.
         let reset = gtk::Button::builder()
@@ -306,7 +460,7 @@ impl Ui {
                 },
             );
         });
-        row.add_row(&reset_row);
+        row.add(&reset_row);
     }
 
     /// Row offering to convert a 1.9 config to the Lua syntax.
@@ -379,38 +533,9 @@ impl Ui {
             .build();
         let (weak, t) = (Rc::downgrade(self), theme.clone());
         button.connect_clicked(move |button| {
-            let Some(ui) = weak.upgrade() else { return };
-            if t.format == ConfigFormat::Lua {
-                ui.open_editor(t.clone());
-                return;
+            if let Some(ui) = weak.upgrade() {
+                ui.edit_theme(&t, button);
             }
-            // Old syntax: conversion to Lua (backup copy), then the editor.
-            button.set_sensitive(false);
-            let (weak, button, t) = (Rc::downgrade(&ui), button.clone(), t.clone());
-            let theme = t.clone();
-            spawn(
-                move || manager::convert(&theme),
-                move |res| {
-                    button.set_sensitive(true);
-                    let Some(ui) = weak.upgrade() else { return };
-                    match res {
-                        Ok(converted) => {
-                            ui.toast(&tr!(
-                                "Converted to the Lua syntax (copy kept: {})",
-                                pretty(&converted.backup)
-                            ));
-                            let lua = Theme {
-                                format: ConfigFormat::Lua,
-                                ..t.clone()
-                            };
-                            ui.reload_themes();
-                            ui.expand(&lua);
-                            ui.open_editor(lua);
-                        }
-                        Err(e) => ui.toast(&tr!("Error: {}", e)),
-                    }
-                },
-            );
         });
         row.add_suffix(&button);
         row
@@ -418,7 +543,7 @@ impl Ui {
 
     /// Card rows prepared when it is first opened: the lookup runs in the
     /// background, then the rows are added, in order.
-    pub(super) fn load_details(self: &Rc<Self>, row: &adw::ExpanderRow, theme: &Theme) {
+    pub(super) fn load_details(self: &Rc<Self>, row: &adw::PreferencesGroup, theme: &Theme) {
         let (weak, row, t) = (Rc::downgrade(self), row.clone(), theme.clone());
         let theme = theme.clone();
         spawn(
@@ -426,13 +551,13 @@ impl Ui {
             move |d| {
                 let Some(ui) = weak.upgrade() else { return };
                 if let Some(r) = ui.paths_row(&t, &d.broken_paths) {
-                    row.add_row(&r);
+                    row.add(&r);
                 }
                 if let Some(r) = ui.fonts_row(&t, &d.missing_fonts) {
-                    row.add_row(&r);
+                    row.add(&r);
                 }
-                row.add_row(&ui.versions_row(&t, &d.versions));
-                row.add_row(&ui.files_row(&t));
+                row.add(&ui.versions_row(&t, &d.versions));
+                row.add(&ui.files_row(&t));
             },
         );
     }
@@ -772,4 +897,17 @@ impl Ui {
         });
         dialog.present(Some(&self.window));
     }
+}
+
+/// Name shown on a card: "Sidebar/sidebar" becomes "Sidebar".
+fn display_name(theme: &Theme) -> String {
+    match theme.name.split_once('/') {
+        Some((folder, file)) if folder.eq_ignore_ascii_case(file) => folder.to_owned(),
+        _ => theme.name.clone(),
+    }
+}
+
+/// Theme installed with the system (read-only for the user).
+fn is_system(path: &Path) -> bool {
+    path.starts_with("/etc") || path.starts_with("/usr")
 }

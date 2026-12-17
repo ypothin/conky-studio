@@ -39,16 +39,55 @@ pub(super) fn gloss(cr: &Context, x: f64, y: f64, w: f64, h: f64, r: f64, streng
     let _ = cr.restore();
 }
 
+/// Soft shadow around a block, only outside it (as `panel_shadow` in the Lua script).
+fn panel_shadow(cr: &Context, x: f64, y: f64, w: f64, h: f64, r: f64) {
+    let _ = cr.save();
+    cr.set_fill_rule(cairo::FillRule::EvenOdd);
+    cr.rectangle(x - 40.0, y - 40.0, w + 80.0, h + 80.0);
+    rounded(cr, x, y, w, h, r);
+    cr.clip();
+    cr.set_fill_rule(cairo::FillRule::Winding);
+    for i in 1..=10 {
+        let i = f64::from(i);
+        rounded(cr, x - i, y - i + 3.0, w + 2.0 * i, h + 2.0 * i, r + i);
+        cr.set_source_rgba(0.0, 0.0, 0.0, 0.045 * (1.0 - i / 11.0));
+        let _ = cr.fill();
+    }
+    let _ = cr.restore();
+}
+
 pub(super) fn draw_panel(cr: &Context, p: &Panel) {
     let (x, y, w, h) = (f64::from(p.x), f64::from(p.y), f64::from(p.width), f64::from(p.height));
-    if layout::parse_rgba(&p.background)[3] > 0.0 {
+    if p.shadow {
+        panel_shadow(cr, x, y, w, h, p.radius);
+    }
+    let bg2 = (!p.background2.is_empty()).then(|| layout::parse_rgba(&p.background2));
+    if layout::parse_rgba(&p.background)[3] > 0.0 || bg2.is_some_and(|c| c[3] > 0.0) {
         rounded(cr, x, y, w, h, p.radius);
-        source(cr, &p.background, 1.0);
+        match bg2 {
+            Some(c2) => {
+                let c1 = layout::parse_rgba(&p.background);
+                let _ = cr.set_source(linear(0.0, y, 0.0, y + h, &[(0.0, c1, 1.0), (1.0, c2, 1.0)]));
+            }
+            None => source(cr, &p.background, 1.0),
+        }
         let _ = cr.fill();
     }
     let s = p.effect_strength.clamp(0.0, 1.0);
     match p.effect {
         Effect::None => {}
+        Effect::Neon => {
+            let bc = layout::parse_rgba(&p.border);
+            if bc[3] > 0.0 {
+                let bw = p.border_width.max(1.0);
+                for g in (1..=4).rev() {
+                    rounded(cr, x + bw / 2.0, y + bw / 2.0, w - bw, h - bw, p.radius);
+                    set(cr, bc, 0.12 * s);
+                    cr.set_line_width(bw + f64::from(g) * 3.0);
+                    let _ = cr.stroke();
+                }
+            }
+        }
         Effect::Gloss => {
             gloss(cr, x, y, w, h, p.radius, s);
             set(cr, WHITE, 0.6 * s);
@@ -514,6 +553,8 @@ pub(super) fn draw_block(cr: &Context, p: &Placed, items: &[Drawn]) {
                 let _ = cr.fill();
             }
             Drawn::Dial(g) => draw_dial(cr, p, x + g.cx, y + g.cy, g, PREVIEW_TIME),
+            Drawn::Calendar(g) => draw_calendar(cr, p, x + g.cx, y + g.cy, g),
+            Drawn::Weather(g) => draw_weather(cr, p, x, y, w, g),
         }
     }
 }
@@ -589,6 +630,104 @@ fn disc(cr: &Context, cx: f64, cy: f64, r: f64) {
     let _ = cr.fill();
 }
 
+/// Colours of the "Rings" face, outside in: day, hours, minutes, seconds.
+const RINGS: [Rgba; 4] = [
+    [0.36, 0.73, 0.66, 1.0],
+    [0.92, 0.60, 0.0, 1.0],
+    [0.57, 0.10, 0.49, 1.0],
+    [0.89, 0.0, 0.11, 1.0],
+];
+
+/// "Rings" face (same drawing as `draw_rings_dial` in the Lua script):
+/// arcs that fill clockwise from 12, and a plain face inside them.
+fn draw_rings_dial(cr: &Context, p: &Placed, cx: f64, cy: f64, g: &layout::DialGeometry, angles: [f64; 4], day: &str) {
+    use std::f64::consts::{FRAC_PI_2, TAU};
+    let r = g.r;
+    let n = if g.seconds { 4 } else { 3 };
+    let (t, gap) = (r * 0.075, r * 0.035);
+    let (c, lc, ac, ac2) = (
+        layout::parse_rgba(&p.colour),
+        layout::parse_rgba(&p.label_colour),
+        layout::parse_rgba(&p.accent),
+        layout::parse_rgba(&p.style.accent2),
+    );
+    cr.set_line_cap(LineCap::Butt);
+    cr.set_line_width(t);
+    for k in 0..n {
+        let rk = r - t / 2.0 - k as f64 * (t + gap);
+        let colour = RINGS[k];
+        set(cr, colour, 0.15);
+        cr.new_sub_path();
+        cr.arc(cx, cy, rk, 0.0, TAU);
+        let _ = cr.stroke();
+        let a = angles[k];
+        if a > 0.5 {
+            let (a0, a1) = (-FRAC_PI_2, -FRAC_PI_2 + a.to_radians());
+            if p.style.glow {
+                set(cr, colour, 0.25);
+                cr.set_line_width(t + 6.0);
+                cr.new_sub_path();
+                cr.arc(cx, cy, rk, a0, a1);
+                let _ = cr.stroke();
+                cr.set_line_width(t);
+            }
+            set(cr, colour, 1.0);
+            cr.new_sub_path();
+            cr.arc(cx, cy, rk, a0, a1);
+            let _ = cr.stroke();
+        }
+    }
+
+    let rf = r - n as f64 * (t + gap) - gap;
+    if g.fill {
+        let pat = cairo::RadialGradient::new(cx, cy - rf * 0.35, rf * 0.05, cx, cy, rf);
+        pat.add_color_stop_rgba(0.0, ac[0], ac[1], ac[2], 0.28 * ac[3]);
+        pat.add_color_stop_rgba(1.0, ac2[0], ac2[1], ac2[2], 0.10 * ac2[3]);
+        cr.new_sub_path();
+        cr.arc(cx, cy, rf, 0.0, TAU);
+        let _ = cr.set_source(&pat);
+        let _ = cr.fill();
+    }
+    set(cr, c, 1.0);
+    for q in 0..4 {
+        if !(g.date && q == 1) {
+            radial(
+                cr,
+                cx,
+                cy,
+                f64::from(q) * 90.0,
+                rf * 0.88,
+                rf * 0.72,
+                (rf * 0.035).max(1.2),
+                0.0,
+            );
+        }
+    }
+    if g.date {
+        let (w, h) = (rf * 0.3, rf * 0.2);
+        let x = cx + rf * 0.62 - w / 2.0;
+        rounded(cr, x, cy - h / 2.0, w, h, rf * 0.04);
+        set(cr, c, 0.12);
+        let _ = cr.fill();
+        font(cr, &p.font, h * 0.7, true);
+        set(cr, c, 1.0);
+        cr.move_to(x + (w - advance(cr, day)) / 2.0, cy + h * 0.25);
+        let _ = cr.show_text(day);
+    }
+    if !g.label.is_empty() {
+        font(cr, &p.font, g.label_size, false);
+        set(cr, lc, 1.0);
+        cr.move_to(cx - advance(cr, &g.label) / 2.0, cy + rf * 0.45);
+        let _ = cr.show_text(&g.label);
+    }
+    cr.set_line_cap(LineCap::Round);
+    set(cr, c, 1.0);
+    radial(cr, cx, cy, angles[1], 0.0, rf * 0.45, (rf * 0.05).max(1.5), 0.0);
+    radial(cr, cx, cy, angles[2], 0.0, rf * 0.7, (rf * 0.04).max(1.2), 0.0);
+    disc(cr, cx, cy, (rf * 0.07).max(2.0));
+    cr.set_line_cap(LineCap::Butt);
+}
+
 pub(super) fn draw_dial(
     cr: &Context,
     p: &Placed,
@@ -605,11 +744,16 @@ pub(super) fn draw_dial(
         layout::parse_rgba(&p.accent),
         layout::parse_rgba(&p.style.accent2),
     );
+    let day24 = (hour + minute / 60.0) * 15.0;
     let (hour, minute, second) = (
         (hour % 12.0 + minute / 60.0 + second / 3600.0) * 30.0,
         (minute + second / 60.0) * 6.0,
         second * 6.0,
     );
+    if g.face == "rings" {
+        draw_rings_dial(cr, p, cx, cy, g, [day24, hour, minute, second], day);
+        return;
+    }
     cr.set_line_cap(LineCap::Butt);
     // Tinted face: radial gradient of the two accent colours.
     if g.fill {
@@ -776,5 +920,489 @@ pub(super) fn draw_dial(
         let _ = cr.set_source(linear(0.0, cy - r, 0.0, cy, &[(0.0, WHITE, 0.3), (1.0, WHITE, 0.0)]));
         let _ = cr.fill();
         let _ = cr.restore();
+    }
+}
+
+// ——— Calendar dial (same drawing as `draw_calendar_at` in the Lua script) ———
+
+/// Short names of the months and weekdays (Monday first), as the Lua script
+/// reads them: locale abbreviation, final dot removed, in capitals (ASCII
+/// and accented Latin letters, à → À).
+fn calendar_names() -> (Vec<String>, Vec<String>) {
+    let upper = |c: char| match c {
+        'à'..='þ' if c != '÷' => char::from_u32(c as u32 - 0x20).unwrap_or(c),
+        _ => c.to_ascii_uppercase(),
+    };
+    let short = |month: i32, day: i32, fmt: &str| {
+        glib::DateTime::from_local(2024, month, day, 12, 0, 0.0)
+            .ok()
+            .and_then(|d| d.format(fmt).ok())
+            .map(|s| s.trim_end_matches('.').chars().map(upper).collect())
+            .unwrap_or_default()
+    };
+    // 1 January 2024 was a Monday.
+    (
+        (1..=12).map(|m| short(m, 15, "%b")).collect(),
+        (1..=7).map(|d| short(1, d, "%a")).collect(),
+    )
+}
+
+/// Ring of segments between r0 and r1 (outside), segment `lit` (from 0) lit.
+#[allow(clippy::too_many_arguments)]
+fn calendar_ring(cr: &Context, p: &Placed, cx: f64, cy: f64, r0: f64, r1: f64, list: &[String], lit: usize) {
+    let (c, lc, ac) = (
+        layout::parse_rgba(&p.colour),
+        layout::parse_rgba(&p.label_colour),
+        layout::parse_rgba(&p.accent),
+    );
+    let n = list.len() as f64;
+    let gap = ((r1 * 0.012).max(1.5) / r1).to_degrees();
+    let step = 360.0 / n;
+    let (mid, size) = ((r0 + r1) / 2.0, (r1 - r0) * 0.42);
+    font(cr, &p.font, size, false);
+    for (k, name) in list.iter().enumerate() {
+        let (d0, d1) = (k as f64 * step + gap / 2.0, (k as f64 + 1.0) * step - gap / 2.0);
+        let (a0, a1) = ((d0 - 90.0).to_radians(), (d1 - 90.0).to_radians());
+        cr.new_sub_path();
+        cr.arc(cx, cy, r1, a0, a1);
+        cr.arc_negative(cx, cy, r0, a1, a0);
+        cr.close_path();
+        if k == lit {
+            if p.style.glow {
+                let _ = cr.save();
+                set(cr, ac, 0.25);
+                cr.set_line_width(6.0);
+                let _ = cr.stroke_preserve();
+                let _ = cr.restore();
+            }
+            set(cr, ac, 1.0);
+        } else {
+            set(cr, lc, 0.12);
+        }
+        let _ = cr.fill();
+        let deg = (d0 + d1) / 2.0;
+        let w = advance(cr, name);
+        let _ = cr.save();
+        cr.translate(cx, cy);
+        if deg > 90.0 && deg < 270.0 {
+            cr.rotate((deg + 180.0).to_radians());
+            cr.move_to(-w / 2.0, mid + size * 0.35);
+        } else {
+            cr.rotate(deg.to_radians());
+            cr.move_to(-w / 2.0, -mid + size * 0.35);
+        }
+        if k == lit {
+            set(cr, c, 1.0);
+        } else {
+            set(cr, lc, 0.8);
+        }
+        let _ = cr.show_text(name);
+        let _ = cr.restore();
+    }
+}
+
+/// Date shown in the preview, with [`PREVIEW_TIME`]: December, a Saturday.
+const PREVIEW_MONTH: usize = 12;
+const PREVIEW_WEEKDAY: usize = 6;
+
+fn draw_calendar(cr: &Context, p: &Placed, cx: f64, cy: f64, g: &layout::CalendarGeometry) {
+    use std::f64::consts::{FRAC_PI_2, TAU};
+    let r = g.r;
+    let (c, lc, ac, ac2) = (
+        layout::parse_rgba(&p.colour),
+        layout::parse_rgba(&p.label_colour),
+        layout::parse_rgba(&p.accent),
+        layout::parse_rgba(&p.style.accent2),
+    );
+    let (hour, min, sec, _) = PREVIEW_TIME;
+    let (months, days) = calendar_names();
+    cr.set_line_cap(LineCap::Butt);
+    set(cr, lc, 0.35);
+    for m in 0..60 {
+        let long = m % 5 == 0;
+        radial(
+            cr,
+            cx,
+            cy,
+            f64::from(m) * 6.0,
+            r * if long { 0.85 } else { 0.865 },
+            r * 0.9,
+            (r * if long { 0.008 } else { 0.005 }).max(0.8),
+            0.0,
+        );
+    }
+    if g.seconds {
+        font(cr, &p.font, r * 0.045, true);
+        for (v, colour) in [(min, ac), (sec, ac2)] {
+            let deg = v * 6.0;
+            set(cr, colour, 1.0);
+            radial(cr, cx, cy, deg, r * 0.84, r * 0.92, (r * 0.014).max(1.5), 0.0);
+            let s = format!("{v:02}");
+            let (x, y) = polar(cx, cy, r * 0.96, deg);
+            cr.move_to(x - advance(cr, &s) / 2.0, y + r * 0.016);
+            let _ = cr.show_text(&s);
+        }
+    }
+    calendar_ring(cr, p, cx, cy, r * 0.71, r * 0.83, &months, PREVIEW_MONTH - 1);
+    calendar_ring(cr, p, cx, cy, r * 0.59, r * 0.69, &days, PREVIEW_WEEKDAY - 1);
+
+    let n = g.gauges.len() as f64;
+    let lw = (r * 0.018).max(1.5);
+    for (i, gd) in g.gauges.iter().enumerate() {
+        let (gx, gy, gr) = (
+            cx + (i as f64 + 1.0 - (n + 1.0) / 2.0) * r * 0.26,
+            cy - r * 0.3,
+            r * 0.095,
+        );
+        let frac = gd.sample.clamp(0.0, 1.0);
+        cr.set_line_width(lw);
+        set(cr, ac, 0.18);
+        arc(cr, gx, gy, gr, 0.0, TAU);
+        if frac > 0.0 {
+            let colour = level(p, 100.0 * frac, ac);
+            if p.style.glow {
+                cr.set_line_width(lw + 5.0);
+                set(cr, colour, 0.15);
+                arc(cr, gx, gy, gr, -FRAC_PI_2, -FRAC_PI_2 + TAU * frac);
+                cr.set_line_width(lw);
+            }
+            set(cr, colour, 1.0);
+            arc(cr, gx, gy, gr, -FRAC_PI_2, -FRAC_PI_2 + TAU * frac);
+        }
+        font(cr, &p.font, r * 0.032, false);
+        set(cr, lc, 1.0);
+        cr.move_to(gx - advance(cr, &gd.label) / 2.0, gy - gr * 0.15);
+        let _ = cr.show_text(&gd.label);
+        font(cr, &p.font, r * 0.046, true);
+        set(cr, c, 1.0);
+        cr.move_to(gx - advance(cr, &gd.text_sample) / 2.0, gy + gr * 0.5);
+        let _ = cr.show_text(&gd.text_sample);
+    }
+
+    let h = hour as i32;
+    let time = if g.twelve {
+        format!("{:02}:{:02}", (h + 11) % 12 + 1, min)
+    } else {
+        format!("{h:02}:{min:02}")
+    };
+    font(cr, &p.font, r * 0.2, false);
+    let tw = advance(cr, &time);
+    set(cr, c, 1.0);
+    let ty = cy + r * if g.hours { 0.07 } else { 0.12 };
+    cr.move_to(cx - tw / 2.0, ty);
+    let _ = cr.show_text(&time);
+    if g.twelve {
+        let ampm = if h < 12 { "AM" } else { "PM" };
+        font(cr, &p.font, r * 0.045, true);
+        set(cr, lc, 1.0);
+        cr.move_to(cx + tw / 2.0 + r * 0.015, ty);
+        let _ = cr.show_text(ampm);
+    }
+
+    if g.hours {
+        let (span, bh, bw) = (r * 0.62, r * 0.07, (r * 0.02).max(1.5));
+        let step = span / 12.0;
+        font(cr, &p.font, r * 0.026, false);
+        for k in 0..24 {
+            let (col, row) = (f64::from(k % 12), f64::from(k / 12));
+            let x = cx - span / 2.0 + (col + 0.5) * step;
+            let y = cy + r * 0.13 + row * r * 0.15;
+            rounded(cr, x - bw / 2.0, y, bw, bh, bw / 2.0);
+            set(cr, lc, 0.18);
+            let _ = cr.fill();
+            let f = if k < h {
+                1.0
+            } else if k == h {
+                min / 60.0
+            } else {
+                0.0
+            };
+            if f > 0.0 {
+                let fh = (bh * f).max(bw);
+                rounded(cr, x - bw / 2.0, y + bh - fh, bw, fh, bw / 2.0);
+                if k == h {
+                    set(cr, ac2, 1.0);
+                } else {
+                    set(cr, ac, 0.85);
+                }
+                let _ = cr.fill();
+            }
+            let s = k.to_string();
+            set(cr, lc, if k == h { 1.0 } else { 0.6 });
+            cr.move_to(x - advance(cr, &s) / 2.0, y + bh + r * 0.04);
+            let _ = cr.show_text(&s);
+        }
+    }
+}
+
+// ——— Weather (same drawing as `draw_weather_at` in the Lua script) ———
+
+fn cloud_path(cr: &Context, cx: f64, cy: f64, w: f64) {
+    use std::f64::consts::TAU;
+    for (dx, dy, r) in [(-0.25, 0.05, 0.2), (0.02, -0.08, 0.28), (0.28, 0.07, 0.18)] {
+        cr.new_sub_path();
+        cr.arc(cx + dx * w, cy + dy * w, r * w, 0.0, TAU);
+    }
+    cr.rectangle(cx - 0.25 * w, cy, 0.53 * w, 0.25 * w);
+}
+
+fn sun(cr: &Context, ac2: Rgba, cx: f64, cy: f64, r: f64) {
+    set(cr, ac2, 1.0);
+    cr.set_line_cap(LineCap::Round);
+    for k in 0..8 {
+        radial(
+            cr,
+            cx,
+            cy,
+            f64::from(k) * 45.0,
+            r * 1.4,
+            r * 1.8,
+            (r * 0.22).max(1.0),
+            0.0,
+        );
+    }
+    cr.set_line_cap(LineCap::Butt);
+    disc(cr, cx, cy, r);
+}
+
+fn moon(cr: &Context, ac2: Rgba, cx: f64, cy: f64, r: f64) {
+    cr.push_group();
+    set(cr, ac2, 1.0);
+    disc(cr, cx, cy, r);
+    cr.set_operator(cairo::Operator::Clear);
+    disc(cr, cx + r * 0.55, cy - r * 0.35, r * 0.85);
+    cr.set_operator(cairo::Operator::Over);
+    let _ = cr.pop_group_to_source();
+    let _ = cr.paint();
+}
+
+fn weather_icon(cr: &Context, p: &Placed, kind: &str, day: bool, x: f64, y: f64, sz: f64) {
+    let (c, lc, ac, ac2) = (
+        layout::parse_rgba(&p.colour),
+        layout::parse_rgba(&p.label_colour),
+        layout::parse_rgba(&p.accent),
+        layout::parse_rgba(&p.style.accent2),
+    );
+    match kind {
+        "clear" => {
+            if day {
+                sun(cr, ac2, x + sz / 2.0, y + sz / 2.0, sz * 0.2);
+            } else {
+                moon(cr, ac2, x + sz / 2.0, y + sz / 2.0, sz * 0.32);
+            }
+            return;
+        }
+        "partly" => {
+            if day {
+                sun(cr, ac2, x + sz * 0.64, y + sz * 0.36, sz * 0.14);
+            } else {
+                moon(cr, ac2, x + sz * 0.64, y + sz * 0.34, sz * 0.22);
+            }
+            cloud_path(cr, x + sz * 0.44, y + sz * 0.56, sz * 0.72);
+            set(cr, c, 0.95);
+            let _ = cr.fill();
+            return;
+        }
+        "cloudy" => {
+            cloud_path(cr, x + sz * 0.62, y + sz * 0.38, sz * 0.55);
+            set(cr, lc, 0.7);
+            let _ = cr.fill();
+            cloud_path(cr, x + sz * 0.44, y + sz * 0.52, sz * 0.8);
+            set(cr, c, 0.95);
+            let _ = cr.fill();
+            return;
+        }
+        "wait" => {
+            cloud_path(cr, x + sz * 0.5, y + sz * 0.45, sz * 0.85);
+            set(cr, lc, 0.3);
+            let _ = cr.fill();
+            return;
+        }
+        _ => {}
+    }
+    let cy = if kind == "fog" { 0.34 } else { 0.4 };
+    cloud_path(cr, x + sz * 0.5, y + sz * cy, sz * 0.85);
+    set(cr, c, 0.95);
+    let _ = cr.fill();
+    cr.set_line_cap(LineCap::Round);
+    cr.set_line_width((sz * 0.055).max(1.2));
+    match kind {
+        "rain" | "drizzle" => {
+            set(cr, ac, 1.0);
+            let len = if kind == "rain" { 0.2 } else { 0.07 };
+            for k in 0..3 {
+                let px = x + sz * (0.3 + f64::from(k) * 0.2);
+                cr.move_to(px, y + sz * 0.7);
+                cr.line_to(px - sz * len * 0.4, y + sz * (0.7 + len));
+                let _ = cr.stroke();
+            }
+        }
+        "snow" => {
+            set(cr, c, 1.0);
+            for k in 0..3 {
+                let py = y + sz * if k == 1 { 0.86 } else { 0.76 };
+                disc(cr, x + sz * (0.3 + f64::from(k) * 0.2), py, sz * 0.045);
+            }
+        }
+        "storm" => {
+            set(cr, ac2, 1.0);
+            let pts = [
+                (0.54, 0.6),
+                (0.38, 0.8),
+                (0.5, 0.8),
+                (0.42, 0.98),
+                (0.66, 0.72),
+                (0.53, 0.72),
+                (0.62, 0.6),
+            ];
+            for (i, (px, py)) in pts.iter().enumerate() {
+                if i == 0 {
+                    cr.move_to(x + sz * px, y + sz * py);
+                } else {
+                    cr.line_to(x + sz * px, y + sz * py);
+                }
+            }
+            cr.close_path();
+            let _ = cr.fill();
+        }
+        "fog" => {
+            set(cr, lc, 0.8);
+            for k in 0..3 {
+                let py = y + sz * (0.66 + f64::from(k) * 0.12);
+                let inset = f64::from(k % 2) * 0.08;
+                cr.move_to(x + sz * (0.18 + inset), py);
+                cr.line_to(x + sz * (0.82 - inset), py);
+                let _ = cr.stroke();
+            }
+        }
+        _ => {}
+    }
+    cr.set_line_cap(LineCap::Butt);
+}
+
+/// Weather shown in the preview: (kind, max, min) for today and the next days.
+const PREVIEW_DAYS: [(&str, f64, f64); 8] = [
+    ("partly", 21.0, 12.0),
+    ("clear", 23.0, 13.0),
+    ("rain", 17.0, 11.0),
+    ("cloudy", 16.0, 9.0),
+    ("storm", 19.0, 12.0),
+    ("snow", 2.0, -3.0),
+    ("fog", 8.0, 4.0),
+    ("drizzle", 12.0, 7.0),
+];
+
+fn draw_weather(cr: &Context, p: &Placed, x: f64, by: f64, w: f64, g: &layout::WeatherGeometry) {
+    let (c, lc) = (layout::parse_rgba(&p.colour), layout::parse_rgba(&p.label_colour));
+    let names: std::collections::HashMap<&str, String> = blocks::weather_kinds().into_iter().collect();
+    let deg = |v: f64| format!("{}°", v.round() as i64);
+    let wt = &g.weather;
+    let s = g.s;
+    let mut y = by + g.y;
+    if wt.show_place {
+        font(cr, &p.font, s * 0.95, true);
+        set(cr, lc, 1.0);
+        cr.move_to(x, y + s);
+        let _ = cr.show_text(&wt.place);
+        y += g.place_h;
+    }
+    let has_data = !wt.place.is_empty();
+    let kind = if has_data { PREVIEW_DAYS[0].0 } else { "wait" };
+    weather_icon(cr, p, kind, true, x, y, g.icon);
+    let tx = x + g.icon + s * 0.8;
+    font(cr, &p.font, g.icon * 0.5, false);
+    set(cr, c, 1.0);
+    let temp = if has_data { deg(18.0) } else { "—°".to_owned() };
+    cr.move_to(tx, y + g.icon * 0.52);
+    let _ = cr.show_text(&temp);
+    font(cr, &p.font, s, false);
+    set(cr, c, 0.9);
+    cr.move_to(tx, y + g.icon * 0.52 + s * 1.5);
+    let _ = cr.show_text(names.get(kind).map_or("", String::as_str));
+    if has_data {
+        // Details: highest / lowest of the day, humidity (drop), wind (lines).
+        let (dy, ds) = (y + g.icon * 0.52 + s * 2.8, s * 0.85);
+        let mut px = tx;
+        let piece = |px: &mut f64, text: &str, colour: Rgba, bold: bool| {
+            font(cr, &p.font, ds, bold);
+            set(cr, colour, 1.0);
+            cr.move_to(*px, dy);
+            let _ = cr.show_text(text);
+            *px += advance(cr, text);
+        };
+        let (_, max, min) = PREVIEW_DAYS[0];
+        piece(&mut px, &deg(max), c, true);
+        piece(&mut px, &format!(" / {}", deg(min)), lc, false);
+        px += ds;
+        let h = ds * 0.9;
+        set(cr, layout::parse_rgba(&p.accent), 1.0);
+        cr.move_to(px + h * 0.35, dy - h);
+        cr.curve_to(px + h * 0.8, dy - h * 0.5, px + h * 0.75, dy, px + h * 0.35, dy);
+        cr.curve_to(px - h * 0.05, dy, px - h * 0.1, dy - h * 0.5, px + h * 0.35, dy - h);
+        let _ = cr.fill();
+        px += h * 0.9;
+        piece(&mut px, "64%", lc, false);
+        px += ds;
+        set(cr, lc, 1.0);
+        cr.set_line_cap(LineCap::Round);
+        cr.set_line_width((h * 0.14).max(1.0));
+        for (k, len) in [0.75, 1.0, 0.55].into_iter().enumerate() {
+            let ly = dy - h + (k as f64 + 0.5) * h / 3.0;
+            cr.move_to(px, ly);
+            cr.line_to(px + h * len, ly);
+            let _ = cr.stroke();
+        }
+        cr.set_line_cap(LineCap::Butt);
+        px += h * 1.3;
+        let wind = format!("12 {}", if wt.imperial { "mph" } else { "km/h" });
+        piece(&mut px, &wind, lc, false);
+    }
+    if wt.days < 1 {
+        return;
+    }
+    y += g.icon + s * 0.8;
+    let n = f64::from(wt.days);
+    let gap = s * 0.4;
+    let tw = (w - gap * (n - 1.0)) / n;
+    let th = s * 2.7 + g.day_icon;
+    for k in 0..wt.days as usize {
+        let d = PREVIEW_DAYS.get(k + 1).filter(|_| has_data);
+        let tx0 = x + k as f64 * (tw + gap);
+        rounded(cr, tx0, y, tw, th, (s * 0.7).min(10.0));
+        set(cr, lc, 0.08);
+        let _ = cr.fill();
+        let cx = tx0 + tw / 2.0;
+        // The day after the preview date (Saturday 12 December).
+        let name = d
+            .and_then(|_| glib::DateTime::from_local(2026, 12, 13 + k as i32, 12, 0, 0.0).ok())
+            .and_then(|t| t.format("%a").ok())
+            .map_or("—".to_owned(), |n| n.trim_end_matches('.').to_owned());
+        font(cr, &p.font, s * 0.8, true);
+        set(cr, lc, 1.0);
+        cr.move_to(cx - advance(cr, &name) / 2.0, y + s * 1.1);
+        let _ = cr.show_text(&name);
+        weather_icon(
+            cr,
+            p,
+            d.map_or("wait", |d| d.0),
+            true,
+            cx - g.day_icon / 2.0,
+            y + s * 1.35,
+            g.day_icon,
+        );
+        let (hi, lo) = d.map_or((String::new(), String::new()), |d| (deg(d.1), deg(d.2)));
+        font(cr, &p.font, s * 0.85, true);
+        let hw = advance(cr, &hi);
+        font(cr, &p.font, s * 0.85, false);
+        let lw = advance(cr, &lo);
+        let sx = cx - (hw + lw + s * 0.4) / 2.0;
+        font(cr, &p.font, s * 0.85, true);
+        set(cr, c, 1.0);
+        cr.move_to(sx, y + th - s * 0.55);
+        let _ = cr.show_text(&hi);
+        font(cr, &p.font, s * 0.85, false);
+        set(cr, lc, 0.8);
+        cr.move_to(sx + hw + s * 0.4, y + th - s * 0.55);
+        let _ = cr.show_text(&lo);
     }
 }

@@ -15,7 +15,8 @@ license=('GPL-3.0-or-later')
 depends=('conky' 'fontconfig' 'gtk4' 'libadwaita' 'gtksourceview5' 'glib2' 'cairo' 'pango' 'gdk-pixbuf2'
          'hicolor-icon-theme' 'libgcc' 'glibc')
 makedepends=('cargo' 'gettext')
-optdepends=('iw: name of the Wi-Fi network in the network elements')
+optdepends=('iw: name of the Wi-Fi network in the network elements'
+            'curl: weather element')
 options=('!lto' '!debug')
 source=("$pkgname-$pkgver.tar.gz")
 sha256sums=('SKIP')

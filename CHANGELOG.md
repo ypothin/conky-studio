@@ -12,13 +12,49 @@ All notable changes to conky studio are listed here. The format follows
   processor, memory, disks, network, battery), including what conky has no
   variable for, such as the operating system, the user's name, the desktop
   or the Wi-Fi network.
+- **Copy and paste** of elements and blocks (Ctrl+C, Ctrl+X, Ctrl+V,
+  Ctrl+D, or the buttons of the selection), from one block or theme to
+  another: a pasted element goes right below the selected one, so pasting
+  again stacks copies.
+- **Rings** face for the analog clock: coloured arcs that fill clockwise
+  around a plain face, for the day (24 h), the hours, the minutes and the
+  seconds.
+- **Calendar dial** element: the months and the weekdays on two rings
+  around the time (the current ones lit), ticks with the current minute
+  and second, up to three small gauges (disk, memory, temperature…) and the
+  24 hours of the day as small bars.
+- **Weather** element: current weather (drawn icon, temperature,
+  description, highest and lowest of the day, humidity, wind) and up to
+  seven days of forecast, for a city or coordinates. Data come from
+  Open-Meteo (no account or key), fetched in the background with curl every
+  30 minutes and cached, so drawing never waits for the network.
+- **Element palette** in the layout editor: the elements as tiles, with a
+  search, to click (added to the selected block) or drag onto the frame
+  (dropped where you let go, in the block under the pointer or in a new
+  one), and the list of blocks and their elements to select them.
+- Block **shadow**, **gradient background** and **neon edge** effect.
+- Modern **looks** with their own font, gradient and shadow: Arctic,
+  Midnight purple, Mocha, Cyber, Paper.
+- **Centering** an element in its block, or a block in the frame,
+  horizontally, vertically or both.
+- **Center guides** in the layout editor (grid button or G): the middle
+  lines of the frame and of the selected block; a dragged block or element
+  sticks to them, and the line turns solid once it is centered.
 
 ### Changed
+- The main window is a **gallery** of theme cards (large preview, name,
+  origin, switch, edit and settings buttons); a theme's settings and
+  details open in a dialog. "New theme" is the main button, with the
+  imports in its menu; "Refresh" moved to the main menu (Ctrl+R).
+- The layout editor's "Add" section moved to the palette.
+- An element that grows (scaling, text size…) makes its block grow, and the
+  blocks below move down, instead of being stopped at the block's edge.
 - The editor no longer starts the widget, in the foreground, as soon as it
   opens: a **Preview** on/off switch shows the theme on the desktop when
   asked, with its own layer and position, and follows each change.
 - Generic sample values in the editor preview (address, memory, kernel).
-- README screenshots of the application.
+- README screenshots of the application (gallery, settings dialog, layout
+  editor with its palette, settings form), with sample values only.
 
 ### Fixed
 - Closing the main window while an editor was open quit at once and left the

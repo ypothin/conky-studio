@@ -21,7 +21,29 @@ fn main() -> glib::ExitCode {
 
     let app = adw::Application::builder().application_id(APP_ID).build();
     // After GTK is initialised (startup signal).
-    app.connect_startup(|_| gtk::Window::set_default_icon_name(APP_ID));
+    app.connect_startup(|_| {
+        gtk::Window::set_default_icon_name(APP_ID);
+        load_css();
+    });
     app.connect_activate(window::build);
     app.run()
+}
+
+/// Style of the gallery: widgets are mostly made for a dark wallpaper, so
+/// their previews sit on a dark, slightly coloured background.
+const CSS: &str = "
+.theme-preview {
+  background: linear-gradient(160deg, #2b3150, #151722);
+}
+.theme-preview image {
+  color: alpha(white, 0.35);
+}
+";
+
+fn load_css() {
+    let provider = gtk::CssProvider::new();
+    provider.load_from_data(CSS);
+    if let Some(display) = gtk::gdk::Display::default() {
+        gtk::style_context_add_provider_for_display(&display, &provider, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
+    }
 }

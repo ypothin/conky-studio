@@ -27,6 +27,7 @@ BuildRequires:  pkgconfig(wayland-client)
 Requires:       conky
 Requires:       fontconfig
 Recommends:     iw
+Recommends:     curl
 
 %description
 conky-studio launches and places Conky widgets and starts them at login,
