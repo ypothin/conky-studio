@@ -4,7 +4,7 @@
 %global app_id io.github.conky_studio.ConkyStudio
 
 Name:           conky-studio
-Version:        0.2.0
+Version:        0.3.0
 Release:        1%{?dist}
 Summary:        Conky widget manager and theme editor
 
@@ -82,6 +82,12 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{app_id}.desktop
 %{_datadir}/icons/hicolor/symbolic/apps/%{app_id}-symbolic.svg
 
 %changelog
+* Thu Dec 17 2026 potpot - 0.3.0-1
+- Calendar dial and weather elements, rings face for the analog clock
+- Gallery of themes, element palette, center guides, copy and paste
+- Block shadow, gradient and neon edge, modern looks
+- Preview switch in the editor, variables for the texts
+
 * Sat Dec 12 2026 potpot - 0.2.0-1
 - Proportional resizing of elements and blocks in the layout editor
 - Analog clock element

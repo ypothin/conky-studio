@@ -6,6 +6,8 @@ All notable changes to conky studio are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-17
+
 ### Added
 - **Variables** to insert in any text of an element and in the code: a
   searchable list by category (system, user and session, date and time,
@@ -103,6 +105,7 @@ First release.
   French.
 - RPM, `.deb` and Arch Linux packages.
 
-[Unreleased]: https://github.com/ypothin/conky-studio/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/ypothin/conky-studio/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/ypothin/conky-studio/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/ypothin/conky-studio/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/ypothin/conky-studio/releases/tag/v0.1.0
