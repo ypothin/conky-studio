@@ -5,6 +5,7 @@
 //! milliseconds: they run in a thread (`spawn`) and the
 //! interface is updated on return, on the main thread.
 
+mod details;
 mod dialogs;
 mod theme_card;
 mod thumbnails;

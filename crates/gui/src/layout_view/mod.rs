@@ -23,7 +23,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use conky_studio_core::blocks::{self, Block, OptKind, OptValue};
 use conky_studio_core::layout::{self, Clip, Drag, Drawn, History, Layout, Panel, Placed, Scaled, Sel};
-use conky_studio_core::style::{self, BarStyle, Effect, GraphStyle, RingStyle};
+use conky_studio_core::style::{BarStyle, Effect, GraphStyle, RingStyle};
 use conky_studio_core::{tr, trn};
 use gtk::cairo::{self, Context, FontSlant, FontWeight, LineCap};
 use gtk::{gdk, glib, pango};
