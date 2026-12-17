@@ -1,6 +1,6 @@
 //! conky and the editor must draw the same thing: these tests run the real
 //! `data/layout.lua` in an embedded Lua, with the cairo functions that conky
-//! provides, and compare its image with the one of `render.rs`, pixel by pixel.
+//! provides, and compare its image with the one of `render`, pixel by pixel.
 //!
 //! Every choice of every element of the catalog is tried, so a new element or
 //! style is covered as soon as it exists. A function missing below fails with

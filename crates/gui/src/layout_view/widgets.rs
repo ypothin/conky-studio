@@ -1,5 +1,6 @@
 //! Small setting rows reused by the properties panel.
 
+use super::actions::SCALE_STEP;
 use super::*;
 
 /// Row with an opacity slider from 0 to 100 % (`set` receives 0 to 1).

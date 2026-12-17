@@ -1,7 +1,7 @@
 -- Draws the layout made with conky-studio (function called by
 -- lua_draw_hook_post). The table L, above, describes each block (frame) and
 -- its elements, in absolute coordinates in the widget window.
--- The editor preview mirrors it in Rust (crates/gui/src/layout_view/render.rs):
+-- The editor preview mirrors it in Rust (crates/gui/src/layout_view/render/):
 -- any change to the drawing here must be carried over there.
 
 require 'cairo'

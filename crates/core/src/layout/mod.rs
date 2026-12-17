@@ -8,15 +8,19 @@
 //! is computed here, only once: the editor preview and the script
 //! therefore place everything at the same spots.
 
+mod edit;
 mod files;
 mod frosts;
 mod geometry;
+mod history;
 mod lua;
 mod model;
 
+pub use edit::{Clip, Drag, Guide, Scaled, Sel};
 pub use files::{HOOK, attach, load, lua_file_name, save, toml_file, window_margin};
 pub use frosts::{frosts, frosts_of};
 pub use geometry::*;
+pub use history::History;
 pub use lua::render_lua;
 pub use model::*;
 

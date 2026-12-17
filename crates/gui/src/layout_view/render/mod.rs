@@ -179,3 +179,35 @@ pub(super) fn draw_block(cr: &Context, p: &Placed, items: &[Drawn]) {
 
 /// Time shown in the preview: (hour, minute, second, day), the watchmakers' 10:09.
 pub(super) const PREVIEW_TIME: (f64, f64, f64, &str) = (10.0, 9.0, 36.0, "12");
+
+/// Draws a layout, with the sample values of the editor, into a PNG file:
+/// preview of the theme in the gallery, without starting conky.
+pub(crate) fn render_png(layout: &Layout, catalog: &[Block], path: &std::path::Path) -> Result<(), String> {
+    // Room around the frame for the shadows of the blocks.
+    const MARGIN: f64 = 12.0;
+    let (w, h) = (f64::from(layout.width.max(1)), f64::from(layout.height.max(1)));
+    let surface = cairo::ImageSurface::create(
+        cairo::Format::ARgb32,
+        (w + 2.0 * MARGIN) as i32,
+        (h + 2.0 * MARGIN) as i32,
+    )
+    .map_err(|e| e.to_string())?;
+    let cr = Context::new(&surface).map_err(|e| e.to_string())?;
+    cr.translate(MARGIN, MARGIN);
+    draw_layout(&cr, layout, catalog, &Backdrop::sample(layout));
+    drop(cr);
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    // cairo's PNG support is not built in: the pixels go through a GDK texture.
+    let (width, height, stride) = (surface.width(), surface.height(), surface.stride() as usize);
+    let data = surface.take_data().map_err(|e| e.to_string())?;
+    let texture = gdk::MemoryTexture::new(
+        width,
+        height,
+        gdk::MemoryFormat::B8g8r8a8Premultiplied,
+        &glib::Bytes::from(&data[..]),
+        stride,
+    );
+    texture.save_to_png(path).map_err(|e| e.to_string())
+}

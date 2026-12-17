@@ -456,61 +456,33 @@ impl LayoutView {
     /// among the others.
     fn raise(self: &Rc<Self>, up: bool) {
         let Some(sel) = self.selected.get() else { return };
-        let i = match sel {
-            Sel::Panel(i) | Sel::Element(_, i) => i,
-        };
-        // Slots are counted with the layer still in place.
-        let slot = if up { Some(i + 2) } else { i.checked_sub(1) };
-        if let Some(slot) = slot {
-            self.move_layer(sel, sel.panel(), slot);
+        let new = self.layout.borrow_mut().raise(sel, up, &self.catalog);
+        if let Some(new) = new {
+            self.layer_moved(sel, new);
         }
     }
 
-    /// Row `from` dropped on the upper or lower half of row `target`.
+    /// Row `from` dropped on the upper or lower half of row `target`. The list
+    /// shows the last drawn first: above is on top.
     fn drop_layer(self: &Rc<Self>, from: Sel, target: Sel, above: bool) {
-        let pi = target.panel();
-        // The list shows the last drawn first: above is after.
-        let slot = match (from, target) {
-            (Sel::Panel(_), Sel::Panel(p)) => p + usize::from(above),
-            (Sel::Panel(_), Sel::Element(p, _)) => p,
-            (Sel::Element(..), Sel::Element(_, e)) => e + usize::from(above),
-            // On a block: on top of its elements.
-            (Sel::Element(..), Sel::Panel(_)) => usize::MAX,
-        };
-        self.move_layer(from, pi, slot);
+        let new = self.layout.borrow_mut().drop_layer(from, target, above, &self.catalog);
+        self.layer_moved(from, new);
     }
 
-    fn move_layer(self: &Rc<Self>, from: Sel, pi: usize, slot: usize) {
-        let new = match from {
-            Sel::Panel(p) => {
-                let to = self.layout.borrow_mut().move_panel(p, slot);
-                // The folded blocks follow.
-                let moved = |i: usize| match i {
-                    i if i == p => to,
-                    i if p < i && i <= to => i - 1,
-                    i if to <= i && i < p => i + 1,
-                    i => i,
-                };
-                let folded = self.folded.take().into_iter().map(moved).collect();
-                self.folded.replace(folded);
-                Sel::Panel(to)
-            }
-            Sel::Element(p, e) => {
-                let (p, e) = self.layout.borrow_mut().move_element((p, e), (pi, slot), &self.catalog);
-                Sel::Element(p, e)
-            }
-        };
+    fn layer_moved(self: &Rc<Self>, from: Sel, to: Sel) {
+        if let (Sel::Panel(p), Sel::Panel(to)) = (from, to) {
+            // The folded blocks follow.
+            let moved = |i: usize| match i {
+                i if i == p => to,
+                i if p < i && i <= to => i - 1,
+                i if to <= i && i < p => i + 1,
+                i => i,
+            };
+            let folded = self.folded.take().into_iter().map(moved).collect();
+            self.folded.replace(folded);
+        }
         self.changed();
-        self.select(Some(new));
-    }
-
-    /// Locked, itself or with its block?
-    pub(super) fn is_locked(&self, sel: Sel) -> bool {
-        let l = self.layout.borrow();
-        let Some(p) = l.panels.get(sel.panel()) else {
-            return false;
-        };
-        p.locked || matches!(sel, Sel::Element(_, ei) if p.elements.get(ei).is_some_and(|e| e.locked))
+        self.select(Some(to));
     }
 }
 
