@@ -4,7 +4,7 @@
 %global app_id io.github.conky_studio.ConkyStudio
 
 Name:           conky-studio
-Version:        0.4.0
+Version:        0.5.0
 Release:        1%{?dist}
 Summary:        Conky widget manager and theme editor
 
@@ -82,6 +82,10 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{app_id}.desktop
 %{_datadir}/icons/hicolor/symbolic/apps/%{app_id}-symbolic.svg
 
 %changelog
+* Thu Dec 17 2026 potpot - 0.5.0-1
+- Frosted glass effect for the blocks: the blurred wallpaper behind the widget
+- Two looks in the style of macOS, dark and light
+
 * Thu Dec 17 2026 potpot - 0.4.0-1
 - Editor in the main window, opened by a click on the image of a theme
 - Layers tab: select, hide, lock, rename and reorder blocks and elements
