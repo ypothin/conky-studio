@@ -175,11 +175,11 @@ fn restore_in(root: &Path, config: &Path, id: &str, catalog: &[crate::blocks::Bl
         return Err(Error::UnknownVersion(id.to_owned()));
     }
     snapshot_in(root, config)?;
-    crate::editor::write_file(config, &fs::read_to_string(&saved_config)?)?;
+    crate::files::write_file(config, &fs::read_to_string(&saved_config)?)?;
     let toml = layout::toml_file(config);
     let saved_toml = version.join(file_name(&toml));
     if saved_toml.is_file() {
-        crate::editor::write_file(&toml, &fs::read_to_string(&saved_toml)?)?;
+        crate::files::write_file(&toml, &fs::read_to_string(&saved_toml)?)?;
         // The drawing script is regenerated from the restored layout.
         if let Some(l) = layout::load(config)? {
             layout::save(config, &l, catalog)?;

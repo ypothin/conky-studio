@@ -11,6 +11,7 @@ use conky_studio_core::backend::Alignment;
 use conky_studio_core::geometry::{self, Rect};
 use conky_studio_core::theme::Theme;
 use conky_studio_core::tr;
+use conky_studio_core::window;
 use gtk::glib;
 
 /// How often the actual position is read (only while the preview is visible).
@@ -230,7 +231,7 @@ pub fn row(
                 return glib::ControlFlow::Continue;
             }
             let monitors = geometry::monitors();
-            let widget = geometry::widget_rect(&theme);
+            let widget = window::widget_rect(&theme);
             {
                 let mut st = s.borrow_mut();
                 let dragging = st.alignment.is_some();

@@ -19,10 +19,10 @@ use conky_studio_core::autostart;
 use conky_studio_core::backend::{self, Alignment, Backend, Layer};
 use conky_studio_core::history;
 use conky_studio_core::import::{self, ImportReport};
+use conky_studio_core::instances;
 use conky_studio_core::manager::{self, Applied, Launched};
 use conky_studio_core::paths;
 use conky_studio_core::preview;
-use conky_studio_core::process;
 use conky_studio_core::settings::{DEFAULT_START_DELAY, MAX_START_DELAY, Settings, WidgetSettings};
 use conky_studio_core::templates;
 use conky_studio_core::theme::{self, ConfigFormat, Theme};
@@ -572,7 +572,7 @@ impl Ui {
         self.grid_stack
             .set_visible_child_name(if themes.is_empty() { "empty" } else { "grid" });
 
-        let running = process::running();
+        let running = instances::running();
         let catalog = conky_studio_core::blocks::catalog();
         for t in themes {
             thumbnails::draw_preview(&t, &catalog);
@@ -602,7 +602,7 @@ impl Ui {
     /// Aligns the switches with the processes actually running
     /// (a conky can be started or stopped outside the interface).
     fn sync_switches(&self) {
-        let running = process::running();
+        let running = instances::running();
         for row in self.rows.borrow().iter() {
             let on = running
                 .iter()

@@ -11,7 +11,7 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 use crate::theme::Theme;
-use crate::{Result, editor};
+use crate::{Result, files};
 
 /// Folders where themes are usually installed.
 const MARKERS: &[&str] = &["/.config/conky/", "/.conky/", "/conky/"];
@@ -100,7 +100,7 @@ pub(crate) fn fix_text(src: &str, broken: &[Broken]) -> String {
 /// Folders where a theme keeps its files: the config's folder and its
 /// parents, up to the themes folder (excluded) or three levels.
 fn bases(theme: &Theme) -> Vec<PathBuf> {
-    let root = crate::import::themes_root().ok();
+    let root = crate::theme::themes_root().ok();
     let mut out = Vec::new();
     let mut dir = Some(theme.dir().to_path_buf());
     while let Some(d) = dir {
@@ -134,7 +134,7 @@ pub(crate) fn fix_theme(theme: &Theme, backup: bool) -> Result<usize> {
         copy.push(".bak");
         fs::copy(&theme.path, PathBuf::from(copy))?;
     }
-    editor::write_file(&theme.path, &fix_text(&src, &broken))?;
+    files::write_file(&theme.path, &fix_text(&src, &broken))?;
     Ok(broken.len())
 }
 

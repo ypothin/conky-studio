@@ -1,9 +1,9 @@
 //! System, processor, memory, disks, network, battery and processes.
 
-use super::detect::*;
 use super::item::*;
 use super::options::*;
 use super::{Block, BlockOption, OptKind, OptValue, Values};
+use crate::machine::*;
 use crate::tr;
 
 pub(super) fn system() -> Block {

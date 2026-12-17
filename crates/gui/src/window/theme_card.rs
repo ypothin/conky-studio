@@ -2,6 +2,7 @@
 //! repairs, versions, files.
 
 use super::*;
+use conky_studio_core::runtime;
 
 impl Ui {
     /// Card of the gallery: large preview, name, origin, buttons to edit
@@ -856,7 +857,7 @@ impl Ui {
             });
         });
 
-        let (weak, log_path) = (Rc::downgrade(self), process::log_path(theme));
+        let (weak, log_path) = (Rc::downgrade(self), runtime::log_path(theme));
         log.connect_clicked(move |_| {
             let Some(ui) = weak.upgrade() else { return };
             if log_path.is_file() {

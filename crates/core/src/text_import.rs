@@ -20,7 +20,7 @@ use std::fs;
 use std::path::Path;
 
 use crate::blocks::{Block, OptValue};
-use crate::editor::{self, ConfigValue};
+use crate::config::{self, ConfigValue};
 use crate::font_metrics::{self, Metrics};
 use crate::layout::{Layout, Panel, Placed};
 use crate::style::{BarStyle, GraphStyle};
@@ -220,7 +220,7 @@ impl Font {
         if spec.is_empty() {
             return default.clone();
         }
-        let (family, size, bold, _) = editor::parse_font(spec);
+        let (family, size, bold, _) = config::parse_font(spec);
         let pixel = spec.to_lowercase().contains("pixelsize=");
         let px = match size {
             Some(s) if pixel => s,
@@ -314,7 +314,7 @@ struct Config {
 
 impl Config {
     fn read(src: &str) -> Config {
-        let get = |key: &str| match editor::config_value(src, key) {
+        let get = |key: &str| match config::config_value(src, key) {
             Some(ConfigValue::Str(s)) => Some(s),
             Some(other) => other.as_num().map(|n| format!("{n}")),
             None => None,
@@ -326,7 +326,7 @@ impl Config {
             .unwrap_or_else(|| "#ffffffff".into());
         let colours = std::array::from_fn(|i| get(&format!("color{i}")).and_then(|c| parse_colour(&c)));
         let num = |key: &str| {
-            editor::config_value(src, key)
+            config::config_value(src, key)
                 .and_then(|v| v.as_num())
                 .filter(|v| *v > 0.0)
         };
@@ -1000,7 +1000,7 @@ pub fn convert(src: &str, dir: &Path, catalog: &[Block]) -> Result<Converted> {
     let mut layout = Layout::default();
     // The theme's Lua drawing goes between the images and the rest (before, conky
     // put the images on top).
-    if let Some(ConfigValue::Str(hook)) = editor::config_value(src, "lua_draw_hook_pre")
+    if let Some(ConfigValue::Str(hook)) = config::config_value(src, "lua_draw_hook_pre")
         && !hook.trim().is_empty()
     {
         layout.under_hook = Some(hook.trim().to_owned());
@@ -1018,11 +1018,11 @@ pub fn convert(src: &str, dir: &Path, catalog: &[Block]) -> Result<Converted> {
     }
     let mut source = format!("{}{}{}", &src[..start], new_text, &src[end..]);
     if layout.under_hook.is_some() {
-        source = editor::set_config(&source, "lua_draw_hook_pre", None)?;
+        source = config::set_config(&source, "lua_draw_hook_pre", None)?;
     }
     // The width is now the layout's.
-    if editor::config_value(&source, "maximum_width").is_some() {
-        source = editor::set_config(&source, "maximum_width", None)?;
+    if config::config_value(&source, "maximum_width").is_some() {
+        source = config::set_config(&source, "maximum_width", None)?;
     }
     Ok(Converted {
         source,
@@ -1228,10 +1228,10 @@ ${color1}A ${color1}B
 
         // The text is emptied, the maximum width removed, the config stays valid.
         assert!(c.source.contains("conky.text = [[\n]]"));
-        assert!(editor::config_value(&c.source, "maximum_width").is_none());
-        assert!(editor::config_value(&c.source, "lua_draw_hook_pre").is_none());
+        assert!(config::config_value(&c.source, "maximum_width").is_none());
+        assert!(config::config_value(&c.source, "lua_draw_hook_pre").is_none());
         assert_eq!(c.layout.under_hook.as_deref(), Some("ring_stats"));
-        assert!(editor::check_syntax(&c.source).is_ok());
+        assert!(config::check_syntax(&c.source).is_ok());
         // Nothing overflows the block.
         let mut l = c.layout.clone();
         let r = l.constrain(&catalog);

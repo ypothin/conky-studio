@@ -81,13 +81,6 @@ pub struct ImportReport {
     pub paths_fixed: usize,
 }
 
-/// Folder of imported themes.
-pub fn themes_root() -> Result<PathBuf> {
-    dirs::data_dir()
-        .map(|d| d.join("conky-studio").join("themes"))
-        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "data directory not found").into())
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Zip,
@@ -351,7 +344,7 @@ pub(crate) fn unique_dest(root: &Path, name: &str) -> (PathBuf, String) {
 
 /// Imports a theme. Nothing is run.
 pub(crate) fn import(source: &Path) -> Result<ImportReport> {
-    let root = themes_root()?;
+    let root = theme::themes_root()?;
     import_into(source, &root)
 }
 
@@ -642,7 +635,7 @@ fn install_font_files(theme_name: &str, fonts: &[PathBuf]) -> Result<usize> {
 
 /// If the theme was imported, returns its folder (direct child of [`themes_root`]).
 pub fn imported_dir(theme: &Theme) -> Option<PathBuf> {
-    let root = themes_root().ok()?.canonicalize().ok()?;
+    let root = theme::themes_root().ok()?.canonicalize().ok()?;
     let rel = theme.path.strip_prefix(&root).ok()?;
     let first = rel.components().next()?;
     match first {
@@ -654,7 +647,7 @@ pub fn imported_dir(theme: &Theme) -> Option<PathBuf> {
 /// Removes an imported theme and its fonts. Refuses any folder that is not
 /// directly inside [`themes_root`].
 pub fn remove_imported_dir(dir: &Path) -> Result<()> {
-    let root = themes_root()?.canonicalize()?;
+    let root = theme::themes_root()?.canonicalize()?;
     let dir = dir.canonicalize()?;
     if dir.parent() != Some(root.as_path()) || fs::symlink_metadata(&dir)?.file_type().is_symlink() {
         return Err(Error::NotImported(dir.display().to_string()));

@@ -5,10 +5,9 @@ use std::fs;
 use std::io::BufWriter;
 use std::path::{Path, PathBuf};
 
-use crate::geometry::{self, Image};
-use crate::process;
+use crate::geometry::Image;
 use crate::theme::{self, Theme};
-use crate::{Error, Result, tr};
+use crate::{Error, Result, runtime, tr, window};
 
 const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "webp"];
 /// Words that mark a preview image in a file name.
@@ -61,7 +60,7 @@ pub fn cache_path(theme: &Theme) -> Option<PathBuf> {
     Some(
         dirs::cache_dir()?
             .join("conky-studio/previews")
-            .join(format!("{}.png", process::sanitize(&theme.path))),
+            .join(format!("{}.png", runtime::sanitize(&theme.path))),
     )
 }
 
@@ -106,8 +105,8 @@ pub fn save(theme: &Theme, image: &Image) -> Result<PathBuf> {
 
 /// Captures the widget if it is running and saves the preview.
 pub fn capture_running(theme: &Theme) -> Result<PathBuf> {
-    let image = geometry::capture_widget(theme)
-        .ok_or_else(|| Error::Preview(tr!("the widget window could not be captured")))?;
+    let image =
+        window::capture_widget(theme).ok_or_else(|| Error::Preview(tr!("the widget window could not be captured")))?;
     save(theme, &image)
 }
 

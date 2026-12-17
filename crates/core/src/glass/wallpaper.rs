@@ -16,8 +16,9 @@ use gdk_pixbuf::{Colorspace, InterpType, Pixbuf};
 use gio::glib;
 use gio::prelude::*;
 
-use super::{Frost, Shot, ensure_dir, render};
+use super::{Shot, ensure_dir, render};
 use crate::geometry::{Image, Rect};
+use crate::style::Frost;
 use crate::{Error, Result};
 
 /// To change when the images are drawn differently: the old ones are replaced.

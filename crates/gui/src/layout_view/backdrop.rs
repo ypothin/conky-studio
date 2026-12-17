@@ -3,7 +3,8 @@
 
 use super::*;
 use conky_studio_core::geometry::{Image, Rect, monitors};
-use conky_studio_core::glass::{self, Frost, Shot, render, wallpaper};
+use conky_studio_core::glass::{Shot, render, wallpaper};
+use conky_studio_core::style::Frost;
 use std::collections::{BTreeSet, HashMap};
 
 /// Blurred image of a screen, ready to be drawn.
@@ -66,7 +67,7 @@ impl Backdrop {
             h: layout.height.max(1),
         };
         let mut images = HashMap::new();
-        for frost in glass::frosts(layout) {
+        for frost in layout::frosts(layout) {
             let pixbuf = sample_pixbuf(layout, frost);
             images.extend(surface(&pixbuf).map(|surface| (frost, vec![Glass { monitor, surface }])));
         }
@@ -106,7 +107,7 @@ impl Backdrop {
 
     /// Are the images of this layout made?
     pub(super) fn has(&self, layout: &Layout) -> bool {
-        let frosts = glass::frosts(layout);
+        let frosts = layout::frosts(layout);
         frosts.is_empty() || self.made.borrow().as_ref().is_some_and(|(_, made)| *made == frosts)
     }
 
@@ -133,7 +134,7 @@ impl LayoutView {
     }
 
     pub(super) fn update_backdrop(self: &Rc<Self>) {
-        let frosts = glass::frosts(&self.layout.borrow());
+        let frosts = layout::frosts(&self.layout.borrow());
         if frosts.is_empty() || self.backdrop.busy.get() {
             return;
         }

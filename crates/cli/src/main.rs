@@ -7,9 +7,11 @@ use conky_studio_core::backend::{self, Alignment, Backend, Layer};
 use conky_studio_core::convert;
 use conky_studio_core::history;
 use conky_studio_core::i18n;
+use conky_studio_core::instances;
 use conky_studio_core::manager::{self, Applied, Launched};
 use conky_studio_core::preview;
 use conky_studio_core::process;
+use conky_studio_core::runtime;
 use conky_studio_core::settings::{MAX_START_DELAY, Settings, WidgetSettings};
 use conky_studio_core::{n_, tr, trn};
 use conky_studio_core::{theme, theme_config};
@@ -521,7 +523,7 @@ fn list() -> Result<()> {
         return Ok(());
     }
     let settings = Settings::load()?;
-    let running = process::running();
+    let running = instances::running();
     let width = themes.iter().map(|t| t.name.chars().count()).max().unwrap_or(0);
     for t in &themes {
         let on = running.iter().any(|r| r.config.as_deref() == Some(t.path.as_path()));
@@ -541,7 +543,7 @@ fn list() -> Result<()> {
 
 fn start(query: &str, opts: &WidgetArgs) -> Result<()> {
     let t = theme::find(&theme::discover(), query)?;
-    if process::is_running(&t) && !opts.is_empty() {
+    if instances::is_running(&t) && !opts.is_empty() {
         bail!(tr!(
             "“{}” is already running: use `conky-studio set {} ...` to change its settings",
             t.name,
@@ -560,7 +562,7 @@ fn start(query: &str, opts: &WidgetArgs) -> Result<()> {
             launched.backend
         )
     );
-    println!("  {}", tr!("log: {}", pretty(&process::log_path(&t))));
+    println!("  {}", tr!("log: {}", pretty(&runtime::log_path(&t))));
     Ok(())
 }
 
@@ -585,7 +587,7 @@ fn set(query: &str, opts: &WidgetArgs) -> Result<()> {
             )
         );
         println!("  {}", tr!("restore: {}", yes_no(w.enabled)));
-        println!("  {}", tr!("running: {}", yes_no(process::is_running(&t))));
+        println!("  {}", tr!("running: {}", yes_no(instances::is_running(&t))));
         return Ok(());
     }
 
@@ -673,7 +675,7 @@ fn restore(login: bool) -> Result<()> {
 }
 
 fn status() -> Result<()> {
-    let running = process::running();
+    let running = instances::running();
     if running.is_empty() {
         println!("{}", tr!("No conky running."));
         return Ok(());

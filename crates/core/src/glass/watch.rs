@@ -27,10 +27,14 @@ use x11rb::protocol::xproto::{
 use x11rb::rust_connection::RustConnection;
 
 use super::wallpaper::{Painter, Source, source};
-use super::{Frost, Shot, WATCH_COMMAND, frosts_of, state_path, state_text};
+use super::{Shot, WATCH_COMMAND, state_path, state_text};
 use crate::geometry::{self, Rect};
-use crate::process;
+use crate::instances;
+use crate::layout::frosts_of;
+use crate::runtime;
+use crate::style::Frost;
 use crate::theme::{ConfigFormat, Theme};
+use crate::window;
 use crate::{Error, Result, autostart};
 
 /// Settings often change several at a time (image, dark image, mode).
@@ -47,7 +51,7 @@ const KEEP_IMAGES: Duration = Duration::from_secs(7 * 24 * 3600);
 
 /// Only one process, for as long as the file is locked.
 fn lock() -> Result<Option<Flock<fs::File>>> {
-    let file = fs::File::create(process::ensure_runtime_dir()?.join("glass.lock"))?;
+    let file = fs::File::create(runtime::ensure_runtime_dir()?.join("glass.lock"))?;
     match Flock::lock(file, FlockArg::LockExclusiveNonblock) {
         Ok(lock) => Ok(Some(lock)),
         Err((_, nix::errno::Errno::EWOULDBLOCK)) => Ok(None),
@@ -174,7 +178,7 @@ pub fn run() -> Result<()> {
         }));
     }
     // A config written by conky-studio: widget started, moved or edited.
-    let dir = gio::File::for_path(process::runtime_dir());
+    let dir = gio::File::for_path(runtime::runtime_dir());
     let configs = dir.monitor_directory(gio::FileMonitorFlags::WATCH_MOVES, gio::Cancellable::NONE);
     if let Ok(monitor) = &configs {
         let weak = Rc::downgrade(&w);
@@ -304,7 +308,7 @@ impl Watcher {
         let mut widgets = Vec::new();
         let mut missing = false;
         let mut seen = HashSet::new();
-        for r in process::running() {
+        for r in instances::running() {
             let Some(path) = r.config.filter(|_| r.managed) else {
                 continue;
             };
@@ -317,7 +321,7 @@ impl Watcher {
                 path,
                 format: ConfigFormat::Lua,
             };
-            let found = geometry::widget_window(&theme).and_then(|w| Some((w, self.origin(w)?)));
+            let found = window::widget_window(&theme).and_then(|w| Some((w, self.origin(w)?)));
             let Some((window, origin)) = found else {
                 missing = true;
                 continue;

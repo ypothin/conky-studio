@@ -5,6 +5,7 @@
 //! started, waiting for it to stop): a GUI must call them off the
 //! main thread.
 
+use crate::instances;
 use crate::tr;
 
 use std::fmt;
@@ -91,7 +92,7 @@ pub fn launch(theme: &Theme, w: &WidgetSettings, backend: Backend) -> Result<Lau
 /// saves these settings and marks it for `restore`.
 pub fn start(theme: &Theme, edit: impl FnOnce(&mut WidgetSettings)) -> Result<(Launched, WidgetSettings)> {
     let _guard = lock();
-    if process::is_running(theme) {
+    if instances::is_running(theme) {
         return Err(Error::AlreadyRunning(theme.name.clone()));
     }
     let mut settings = Settings::load()?;
@@ -110,11 +111,11 @@ pub fn start(theme: &Theme, edit: impl FnOnce(&mut WidgetSettings)) -> Result<(L
 pub fn restore_version(theme: &Theme, id: &str) -> Result<Option<Launched>> {
     let _guard = lock();
     crate::history::restore(&theme.path, id, &crate::blocks::catalog())?;
-    if !process::is_running(theme) {
+    if !instances::is_running(theme) {
         return Ok(None);
     }
     let w = Settings::load()?.get_or_default(&theme.path);
-    process::stop_and_wait(theme, RESTART_TIMEOUT)?;
+    instances::stop_and_wait(theme, RESTART_TIMEOUT)?;
     Ok(Some(launch(theme, &w, backend::detect().backend)?))
 }
 
@@ -139,14 +140,14 @@ pub fn update(theme: &Theme, edit: impl FnOnce(&mut WidgetSettings)) -> Result<(
     settings.upsert(w.clone());
     settings.save()?;
 
-    if !process::is_running(theme) {
+    if !instances::is_running(theme) {
         return Ok((w, Applied::Saved));
     }
     let backend = backend::detect().backend;
     if process::reload(theme, backend, &w.options(), w.raw)? {
         return Ok((w, Applied::Reloaded));
     }
-    process::stop_and_wait(theme, RESTART_TIMEOUT)?;
+    instances::stop_and_wait(theme, RESTART_TIMEOUT)?;
     let launched = launch(theme, &w, backend)?;
     Ok((w, Applied::Restarted(launched)))
 }
@@ -163,7 +164,7 @@ pub struct Stopped {
 /// Stops a theme and removes it from `restore`.
 pub fn stop(theme: &Theme) -> Result<Stopped> {
     let _guard = lock();
-    let instances = process::stop(theme)?;
+    let instances = instances::stop(theme)?;
     let mut settings = Settings::load()?;
     let mut was_enabled = false;
     if let Some(mut w) = settings.get(&theme.path).cloned()
@@ -181,9 +182,9 @@ pub fn stop(theme: &Theme) -> Result<Stopped> {
 /// Returns the number of processes stopped.
 pub fn stop_all() -> Result<usize> {
     let _guard = lock();
-    let running = process::running();
+    let running = instances::running();
     for r in &running {
-        process::stop_pid(r.pid)?;
+        instances::stop_pid(r.pid)?;
     }
     let mut settings = Settings::load()?;
     for w in &mut settings.widgets {
@@ -238,7 +239,7 @@ pub fn restore() -> Result<RestoreReport> {
                 continue;
             }
         };
-        if process::is_running(&theme) {
+        if instances::is_running(&theme) {
             report.already_running += 1;
             continue;
         }
@@ -258,7 +259,7 @@ pub fn remove_imported(theme: &Theme) -> Result<PathBuf> {
 
     // Every config in the folder, not only the chosen one.
     for t in theme::scan_dir(&dir, &dir) {
-        process::stop_and_wait(&t, RESTART_TIMEOUT)?;
+        instances::stop_and_wait(&t, RESTART_TIMEOUT)?;
     }
     let mut settings = Settings::load()?;
     let before = settings.widgets.len();
@@ -336,12 +337,12 @@ pub fn convert(theme: &Theme) -> Result<Converted> {
     }
 
     let mut restarted = None;
-    if process::is_running(theme) {
+    if instances::is_running(theme) {
         let converted = Theme {
             format: ConfigFormat::Lua,
             ..theme.clone()
         };
-        process::stop_and_wait(&converted, RESTART_TIMEOUT)?;
+        instances::stop_and_wait(&converted, RESTART_TIMEOUT)?;
         let w = Settings::load()?.get_or_default(&converted.path);
         restarted = Some(launch(&converted, &w, backend::detect().backend)?);
     }
@@ -358,7 +359,7 @@ pub fn convert(theme: &Theme) -> Result<Converted> {
 pub fn generate_preview(theme: &Theme) -> Result<PathBuf> {
     use std::time::{Duration, Instant};
     let _guard = lock();
-    if process::is_running(theme) {
+    if instances::is_running(theme) {
         return crate::preview::capture_running(theme);
     }
     let mut w = Settings::load()?.get_or_default(&theme.path);
@@ -369,13 +370,13 @@ pub fn generate_preview(theme: &Theme) -> Result<PathBuf> {
     let result = {
         // Wait for the window, then for a first complete drawing.
         let deadline = Instant::now() + Duration::from_secs(6);
-        while crate::geometry::widget_window(theme).is_none() && Instant::now() < deadline {
+        while crate::window::widget_window(theme).is_none() && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(100));
         }
         std::thread::sleep(Duration::from_millis(2500));
         crate::preview::capture_running(theme)
     };
-    process::stop_and_wait(theme, RESTART_TIMEOUT)?;
+    instances::stop_and_wait(theme, RESTART_TIMEOUT)?;
     result
 }
 

@@ -1,16 +1,20 @@
 //! Core of conky-studio.
 //!
-//! - [`theme`]: discovery and identification of installed conky themes
-//! - [`theme_config`]: reading a theme's settings (without running it)
-//! - [`backend`]: graphical environment detection (X11, Wayland layer-shell, XWayland/GNOME)
-//! - [`process`]: starting / stopping / tracking conky instances
-//! - [`settings`]: persistent settings of each widget
-//! - [`convert`]: conversion of 1.9 configs to the Lua syntax
-//! - [`import`]: secure theme import (archives, folders, files)
-//! - [`manager`]: high-level operations (start / update / stop / restore)
-//! - [`autostart`]: restarting the widgets when the session opens
-//! - [`glass`]: the blurred wallpaper behind the frosted blocks
-//! - [`variables`]: conky variables and system information to insert in texts
+//! The modules, from the bottom up. None depends, even indirectly, on one that
+//! uses it (checked by `tests/modules.rs`).
+//!
+//! - Basics: [`i18n`], [`error`], `files` (safe writing), [`config`] (text of a
+//!   conky config), [`geometry`] (screens and X windows), [`machine`] (what the
+//!   computer offers)
+//! - Themes: [`theme`] (discovery), [`runtime`] (temporary files), [`backend`]
+//!   (X11, layer-shell, XWayland/GNOME), [`theme_config`] (reading the settings of a
+//!   theme without running it), [`settings`], [`paths`], [`convert`] (from 1.9)
+//! - Layouts: [`variables`], [`blocks`] (catalog of elements), [`style`], [`layout`],
+//!   [`looks`], [`text_import`] (from a `conky.text`), [`templates`]
+//! - Widgets: [`instances`] (running conkys), [`window`] (their windows), [`glass`]
+//!   (blurred wallpaper), [`process`] (starting conky), [`autostart`]
+//! - Operations: [`import`], [`history`], [`preview`], [`editor`] (a theme being
+//!   edited), [`manager`] (start, update, stop, restore)
 
 // A library does not write to the console and does not panic on `unwrap`:
 // errors and warnings go back to the caller.
@@ -20,20 +24,26 @@
 pub mod autostart;
 pub mod backend;
 pub mod blocks;
+pub mod config;
 pub mod convert;
 pub mod editor;
 pub mod error;
+pub(crate) mod files;
 pub(crate) mod font_metrics;
 pub mod geometry;
 pub mod glass;
 pub mod history;
 pub mod i18n;
 pub mod import;
+pub mod instances;
 pub mod layout;
+pub mod looks;
+pub mod machine;
 pub mod manager;
 pub mod paths;
 pub mod preview;
 pub mod process;
+pub mod runtime;
 pub mod settings;
 pub mod style;
 pub mod templates;
@@ -41,5 +51,6 @@ pub mod text_import;
 pub mod theme;
 pub mod theme_config;
 pub mod variables;
+pub mod window;
 
 pub use error::{Error, Result};

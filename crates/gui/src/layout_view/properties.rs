@@ -2,7 +2,7 @@
 //! styles and looks, adding blocks and elements.
 
 use super::*;
-use conky_studio_core::glass;
+use conky_studio_core::looks;
 
 impl LayoutView {
     pub(super) fn convert_group(convert: Rc<dyn Fn()>) -> adw::PreferencesGroup {
@@ -332,8 +332,8 @@ impl LayoutView {
                     },
                 ));
             };
-            slider(tr!("Blur"), glass::MAX_BLUR, "px", p.blur, |p, v| p.blur = v);
-            slider(tr!("Saturation"), glass::MAX_SATURATION, "%", p.saturation, |p, v| {
+            slider(tr!("Blur"), style::MAX_BLUR, "px", p.blur, |p, v| p.blur = v);
+            slider(tr!("Saturation"), style::MAX_SATURATION, "%", p.saturation, |p, v| {
                 p.saturation = v
             });
         }
@@ -593,9 +593,9 @@ impl LayoutView {
         title: String,
         subtitle: String,
         button: String,
-        apply: impl Fn(&style::Look) + 'static,
+        apply: impl Fn(&looks::Look) + 'static,
     ) -> adw::ActionRow {
-        let looks = style::looks();
+        let looks = looks::looks();
         let names: Vec<&str> = looks.iter().map(|l| l.name.as_str()).collect();
         let dropdown = gtk::DropDown::from_strings(&names);
         dropdown.set_valign(gtk::Align::Center);

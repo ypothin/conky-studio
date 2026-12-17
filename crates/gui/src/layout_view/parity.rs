@@ -9,6 +9,7 @@
 use super::*;
 use conky_studio_core::geometry::Rect;
 use conky_studio_core::glass::{self, Shot};
+use conky_studio_core::looks;
 use gtk::gdk_pixbuf::Pixbuf;
 use mlua::{AnyUserData, Lua, Table, UserData};
 use std::collections::HashMap;
@@ -489,7 +490,7 @@ fn every_block_effect_and_look() {
             w: l.width,
             h: l.height,
         };
-        let shots: Vec<Shot> = glass::frosts(l)
+        let shots: Vec<Shot> = layout::frosts(l)
             .into_iter()
             .map(|frost| {
                 let path = dir.path().join(format!("{}-{}.png", frost.blur, frost.saturation));
@@ -518,7 +519,7 @@ fn every_block_effect_and_look() {
             check(format!("{effect:?} shadow {shadow} gradient {gradient}"), &l);
         }
     }
-    for look in style::looks() {
+    for look in looks::looks() {
         let mut l = alone(element(clock), &catalog);
         look.apply_to_panel(&mut l.panels[0]);
         look.apply_to_element(&mut l.panels[0].elements[0]);

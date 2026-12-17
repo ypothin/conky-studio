@@ -13,7 +13,8 @@ use std::time::Duration;
 
 use adw::prelude::*;
 use conky_studio_core::blocks::{self, Block};
-use conky_studio_core::editor::{self, ConfigValue, Session};
+use conky_studio_core::config::{self, ConfigValue};
+use conky_studio_core::editor::{self, Session};
 use conky_studio_core::layout::{self, Layout};
 use conky_studio_core::text_import;
 use conky_studio_core::theme::Theme;
@@ -301,7 +302,7 @@ fn build(
     let initial_layout = session.saved_layout.clone().unwrap_or_else(|| {
         let src = initial.as_deref().unwrap_or(&session.saved);
         let size = |key: &str, default: u32| {
-            editor::config_value(src, key)
+            config::config_value(src, key)
                 .and_then(|v| v.as_num())
                 .filter(|v| *v >= 50.0)
                 .map_or(default, |v| v as u32)
@@ -483,7 +484,7 @@ fn build(
         && !text_import::has_text(&source)
         && ["lua_draw_hook_pre", "lua_draw_hook_post"]
             .iter()
-            .any(|key| editor::config_value(&source, key).is_some())
+            .any(|key| config::config_value(&source, key).is_some())
     {
         stack.set_visible_child_name("settings");
     }
@@ -1044,7 +1045,7 @@ impl Editor {
 
     /// Rewrites a setting in the code (`None`: back to conky's default).
     fn set_value(self: &Rc<Self>, key: &str, lua: Option<String>) {
-        match editor::set_config(&self.text(), key, lua.as_deref()) {
+        match config::set_config(&self.text(), key, lua.as_deref()) {
             Ok(new) => {
                 // A single undo step (Ctrl+Z) per change.
                 self.buffer.begin_user_action();
@@ -1059,7 +1060,7 @@ impl Editor {
         for group in self.groups.borrow_mut().drain(..) {
             self.settings_page.remove(&group);
         }
-        let Some(entries) = editor::config_entries(&self.text()) else {
+        let Some(entries) = config::config_entries(&self.text()) else {
             let group = adw::PreferencesGroup::builder()
                 .title(tr!("Settings unavailable"))
                 .description(tr!(
@@ -1188,7 +1189,7 @@ impl Editor {
                     let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
                     let hex = format!("#{:02x}{:02x}{:02x}", byte(c.red()), byte(c.green()), byte(c.blue()));
                     if let Some(ed) = weak.upgrade() {
-                        ed.set_value(key, Some(editor::lua_string(&hex)));
+                        ed.set_value(key, Some(config::lua_string(&hex)));
                         reset_btn.set_visible(true);
                     }
                 });
@@ -1203,7 +1204,7 @@ impl Editor {
                     .and_then(ConfigValue::as_str)
                     .unwrap_or("DejaVu Sans Mono:size=10")
                     .to_owned();
-                let (family, size, bold, italic) = editor::parse_font(&current);
+                let (family, size, bold, italic) = config::parse_font(&current);
                 let mut desc = pango::FontDescription::new();
                 desc.set_family(&family);
                 desc.set_size((size.unwrap_or(10.0) * f64::from(pango::SCALE)) as i32);
@@ -1221,14 +1222,14 @@ impl Editor {
                     let Some(desc) = button.font_desc() else { return };
                     let family = desc.family().map(|f| f.to_string()).unwrap_or_default();
                     let size = f64::from(desc.size()) / f64::from(pango::SCALE);
-                    let font = editor::format_font(
+                    let font = config::format_font(
                         &family,
                         (size > 0.0).then_some(size),
                         desc.weight() >= pango::Weight::Bold,
                         matches!(desc.style(), pango::Style::Italic | pango::Style::Oblique),
                     );
                     if let Some(ed) = weak.upgrade() {
-                        ed.set_value(key, Some(editor::lua_string(&font)));
+                        ed.set_value(key, Some(config::lua_string(&font)));
                         reset_btn.set_visible(true);
                     }
                 });

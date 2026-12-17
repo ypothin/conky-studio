@@ -8,7 +8,6 @@
 
 mod basic;
 mod clock;
-mod detect;
 mod gauges;
 mod item;
 mod options;
@@ -18,7 +17,6 @@ mod weather;
 
 use std::collections::HashMap;
 
-pub use detect::{batteries, cpu_sensor, mount_points, network_interfaces};
 pub use item::{Calendar, Dial, Gauge, Item, Ring, Track, Weather};
 pub use sample::sample_text;
 pub use weather::{weather_kind, weather_kinds};

@@ -6,8 +6,10 @@ use std::fs;
 use crate::blocks::{self, Block, OptValue};
 use crate::import;
 use crate::layout::{self, Layout, Panel, Placed};
+use crate::looks;
+use crate::machine;
 use crate::settings::Settings;
-use crate::style;
+use crate::theme;
 use crate::theme::{ConfigFormat, Theme};
 use crate::{Error, Result, tr};
 
@@ -62,7 +64,7 @@ conky.text = [[]]
 
 struct Builder<'a> {
     catalog: &'a [Block],
-    look: style::Look,
+    look: looks::Look,
 }
 
 impl Builder<'_> {
@@ -99,11 +101,11 @@ impl Builder<'_> {
     }
 }
 
-fn look(id: &str) -> style::Look {
-    style::looks()
+fn look(id: &str) -> looks::Look {
+    looks::looks()
         .into_iter()
         .find(|l| l.id == id)
-        .unwrap_or_else(|| style::looks().remove(0))
+        .unwrap_or_else(|| looks::looks().remove(0))
 }
 
 fn text(s: String) -> OptValue {
@@ -217,7 +219,7 @@ pub fn layout_for(template: &str, catalog: &[Block]) -> Layout {
             };
             let d = 120;
             let mut sources = vec!["cpu", "mem", "swap"];
-            let temp = blocks::cpu_sensor().map(|s| format!("temp:{s}"));
+            let temp = machine::cpu_sensor().map(|s| format!("temp:{s}"));
             if let Some(t) = &temp {
                 sources.push(t);
             }
@@ -286,7 +288,7 @@ pub(crate) fn create(name: &str, template: &str) -> Result<Theme> {
     if name.is_empty() || name.contains('/') || name.starts_with('.') {
         return Err(Error::InvalidName(name.to_owned()));
     }
-    let root = import::themes_root()?;
+    let root = theme::themes_root()?;
     fs::create_dir_all(&root)?;
     let (dir, dir_name) = import::unique_dest(&root, name);
     fs::create_dir(&dir)?;
@@ -332,7 +334,7 @@ mod tests {
             assert!(!l.is_empty(), "{t}");
             assert!(l.constrain(&catalog).is_empty(), "{t} overflows");
             let lua = layout::render_lua(&l, &catalog);
-            assert!(crate::editor::check_syntax(&lua).is_ok());
+            assert!(crate::config::check_syntax(&lua).is_ok());
         }
     }
 
@@ -340,7 +342,7 @@ mod tests {
     fn base_config_attaches() {
         let mut l = layout_for("cards", &blocks::catalog());
         let out = layout::attach(BASE, &mut l, "x.conf.layout.lua").unwrap();
-        assert!(crate::editor::check_syntax(&out).is_ok());
+        assert!(crate::config::check_syntax(&out).is_ok());
         assert!(out.contains("lua_draw_hook_post"));
     }
 }

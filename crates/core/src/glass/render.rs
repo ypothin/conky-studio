@@ -2,7 +2,7 @@
 
 use crate::geometry::Image;
 
-use super::Frost;
+use crate::style::Frost;
 
 /// Reduction of the image before a blur: what the blur removes does not need
 /// to be computed, stored, nor drawn.

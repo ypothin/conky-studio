@@ -1,9 +1,6 @@
 //! Screens and actual widget positions, read from the X server (X11 or
 //! XWayland), for the placement preview. Without an X server, everything is empty.
 
-use crate::process;
-use crate::theme::Theme;
-
 /// Rectangle in X pixels, absolute coordinates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rect {
@@ -269,6 +266,16 @@ pub fn work_areas() -> Vec<Rect> {
     imp::work_areas()
 }
 
+/// Content of a window.
+pub(crate) fn capture(window: u32) -> Option<Image> {
+    imp::capture(window)
+}
+
+/// Position and size of a window.
+pub(crate) fn window_rect(window: u32) -> Option<Rect> {
+    imp::window_rect(window)
+}
+
 /// Waits until a window manager handles the X windows (EWMH, at most
 /// `timeout`; at once in an open session). Keep the result until the
 /// widget's window is created.
@@ -277,29 +284,6 @@ pub fn work_areas() -> Vec<Rect> {
 /// window exists before Mutter manages the X windows, and is never shown.
 pub fn wait_for_window_manager(timeout: std::time::Duration) -> Option<imp::Session> {
     imp::wait_for_window_manager(timeout)
-}
-
-/// Current window of a theme's widget, from its log.
-pub fn widget_window(theme: &Theme) -> Option<u32> {
-    let log = std::fs::read_to_string(process::log_path(theme)).ok()?;
-    window_id_from_log(&log)
-}
-
-/// Captures the content of a running theme's widget.
-pub fn capture_widget(theme: &Theme) -> Option<Image> {
-    if !process::is_running(theme) {
-        return None;
-    }
-    imp::capture(widget_window(theme)?)
-}
-
-/// Current position and size of a theme's widget, if it is running.
-pub fn widget_rect(theme: &Theme) -> Option<Rect> {
-    if !process::is_running(theme) {
-        return None;
-    }
-    let log = std::fs::read_to_string(process::log_path(theme)).ok()?;
-    imp::window_rect(window_id_from_log(&log)?)
 }
 
 #[cfg(test)]

@@ -1,9 +1,9 @@
 //! Ring gauges, and the calendar dial with its small gauges.
 
-use super::detect::*;
 use super::item::*;
 use super::options::*;
 use super::{Block, BlockOption, OptKind, OptValue, Values};
+use crate::machine::*;
 use crate::tr;
 
 /// Source of a gauge: (expression, maximum, label, center text, sample).

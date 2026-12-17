@@ -1,7 +1,7 @@
 //! Discovery of installed conky themes.
 
-use std::fs;
 use std::path::{Path, PathBuf};
+use std::{fs, io};
 
 use walkdir::WalkDir;
 
@@ -57,6 +57,13 @@ impl Theme {
             .is_some_and(|n| n.as_encoded_bytes().starts_with(b"."));
         hidden || is_shared(self.dir(), &shared_dirs())
     }
+}
+
+/// Folder of imported themes.
+pub fn themes_root() -> Result<PathBuf> {
+    dirs::data_dir()
+        .map(|d| d.join("conky-studio").join("themes"))
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "data directory not found").into())
 }
 
 /// Locations to search for themes, by priority.

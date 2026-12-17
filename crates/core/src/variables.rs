@@ -8,7 +8,7 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-use crate::blocks::{batteries, cpu_sensor, mount_points, network_interfaces};
+use crate::machine::{batteries, cpu_sensor, mount_points, network_interfaces};
 use crate::tr;
 
 /// A variable to insert in a text.

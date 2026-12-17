@@ -85,10 +85,10 @@ pub fn cpu_sensor() -> Option<String> {
         .map(|k| (*k).to_owned())
 }
 
-pub(super) fn cpu_count() -> i64 {
+pub(crate) fn cpu_count() -> i64 {
     std::thread::available_parallelism().map_or(4, |n| n.get() as i64)
 }
 
-pub(super) fn has(path: &str) -> bool {
+pub(crate) fn has(path: &str) -> bool {
     Path::new(path).exists()
 }
