@@ -4,7 +4,7 @@
 %global app_id io.github.conky_studio.ConkyStudio
 
 Name:           conky-studio
-Version:        0.3.0
+Version:        0.4.0
 Release:        1%{?dist}
 Summary:        Conky widget manager and theme editor
 
@@ -82,6 +82,11 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{app_id}.desktop
 %{_datadir}/icons/hicolor/symbolic/apps/%{app_id}-symbolic.svg
 
 %changelog
+* Thu Dec 17 2026 potpot - 0.4.0-1
+- Editor in the main window, opened by a click on the image of a theme
+- Layers tab: select, hide, lock, rename and reorder blocks and elements
+- Widgets started at login are visible again on GNOME, configurable delay
+
 * Thu Dec 17 2026 potpot - 0.3.0-1
 - Calendar dial and weather elements, rings face for the analog clock
 - Gallery of themes, element palette, center guides, copy and paste
