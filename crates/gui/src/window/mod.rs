@@ -7,6 +7,7 @@
 
 mod details;
 mod dialogs;
+mod splash;
 mod theme_card;
 mod thumbnails;
 
@@ -18,6 +19,7 @@ use std::time::Duration;
 use adw::prelude::*;
 use conky_studio_core::autostart;
 use conky_studio_core::backend::{self, Alignment, Backend, Layer};
+use conky_studio_core::editor;
 use conky_studio_core::history;
 use conky_studio_core::import::{self, ImportReport};
 use conky_studio_core::instances;
@@ -117,9 +119,73 @@ fn monitor_count() -> u32 {
         .max(1)
 }
 
+/// Opens the window on the launch screen, loads the themes and their
+/// previews in a thread, then shows the gallery.
 pub fn build(app: &adw::Application) {
-    let backend = backend::detect().backend;
+    let splash = splash::Splash::new();
+    let pages = gtk::Stack::builder()
+        .transition_type(gtk::StackTransitionType::Crossfade)
+        .transition_duration(450)
+        .build();
+    pages.add_named(&splash.root, Some("splash"));
+    let window = adw::ApplicationWindow::builder()
+        .application(app)
+        .title("conky studio")
+        .default_width(1200)
+        .default_height(800)
+        .content(&pages)
+        .build();
+    window.present();
+    #[cfg(debug_assertions)]
+    if crate::screenshot::folder().is_some() {
+        for (ms, name) in [
+            (350, "splash-1"),
+            (1200, "splash-2"),
+            (2600, "splash-3"),
+            (3600, "splash-4"),
+        ] {
+            let root = splash.root.clone();
+            glib::timeout_add_local_once(Duration::from_millis(ms), move || crate::screenshot::save(&root, name));
+        }
+    }
 
+    splash.step(0.3, &tr!("Detecting the display…"));
+    let started = splash.clone();
+    glib::timeout_add_local_once(Duration::from_millis(250), move || {
+        started.step(0.75, &tr!("Loading the themes and their previews…"));
+    });
+    spawn(
+        || {
+            let backend = backend::detect().backend;
+            // Draws the missing previews here, out of the main thread: the
+            // gallery then finds them ready.
+            let catalog = conky_studio_core::blocks::catalog();
+            for t in theme::discover() {
+                thumbnails::draw_preview(&t, &catalog);
+            }
+            backend
+        },
+        move |backend| {
+            splash.step(0.9, &tr!("Preparing the gallery…"));
+            // Lets the bar move before the gallery is built.
+            glib::timeout_add_local_once(Duration::from_millis(120), move || {
+                let ui = gallery(&window, backend);
+                pages.add_named(&ui.nav, Some("main"));
+                let splash_page = splash.root.clone();
+                splash.finish(move || {
+                    pages.set_visible_child_name("main");
+                    glib::timeout_add_local_once(Duration::from_millis(600), move || {
+                        pages.remove(&splash_page);
+                    });
+                    after_shown(&ui);
+                });
+            });
+        },
+    );
+}
+
+/// The gallery of themes, in `window`.
+fn gallery(window: &adw::ApplicationWindow, backend: Backend) -> Rc<Ui> {
     let menu = gio::Menu::new();
     menu.append(Some(&tr!("Refresh the list")), Some("win.refresh"));
     menu.append(Some(&tr!("Restart enabled widgets")), Some("win.restore"));
@@ -217,13 +283,6 @@ pub fn build(app: &adw::Application) {
     // The editor opens as a page above the gallery, in the same window.
     let nav = adw::NavigationView::new();
     nav.add(&adw::NavigationPage::new(&toolbar, "conky studio"));
-    let window = adw::ApplicationWindow::builder()
-        .application(app)
-        .title("conky studio")
-        .default_width(1200)
-        .default_height(800)
-        .content(&nav)
-        .build();
 
     let ui = Rc::new(Ui {
         window: window.clone(),
@@ -321,9 +380,11 @@ pub fn build(app: &adw::Application) {
     window.connect_destroy(move |_| {
         keep_alive.borrow_mut().take();
     });
+    ui
+}
 
-    window.present();
-
+/// Once the gallery is on screen.
+fn after_shown(ui: &Rc<Ui>) {
     #[cfg(debug_assertions)]
     if crate::screenshot::folder().is_some() {
         let ui = ui.clone();
@@ -360,6 +421,8 @@ pub fn build(app: &adw::Application) {
             }),
         ]);
     }
+    #[cfg(not(debug_assertions))]
+    let _ = ui;
 }
 
 fn add_actions(ui: &Rc<Ui>) {
@@ -367,8 +430,17 @@ fn add_actions(ui: &Rc<Ui>) {
         .activate(|window: &adw::ApplicationWindow, _, _| {
             adw::AboutDialog::builder()
                 .application_name("conky studio")
+                .application_icon("io.github.conky_studio.ConkyStudio")
                 .version(env!("CARGO_PKG_VERSION"))
-                .comments(tr!("Conky theme manager for X11, Wayland and GNOME"))
+                .comments(tr!(
+                    "Design, place and start your Conky widgets, on X11, Wayland and GNOME"
+                ))
+                .developer_name("potpot")
+                .website("https://github.com/ypothin/conky-studio")
+                .issue_url("https://github.com/ypothin/conky-studio/issues")
+                .support_url("https://github.com/ypothin/conky-studio/wiki")
+                // TRANSLATORS: your name, to be credited in the About window
+                .translator_credits(tr!("translator-credits"))
                 .license_type(gtk::License::Gpl30)
                 .build()
                 .present(Some(window));

@@ -14,6 +14,7 @@ use walkdir::WalkDir;
 
 use crate::layout;
 use crate::theme::Theme;
+use crate::tr;
 use crate::{Error, Result};
 
 /// Number of versions kept per theme.
@@ -36,7 +37,7 @@ pub struct Version {
 fn history_root() -> Result<PathBuf> {
     dirs::data_dir()
         .map(|d| d.join("conky-studio").join("history"))
-        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "data directory not found").into())
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, tr!("data folder not found")).into())
 }
 
 /// Stable key of a config path (64-bit FNV-1a), plus its readable name.

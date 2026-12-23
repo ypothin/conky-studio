@@ -37,7 +37,10 @@ local midnight = real.time({ year = 2026, month = 12, day = 12, hour = 0 })
 os.time = function(t) return t and real.time(t) or now end
 os.date = function(f, t) return real.date(f, t or now) end
 os.execute = function(c) error('command: ' .. c) end
-io.popen = function(c) error('command: ' .. c) end
+io.popen = function(c)
+  if c == DF_COMMAND then return { lines = function() return DF:gmatch('[^\n]+') end, close = function() end } end
+  error('command: ' .. c)
+end
 os.getenv = function(n)
   if n == 'XDG_CACHE_HOME' then return '/cache' end
   if n == 'CONKY_STUDIO_GLASS' then return GLASS end
@@ -285,6 +288,8 @@ fn draw_lua(layout: &Layout, catalog: &[Block], glass_state: Option<&Path>) -> V
     g.set("CODES", PREVIEW_DAYS.map(|d| code(d.0)).to_vec()).unwrap();
     g.set("MAX", PREVIEW_DAYS.map(|d| d.1).to_vec()).unwrap();
     g.set("MIN", PREVIEW_DAYS.map(|d| d.2).to_vec()).unwrap();
+    g.set("DF_COMMAND", blocks::DF_COMMAND).unwrap();
+    g.set("DF", blocks::SAMPLE_DF).unwrap();
     lua.load(WORLD).exec().unwrap();
 
     let map = samples(layout, catalog);

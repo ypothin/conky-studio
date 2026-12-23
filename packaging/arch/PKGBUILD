@@ -1,14 +1,15 @@
+# Maintainer: potpot <4696293+ypothin@users.noreply.github.com>
 # Arch Linux package for conky-studio.
-# Local build: ../build-arch.sh (prepares the source archive here).
-# For the AUR: fill in url, point source to the published archive of the
-# release (and replace 'SKIP' with its sha256 sum, using updpkgsums).
+# Local build: ../build-arch.sh (prepares the source archive here: makepkg then
+# does not download it). ../build-aur.sh fills in the checksum to publish it on
+# the AUR.
 
 pkgname=conky-studio
 pkgver=0.5.0
 pkgrel=1
 pkgdesc='Conky widget manager and theme editor'
 arch=('x86_64' 'aarch64')
-url=''
+url='https://github.com/ypothin/conky-studio'
 license=('GPL-3.0-or-later')
 # conky and fontconfig (fc-match, fc-list) are run at runtime: namcap does not
 # see them, but they are required.
@@ -18,7 +19,7 @@ makedepends=('cargo' 'gettext')
 optdepends=('iw: name of the Wi-Fi network in the network elements'
             'curl: weather element')
 options=('!lto' '!debug')
-source=("$pkgname-$pkgver.tar.gz")
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('SKIP')
 
 _app_id=io.github.conky_studio.ConkyStudio
@@ -55,6 +56,7 @@ package() {
   install -Dm644 "data/icons/hicolor/symbolic/apps/$_app_id-symbolic.svg" -t "$pkgdir/usr/share/icons/hicolor/symbolic/apps/"
   install -dm755 "$pkgdir/usr/share/applications"
   sed 's|@BINDIR@|/usr/bin|g' "data/$_app_id.desktop.in" > "$pkgdir/usr/share/applications/$_app_id.desktop"
+  install -Dm644 "data/$_app_id.metainfo.xml" -t "$pkgdir/usr/share/metainfo/"
   cp -a locale "$pkgdir/usr/share/"
   install -Dm644 README.md -t "$pkgdir/usr/share/doc/$pkgname/"
   install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"

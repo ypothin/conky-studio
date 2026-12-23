@@ -92,8 +92,9 @@ end
 local function draw_text(cr, b, it)
   local x, y = b.x, b.y + it.y
   font(cr, b, it.s, it.bold)
+  -- "raw": texts read by the script itself (names of disks…), never given to conky.
   local label = it.label
-  if label:find('${', 1, true) then label = parse(label) or '' end
+  if not it.raw and label:find('${', 1, true) then label = parse(label) or '' end
   local label_w = 0
   if label ~= '' then
     rgba(cr, b.lc)
@@ -114,7 +115,7 @@ local function draw_text(cr, b, it)
   if it.value ~= '' then
     -- Value alone (free text): bold if asked, aligned according to "an".
     font(cr, b, it.s, label == '' and it.bold)
-    local v = parse(it.value) or ''
+    local v = it.raw and it.value or parse(it.value) or ''
     local vx = x
     if label == '' and (it.an or 0) > 0 then
       vx = x + (b.w - text_width(cr, v)) * it.an
@@ -196,7 +197,7 @@ local function gloss(cr, x, y, w, h, r, strength)
 end
 
 local function draw_bar(cr, b, it)
-  local pct = math.max(0, math.min(100, number(it.value)))
+  local pct = math.max(0, math.min(100, it.pct or number(it.value)))
   local x, y, w, h = b.x, b.y + it.y, b.w, it.h
   local c = level_colour(b, pct)
   if b.bs == 'segments' then
@@ -1416,7 +1417,90 @@ local function draw_weather(cr, b, it)
   end)
 end
 
-local draw = { text = draw_text, bar = draw_bar, graph = draw_graph, rule = draw_rule, ring = draw_ring, image = draw_image, dial = draw_dial, calendar = draw_calendar, weather = draw_weather }
+-- Mounted disks, read from df every 5 s (crates/core/src/blocks/drives.rs has
+-- the same rules): an external drive appears as soon as it is mounted.
+local drive_list, drives_at = {}, -100
+local skipped = { '/boot', '/efi', '/snap/', '/var/lib/' }
+
+local function drives()
+  local now = os.time()
+  if now - drives_at < 5 then return drive_list end
+  drives_at = now
+  local list, seen = {}, {}
+  local f = io.popen('LC_ALL=C timeout 2 df -P -k -l 2>/dev/null')
+  if f then
+    for line in f:lines() do
+      local dev, size, used, pct, mount =
+        line:match('^(%S+)%s+(%d+)%s+(%d+)%s+%d+%s+(%d+)%%%s*(.-)%s*$')
+      if dev then
+        mount = mount:gsub('\\040', ' ')
+        local ok = dev:find('^/dev/') and not dev:find('^/dev/loop') and not dev:find('^/dev/zram')
+          and tonumber(size) > 0 and not seen[dev]
+        for _, s in ipairs(skipped) do
+          if mount:sub(1, #s) == s then ok = false end
+        end
+        if ok then
+          seen[dev] = true
+          local ext = false
+          for _, s in ipairs({ '/run/media/', '/media/', '/mnt/' }) do
+            if mount:sub(1, #s) == s then ext = true end
+          end
+          list[#list + 1] = { mount = mount, used = tonumber(used), size = tonumber(size),
+            pct = tonumber(pct), ext = ext }
+        end
+      end
+    end
+    f:close()
+  end
+  drive_list = list
+  return list
+end
+
+local units = { 'KiB', 'MiB', 'GiB', 'TiB', 'PiB' }
+
+-- Size in KiB, written as conky does: "500GiB", "7.5GiB".
+local function size_text(kib)
+  local v, u = kib, 1
+  while v >= 1024 and u < #units do
+    v, u = v / 1024, u + 1
+  end
+  if v < 10 then
+    local t = math.floor(v * 10 + 0.5)
+    return string.format('%d.%d%s', math.floor(t / 10), t % 10, units[u])
+  end
+  return string.format('%d%s', math.floor(v + 0.5), units[u])
+end
+
+local function draw_drives(cr, b, it)
+  local shown = {}
+  for _, d in ipairs(drives()) do
+    if (d.ext or not it.ext) and #shown < it.rows then shown[#shown + 1] = d end
+  end
+  if #shown == 0 then
+    draw_text(cr, b, { y = it.y + it.s, s = it.s, bold = false, label = it.none, value = '', raw = true })
+    return
+  end
+  for i, d in ipairs(shown) do
+    local top = it.y + (i - 1) * it.rh
+    local name = d.mount:gsub('/+$', ''):match('([^/]+)$') or it.sys
+    local tb = b
+    if it.mark and d.ext then
+      -- Dot of the accent colour, the name after it.
+      local shift = math.floor(it.s * 0.7 + 0.5)
+      rgba(cr, b.ac)
+      cairo_arc(cr, b.x + it.s * 0.25, b.y + top + it.s * 0.65, it.s * 0.22, 0, 2 * math.pi)
+      cairo_fill(cr)
+      tb = setmetatable({ x = b.x + shift, w = b.w - shift }, { __index = b })
+    end
+    draw_text(cr, tb, { y = top + it.s, s = it.s, bold = false, label = name, raw = true,
+      value = size_text(d.used) .. ' / ' .. size_text(d.size), an = 0 })
+    if it.bars then
+      draw_bar(cr, b, { y = top + it.s * 1.55, h = it.bh, pct = d.pct })
+    end
+  end
+end
+
+local draw = { drives = draw_drives, text = draw_text, bar = draw_bar, graph = draw_graph, rule = draw_rule, ring = draw_ring, image = draw_image, dial = draw_dial, calendar = draw_calendar, weather = draw_weather }
 
 -- Drawing function of a theme ("ring_stats" or "conky_ring_stats").
 local function call_hook(name)

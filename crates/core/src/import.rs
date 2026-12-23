@@ -27,6 +27,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use walkdir::WalkDir;
 
 use crate::theme::{self, IMPORT_TMP_PREFIX, Theme};
+use crate::tr;
 use crate::{Error, Result};
 
 /// Maximum decompressed size of a theme.
@@ -514,7 +515,7 @@ fn fonts_dir(theme_name: &str) -> Result<PathBuf> {
     dirs::font_dir()
         .or_else(|| dirs::data_dir().map(|d| d.join("fonts")))
         .map(|d| d.join("conky-studio").join(theme_name))
-        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "fonts directory not found").into())
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, tr!("fonts folder not found")).into())
 }
 
 /// Maximum size of a font extracted from an archive.

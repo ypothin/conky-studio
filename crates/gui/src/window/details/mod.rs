@@ -6,6 +6,7 @@ mod repairs;
 
 use super::theme_card::display_name;
 use super::*;
+use placement::ScreenChoice;
 
 impl Ui {
     /// Settings and details of a theme, in a dialog: preview, display
@@ -76,12 +77,24 @@ impl Ui {
             .build();
         let weak = Rc::downgrade(self);
         let t = theme.clone();
+        let dropped = Rc::new(Cell::new(None));
+        let gaps = dropped.clone();
         screen_row.connect_selected_notify(move |combo| {
             let screen = combo.selected().checked_sub(1);
-            apply(&weak, &t, move |w| w.screen = screen);
+            let gaps = gaps.take();
+            apply(&weak, &t, move |w| {
+                w.screen = screen;
+                if let Some((x, y)) = gaps {
+                    (w.gap_x, w.gap_y) = (Some(x), Some(y));
+                }
+            });
         });
         display.add(&screen_row);
-        self.add_placement_rows(&display, &theme, &w, &cfg, legacy);
+        let screen = ScreenChoice {
+            row: screen_row,
+            dropped,
+        };
+        self.add_placement_rows(&display, &theme, &w, &cfg, legacy, &screen);
         page.add(&display);
 
         let theme_group = adw::PreferencesGroup::builder().title(tr!("Theme")).build();

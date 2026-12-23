@@ -2,7 +2,7 @@
 //! editor preview and the script of conky place everything at the same spots.
 
 use super::Placed;
-use crate::blocks::{Block, Calendar, Dial, Gauge, Item, Track, Weather};
+use crate::blocks::{Block, Calendar, Dial, Drives, Gauge, Item, Track, Weather};
 
 /// Positioned element, relative to the top-left corner of the block.
 #[derive(Debug, Clone, PartialEq)]
@@ -48,6 +48,18 @@ pub enum Drawn {
     Dial(DialGeometry),
     Calendar(CalendarGeometry),
     Weather(WeatherGeometry),
+    Drives(DrivesGeometry),
+}
+
+/// Placed list of disks. `y`: top; one row per disk: its line of text (size
+/// `s`), then its bar (`bar_h` high) if any.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DrivesGeometry {
+    pub y: f64,
+    pub s: f64,
+    pub row_h: f64,
+    pub bar_h: f64,
+    pub drives: Drives,
 }
 
 /// Placed weather card. `y`: top; sizes in pixels.
@@ -321,6 +333,28 @@ pub fn geometry(placed: &Placed, block: &Block) -> (Vec<Drawn>, f64) {
                     twelve,
                 }));
                 top += d;
+            }
+            Item::Drives(drives) => {
+                let bar_h = if drives.bars {
+                    if placed.style.bar_height > 0.0 {
+                        placed.style.bar_height
+                    } else {
+                        (s * 0.45).max(3.0)
+                    }
+                } else {
+                    0.0
+                };
+                // As a line, then a bar.
+                let row_h = s * 1.45 + if drives.bars { bar_h + s * 0.5 } else { 0.0 };
+                let height = row_h * f64::from(drives.rows);
+                out.push(Drawn::Drives(DrivesGeometry {
+                    y: top,
+                    s,
+                    row_h,
+                    bar_h,
+                    drives,
+                }));
+                top += height;
             }
             Item::Weather(weather) => {
                 let w = f64::from(placed.width).max(60.0);

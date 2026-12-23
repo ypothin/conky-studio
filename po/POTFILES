@@ -3,6 +3,7 @@ crates/core/src/autostart.rs
 crates/core/src/backend.rs
 crates/core/src/blocks/basic.rs
 crates/core/src/blocks/clock.rs
+crates/core/src/blocks/drives.rs
 crates/core/src/blocks/gauges.rs
 crates/core/src/blocks/item.rs
 crates/core/src/blocks/mod.rs
@@ -37,6 +38,7 @@ crates/core/src/looks.rs
 crates/core/src/machine.rs
 crates/core/src/manager.rs
 crates/core/src/paths.rs
+crates/core/src/placement.rs
 crates/core/src/preview.rs
 crates/core/src/process.rs
 crates/core/src/runtime.rs
@@ -74,6 +76,7 @@ crates/gui/src/layout_view/properties/mod.rs
 crates/gui/src/layout_view/properties/style.rs
 crates/gui/src/layout_view/render/calendar.rs
 crates/gui/src/layout_view/render/dial.rs
+crates/gui/src/layout_view/render/drives.rs
 crates/gui/src/layout_view/render/meters.rs
 crates/gui/src/layout_view/render/mod.rs
 crates/gui/src/layout_view/render/panel.rs
@@ -90,5 +93,6 @@ crates/gui/src/window/details/placement.rs
 crates/gui/src/window/details/repairs.rs
 crates/gui/src/window/dialogs.rs
 crates/gui/src/window/mod.rs
+crates/gui/src/window/splash.rs
 crates/gui/src/window/theme_card.rs
 crates/gui/src/window/thumbnails.rs

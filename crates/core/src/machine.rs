@@ -85,6 +85,47 @@ pub fn cpu_sensor() -> Option<String> {
         .map(|k| (*k).to_owned())
 }
 
+/// Graphics card whose usage can be read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Gpu {
+    /// Through `nvidia-smi` (conky's own NVIDIA support is often left out).
+    Nvidia,
+    /// AMD: usage file of the card, and its hwmon sensor.
+    Amd { busy: String },
+}
+
+pub fn gpu() -> Option<Gpu> {
+    if command_exists("nvidia-smi") && has("/proc/driver/nvidia") {
+        return Some(Gpu::Nvidia);
+    }
+    let mut cards: Vec<_> = fs::read_dir("/sys/class/drm")
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    cards.sort();
+    cards
+        .into_iter()
+        .map(|c| c.join("device/gpu_busy_percent"))
+        .find(|p| p.is_file())
+        .map(|p| Gpu::Amd {
+            busy: p.to_string_lossy().into_owned(),
+        })
+}
+
+/// Is this program in the PATH?
+pub fn command_exists(name: &str) -> bool {
+    std::env::var_os("PATH").is_some_and(|path| std::env::split_paths(&path).any(|d| d.join(name).is_file()))
+}
+
+/// Has the hwmon sensor of this name?
+pub fn has_sensor(name: &str) -> bool {
+    fs::read_dir("/sys/class/hwmon").is_ok_and(|d| {
+        d.flatten()
+            .any(|e| fs::read_to_string(e.path().join("name")).is_ok_and(|n| n.trim() == name))
+    })
+}
+
 pub(crate) fn cpu_count() -> i64 {
     std::thread::available_parallelism().map_or(4, |n| n.get() as i64)
 }

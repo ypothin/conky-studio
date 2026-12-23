@@ -19,6 +19,7 @@ use gio::prelude::*;
 use super::{Shot, ensure_dir, render};
 use crate::geometry::{Image, Rect};
 use crate::style::Frost;
+use crate::tr;
 use crate::{Error, Result};
 
 /// To change when the images are drawn differently: the old ones are replaced.
@@ -352,7 +353,7 @@ impl Painter {
 
     /// The wallpaper as seen on a screen, reduced by `reduction`.
     pub fn screen(&mut self, monitor: &Rect, reduction: u32) -> Result<Image> {
-        let failed = || Error::Preview("wallpaper: out of memory".into());
+        let failed = || Error::Preview(tr!("not enough memory for the wallpaper"));
         let k = reduction.max(1);
         let (w, h) = (monitor.w.div_ceil(k).max(1), monitor.h.div_ceil(k).max(1));
         let (mode, shading, colours) = (self.wallpaper.mode, self.wallpaper.shading, self.wallpaper.colours);

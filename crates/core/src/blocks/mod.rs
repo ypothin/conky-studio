@@ -1,4 +1,4 @@
-//! Catalog of elements: clock, processor, memory, disks, network… Each one has
+//! Catalog of elements: clock, processor, memory, disks and drives, network… Each one has
 //! options and generates its content, with conky variables. The choices offered
 //! (interfaces, disks, battery, sensor) are detected on the machine.
 //!
@@ -8,6 +8,7 @@
 
 mod basic;
 mod clock;
+mod drives;
 mod gauges;
 mod item;
 mod options;
@@ -17,7 +18,8 @@ mod weather;
 
 use std::collections::HashMap;
 
-pub use item::{Calendar, Dial, Gauge, Item, Ring, Track, Weather};
+pub use drives::{DF_COMMAND, Drive, SAMPLE_DF, drive_name, format_kib, parse_df};
+pub use item::{Calendar, Dial, Drives, Gauge, Item, Ring, Track, Weather};
 pub use sample::sample_text;
 pub use weather::{weather_kind, weather_kinds};
 
@@ -115,6 +117,7 @@ pub fn catalog() -> Vec<Block> {
         system::cores(),
         system::memory(),
         system::disk(),
+        drives::drives(),
     ];
     blocks.extend(system::network());
     blocks.extend(system::battery());

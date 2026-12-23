@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::backend::{Alignment, LaunchOptions, Layer};
+use crate::tr;
 use crate::{Error, Result};
 
 const CURRENT_VERSION: u32 = 1;
@@ -76,6 +77,11 @@ impl WidgetSettings {
             gap_y: self.gap_y,
             opacity: self.opacity,
         }
+    }
+
+    /// Has the user chosen a position or a transparency?
+    pub fn has_placement(&self) -> bool {
+        self.alignment.is_some() || self.gap_x.is_some() || self.gap_y.is_some() || self.opacity.is_some()
     }
 
     /// Goes back to the theme's position and transparency.
@@ -144,7 +150,7 @@ impl Settings {
 
     pub fn save(&self) -> Result<()> {
         let path = Self::default_path()
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "config directory not found"))?;
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, tr!("configuration folder not found")))?;
         self.save_to(&path)
     }
 

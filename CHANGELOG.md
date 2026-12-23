@@ -6,6 +6,31 @@ All notable changes to conky studio are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Save in the theme** writes the position and transparency you chose in the
+  theme itself, so that they go with it when you share it. The previous version
+  is kept in the history, and the screen is not written: it depends on the
+  computer. Also `conky-studio set <theme> --save-in-theme`.
+- **Disks and drives** element: the space used on each disk, and the external
+  drives (USB keys, external disks) as soon as they are plugged in, marked with
+  a dot. It can also show the external drives only.
+- **Move a widget to another screen with the mouse**: drop the blue rectangle
+  on it, in the settings of the theme.
+- **Launch screen**: the logo in a spinning ring and a progress bar, while the
+  themes load. The missing previews are now drawn in the background, so the
+  window no longer freezes at start.
+- More variables to insert: time in 11 cities of the world, keyboard locks,
+  workspace, sound volume, graphics card (NVIDIA or AMD, only when there is
+  one), memory cache and free memory, free space in %, IPv6 addresses, DNS
+  server, CPU frequency governor, threads.
+- AppStream description (`metainfo.xml`), installed with every package: software
+  centres show the description, screenshots and versions. The About window
+  links to the site, the wiki and the issues.
+
+### Changed
+- The menu entry describes conky studio as a widget editor, with more keywords.
+- Everything the command line writes is translated, its help and errors included.
+
 ### Fixed
 - Exporting a theme whose config is directly in a shared folder (the home
   folder, `~/.config/conky`, Downloads…) put every file of that folder in the

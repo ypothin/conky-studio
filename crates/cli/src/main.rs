@@ -25,6 +25,7 @@ const HELP_PREVIEW_REGENERATE: &str = n_!("Generate a new preview even if one ex
 const HELP_NEW: &str = n_!("Create a new theme from a template (empty, sidebar, cards, gauges)");
 const HELP_NEW_NAME: &str = n_!("Name of the new theme");
 const HELP_NEW_TEMPLATE: &str = n_!("Template: empty, sidebar, cards or gauges");
+const HELP_SAVE_IN_THEME: &str = n_!("Write the position and opacity in the theme itself, to share it with them");
 const HELP_HISTORY: &str = n_!("List the saved versions of a theme, or go back to one");
 const HELP_HISTORY_RESTORE: &str = n_!("Version to go back to (the current state is kept in the history)");
 const HELP_EXPORT: &str = n_!("Export a theme folder to a zip archive, ready to share");
@@ -96,6 +97,8 @@ enum Cmd {
         theme: String,
         #[command(flatten)]
         opts: WidgetArgs,
+        #[arg(long, conflicts_with = "reset_placement", help = HELP_SAVE_IN_THEME)]
+        save_in_theme: bool,
     },
     #[command(about = HELP_STOP_A_THEME_AND)]
     Stop {
@@ -363,6 +366,73 @@ const CLAP_TEXTS: [&str; 3] = [
     n_!("Print this message or the help of the given subcommand(s)"),
 ];
 
+/// Names of the values in the help (`<THEME>`, `--gap-x <PX>`…).
+const VALUE_NAMES: [&str; 12] = [
+    n_!("THEME"),
+    n_!("PATH"),
+    n_!("OUTPUT"),
+    n_!("NAME"),
+    n_!("TEMPLATE"),
+    n_!("RESTORE"),
+    n_!("FILE"),
+    n_!("METHOD"),
+    n_!("SECONDS"),
+    n_!("ALIGN"),
+    n_!("LAYER"),
+    n_!("COMMAND"),
+];
+
+/// A translated text that clap keeps for the whole process.
+fn leak(s: String) -> &'static str {
+    Box::leak(s.into_boxed_str())
+}
+
+/// Translates a value name, for those of [`VALUE_NAMES`].
+fn value_name(name: &str) -> String {
+    match VALUE_NAMES.iter().find(|n| **n == name) {
+        Some(n) => i18n::gettext(n),
+        None => name.to_owned(),
+    }
+}
+
+/// Translates the texts of an argument: help, value names, default and
+/// possible values (clap would write these two in English).
+fn localize_arg(arg: clap::Arg) -> clap::Arg {
+    let mut help = arg
+        .get_help()
+        .map(|h| i18n::gettext(&h.to_string()))
+        .unwrap_or_default();
+    let mut arg = arg;
+    if arg.get_action().takes_values() {
+        let names: Vec<String> = match arg.get_value_names() {
+            Some(names) => names.iter().map(|n| value_name(n)).collect(),
+            None => vec![value_name(&arg.get_id().as_str().to_uppercase())],
+        };
+        arg = arg.value_names(names.into_iter().map(leak));
+        let possible: Vec<String> = arg
+            .get_possible_values()
+            .iter()
+            .filter(|v| !v.is_hide_set())
+            .map(|v| v.get_name().to_owned())
+            .collect();
+        // Unless the help already names them all.
+        if !possible.is_empty() && !possible.iter().all(|v| help.contains(v.as_str())) {
+            help = tr!("{} [values: {}]", help, possible.join(", "));
+        }
+        arg = arg.hide_possible_values(true);
+        let defaults: Vec<String> = arg
+            .get_default_values()
+            .iter()
+            .map(|v| v.to_string_lossy().into_owned())
+            .collect();
+        if !defaults.is_empty() {
+            help = tr!("{} [default: {}]", help, defaults.join(", "));
+            arg = arg.hide_default_value(true);
+        }
+    }
+    if help.is_empty() { arg } else { arg.help(help) }
+}
+
 /// Translates the about and help texts of a command and its subcommands.
 fn localize(mut cmd: clap::Command) -> clap::Command {
     cmd.build();
@@ -370,15 +440,27 @@ fn localize(mut cmd: clap::Command) -> clap::Command {
     if let Some(about) = cmd.get_about().map(|a| a.to_string()) {
         cmd = cmd.about(i18n::gettext(&about));
     }
-    // clap wants a &'static str here: translated once, for the whole process.
-    static COMMANDS: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
-    let heading = *COMMANDS.get_or_init(|| Box::leak(tr!("Commands").into_boxed_str()));
+    // clap wants &'static str here: translated once, for the whole process.
+    static TEXTS: std::sync::OnceLock<(&'static str, &'static str, &'static str)> = std::sync::OnceLock::new();
+    let (heading, template, command) = *TEXTS.get_or_init(|| {
+        (
+            leak(tr!("Commands")),
+            leak(format!(
+                "{{before-help}}{{about-with-newline}}\n{} {{usage}}\n\n{{all-args}}{{after-help}}",
+                tr!("Usage:")
+            )),
+            leak(value_name("COMMAND")),
+        )
+    });
     cmd = cmd
         .subcommand_help_heading(heading)
-        .mut_args(|arg| match arg.get_help().map(|h| h.to_string()) {
-            Some(help) => arg.help(i18n::gettext(&help)),
-            None => arg,
-        });
+        .subcommand_value_name(command)
+        .help_template(template)
+        .mut_args(localize_arg);
+    // The usage line, with the translated names, and "[OPTIONS]" translated.
+    let usage = cmd.clone().render_usage().to_string();
+    let usage = usage.split_once(": ").map_or(usage.as_str(), |(_, u)| u);
+    cmd = cmd.override_usage(usage.replace("[OPTIONS]", &tr!("[OPTIONS]")));
     let names: Vec<String> = cmd.get_subcommands().map(|c| c.get_name().to_owned()).collect();
     for name in names {
         cmd = cmd.mut_subcommand(name, localize);
@@ -386,10 +468,74 @@ fn localize(mut cmd: clap::Command) -> clap::Command {
     cmd
 }
 
+/// A mistake on the command line, explained in the language of the user (clap
+/// only speaks English). Help and version go through clap.
+fn usage_error(e: &clap::Error) -> Option<String> {
+    use clap::error::{ContextKind, ContextValue, ErrorKind};
+    let get = |kind| match e.get(kind) {
+        Some(ContextValue::String(s)) => Some(s.clone()),
+        Some(ContextValue::Strings(v)) if !v.is_empty() => Some(v.join(", ")),
+        _ => None,
+    };
+    let arg = get(ContextKind::InvalidArg).unwrap_or_default();
+    let mut text = match e.kind() {
+        ErrorKind::InvalidSubcommand => {
+            tr!(
+                "unknown command “{}”",
+                get(ContextKind::InvalidSubcommand).unwrap_or_default()
+            )
+        }
+        ErrorKind::UnknownArgument => tr!("unknown option “{}”", arg),
+        ErrorKind::MissingRequiredArgument => tr!("missing: {}", arg),
+        ErrorKind::InvalidValue | ErrorKind::ValueValidation => tr!(
+            "invalid value “{}” for {}",
+            get(ContextKind::InvalidValue).unwrap_or_default(),
+            arg
+        ),
+        ErrorKind::ArgumentConflict => match get(ContextKind::PriorArg) {
+            Some(prior) => tr!("{} cannot be used with {}", arg, prior),
+            None => tr!("{} cannot be used twice", arg),
+        },
+        ErrorKind::TooManyValues => tr!("unexpected value for {}", arg),
+        ErrorKind::NoEquals => tr!("{} needs a value", arg),
+        _ => return None,
+    };
+    if let Some(valid) = get(ContextKind::ValidValue) {
+        text.push_str(&format!("\n  {}", tr!("possible values: {}", valid)));
+    }
+    if let Some(s) = get(ContextKind::SuggestedSubcommand).or_else(|| get(ContextKind::SuggestedArg)) {
+        text.push_str(&format!("\n  {}", tr!("did you mean: {}?", s)));
+    }
+    Some(tr!("Error: {}", text))
+}
+
 fn main() -> std::process::ExitCode {
     i18n::init();
     process::default_sigpipe();
-    let matches = localize(Cli::command()).get_matches();
+    let mut cmd = localize(Cli::command());
+    let matches = match cmd.try_get_matches_from_mut(std::env::args_os()) {
+        Ok(m) => m,
+        Err(e) => match usage_error(&e) {
+            Some(text) => {
+                // The command concerned, for its help.
+                let words: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with('-')).collect();
+                let mut path = vec!["conky-studio".to_owned()];
+                let mut c = &cmd;
+                for w in &words {
+                    match c.find_subcommand(w) {
+                        Some(sub) => {
+                            path.push(w.clone());
+                            c = sub;
+                        }
+                        None => break,
+                    }
+                }
+                eprintln!("{text}\n\n{}", tr!("More information: {} --help", path.join(" ")));
+                return std::process::ExitCode::from(2);
+            }
+            None => e.exit(),
+        },
+    };
     let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|e| e.exit());
     match run(cli.cmd) {
         Ok(()) => std::process::ExitCode::SUCCESS,
@@ -405,7 +551,11 @@ fn run(cmd: Cmd) -> Result<()> {
         Cmd::Detect => detect(),
         Cmd::List => list(),
         Cmd::Start { theme, opts } => start(&theme, &opts),
-        Cmd::Set { theme, opts } => set(&theme, &opts),
+        Cmd::Set {
+            theme,
+            opts,
+            save_in_theme,
+        } => set(&theme, &opts, save_in_theme),
         Cmd::Stop { theme, all } => stop(theme.as_deref(), all),
         Cmd::Restore { login } => restore(login),
         Cmd::Import { path, fonts } => import_theme(&path, fonts),
@@ -566,10 +716,10 @@ fn start(query: &str, opts: &WidgetArgs) -> Result<()> {
     Ok(())
 }
 
-fn set(query: &str, opts: &WidgetArgs) -> Result<()> {
+fn set(query: &str, opts: &WidgetArgs, save_in_theme: bool) -> Result<()> {
     let t = theme::find(&theme::discover(), query)?;
 
-    if opts.is_empty() {
+    if opts.is_empty() && !save_in_theme {
         let w = Settings::load()?.get_or_default(&t.path);
         let cfg = theme_config::read(&t);
         println!("{}", tr!("“{}”", t.name));
@@ -591,17 +741,35 @@ fn set(query: &str, opts: &WidgetArgs) -> Result<()> {
         return Ok(());
     }
 
-    let (w, applied) = manager::update(&t, |w| opts.apply(w))?;
-    println!("✓ {}", tr!("Settings of “{}”: {}", t.name, describe(&w)));
+    if !opts.is_empty() {
+        let (w, applied) = manager::update(&t, |w| opts.apply(w))?;
+        println!("✓ {}", tr!("Settings of “{}”: {}", t.name, describe(&w)));
+        print_applied(&applied);
+    }
+    if save_in_theme {
+        match manager::save_placement(&t)? {
+            Some(applied) => {
+                println!("✓ {}", tr!("Position and opacity saved in “{}”", t.name));
+                print_applied(&applied);
+            }
+            None => println!(
+                "{}",
+                tr!("Nothing to save: the theme already has this position and opacity")
+            ),
+        }
+    }
+    Ok(())
+}
+
+fn print_applied(applied: &Applied) {
     match applied {
         Applied::Saved => {}
         Applied::Reloaded => println!("  {}", tr!("applied live (conky reloads its config)")),
         Applied::Restarted(launched) => {
-            print_warnings(&launched);
+            print_warnings(launched);
             println!("  {}", tr!("restarted (PID {})", launched.pid));
         }
     }
-    Ok(())
 }
 
 fn stop(query: Option<&str>, all: bool) -> Result<()> {

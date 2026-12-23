@@ -61,7 +61,24 @@ pub enum Item {
     Calendar(Calendar),
     /// Current weather and forecast, from Open-Meteo.
     Weather(Weather),
+    /// Mounted disks, those plugged in later included.
+    Drives(Drives),
     Space,
+}
+
+/// List of the disks, read by the widget itself (see `drives.rs`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Drives {
+    /// Lines kept for disks: the element has this height.
+    pub rows: u32,
+    pub external_only: bool,
+    /// A bar under each disk.
+    pub bars: bool,
+    /// Dot of the accent colour before the name of the external drives.
+    pub mark: bool,
+    /// Name of `/`, and text when there is no disk to show.
+    pub system: String,
+    pub none: String,
 }
 
 /// Weather card: the place, its units and the days of forecast.

@@ -40,10 +40,10 @@ priority = "optional"
 depends = "$auto, conky, fontconfig"
 recommends = "iw, curl"
 extended-description = """\
-conky studio launches and places Conky widgets and starts them at login, \
-on X11, Wayland and GNOME. It imports and repairs themes, converts old \
-ones, and edits them with a live preview: settings form, code view and a \
-layout editor with styled bars, graphs, gauges and looks."""
+conky studio starts, places and designs Conky desktop widgets, and starts \
+them at login, on X11, Wayland and GNOME. It imports and repairs themes, \
+converts old ones, and edits them with a live preview: settings form, code \
+view and a layout editor with clocks, gauges, graphs, weather and disks."""
 assets = [
     ["target/release/conky-studio-gui", "usr/bin/", "755"],
     ["target/release/conky-studio", "usr/bin/", "755"],
@@ -51,5 +51,6 @@ assets = [
     ["../../data/icons/hicolor/scalable/apps/io.github.conky_studio.ConkyStudio.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
     ["../../data/icons/hicolor/symbolic/apps/io.github.conky_studio.ConkyStudio-symbolic.svg", "usr/share/icons/hicolor/symbolic/apps/", "644"],
     ["../../target/deb-assets/locale/fr/LC_MESSAGES/conky-studio.mo", "usr/share/locale/fr/LC_MESSAGES/", "644"],
+    ["../../data/io.github.conky_studio.ConkyStudio.metainfo.xml", "usr/share/metainfo/", "644"],
     ["../../README.md", "usr/share/doc/conky-studio/", "644"],
 ]

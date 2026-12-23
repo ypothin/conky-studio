@@ -4,6 +4,7 @@
 
 mod calendar;
 mod dial;
+mod drives;
 mod meters;
 mod panel;
 mod shapes;
@@ -12,6 +13,7 @@ mod weather;
 use super::*;
 use calendar::*;
 use dial::*;
+use drives::*;
 pub(super) use meters::*;
 pub(super) use panel::*;
 pub(super) use shapes::*;
@@ -173,6 +175,7 @@ pub(super) fn draw_block(cr: &Context, p: &Placed, items: &[Drawn]) {
             Drawn::Dial(g) => draw_dial(cr, p, x + g.cx, y + g.cy, g, PREVIEW_TIME),
             Drawn::Calendar(g) => draw_calendar(cr, p, x + g.cx, y + g.cy, g),
             Drawn::Weather(g) => draw_weather(cr, p, x, y, w, g),
+            Drawn::Drives(g) => draw_drives(cr, p, x, y, w, g),
         }
     }
 }

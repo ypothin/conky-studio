@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # Builds the RPM package (source and binary) of conky-studio, offline.
+#   ./packaging/build-rpm.sh --source → only the source package (used by COPR)
 #   ./packaging/build-rpm.sh          → target/rpm/RPMS/<arch>/conky-studio-*.rpm
 # Requirements: sudo dnf install rpm-build rpmdevtools gtk4-devel libadwaita-devel \
 #               gtksourceview5-devel wayland-devel gettext desktop-file-utils
 set -euo pipefail
+
+BUILD=-ba
+[ "${1:-}" != --source ] || BUILD=-bs
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 NAME=conky-studio
@@ -29,8 +33,8 @@ tar -C "$STAGE" -cJf "$TOP/SOURCES/$NAME-$VERSION-vendor.tar.xz" vendor
 
 cp "$SRC/packaging/$NAME.spec" "$TOP/SPECS/"
 echo "→ rpmbuild"
-rpmbuild --define "_topdir $TOP" -ba "$TOP/SPECS/$NAME.spec"
+rpmbuild --define "_topdir $TOP" "$BUILD" "$TOP/SPECS/$NAME.spec"
 
 echo "✓ Packages:"
 find "$TOP/RPMS" "$TOP/SRPMS" -name '*.rpm' -printf '  %p\n'
-echo "  Install with: sudo dnf install $TOP/RPMS/$(uname -m)/$NAME-$VERSION-*.rpm"
+[ "$BUILD" = -bs ] || echo "  Install with: sudo dnf install $TOP/RPMS/$(uname -m)/$NAME-$VERSION-*.rpm"

@@ -141,3 +141,61 @@ jobs:
               gh release create "$GITHUB_REF_NAME" dist/* \
                   --repo "$GITHUB_REPOSITORY" --title "conky studio $GITHUB_REF_NAME" "${notes[@]}"
           fi
+
+  # The two jobs below do nothing until their secret exists (see CONTRIBUTING.md).
+  aur:
+    name: Publish on the AUR
+    needs: release
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Tools
+        run: pacman -Syu --noconfirm --needed base-devel git openssh
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: PKGBUILD and .SRCINFO
+        run: |
+          useradd -m builder
+          chown -R builder: "$GITHUB_WORKSPACE"
+          su builder -c ./packaging/build-aur.sh
+      - name: Publish
+        env:
+          AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+        run: |
+          if [ -z "$AUR_SSH_KEY" ]; then
+              echo "::notice::No AUR_SSH_KEY secret: not published on the AUR"
+              exit 0
+          fi
+          work=$(mktemp -d)
+          (umask 077; printf '%s\n' "$AUR_SSH_KEY" > "$work/key")
+          # Key published on https://aur.archlinux.org
+          echo 'aur.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA/k2g6NcyV5jmqwJ2s+zpgZGZ7tpLIcN' > "$work/hosts"
+          export GIT_SSH_COMMAND="ssh -i $work/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$work/hosts -o StrictHostKeyChecking=yes"
+          git clone ssh://aur@aur.archlinux.org/conky-studio.git "$work/aur"
+          cp target/aur/PKGBUILD target/aur/.SRCINFO "$work/aur/"
+          cd "$work/aur"
+          git add PKGBUILD .SRCINFO
+          if git diff --cached --quiet; then
+              echo "Already up to date"
+              exit 0
+          fi
+          git -c user.name=potpot -c user.email=4696293+ypothin@users.noreply.github.com \
+              commit -m "Version ${GITHUB_REF_NAME#v}"
+          git push origin HEAD:master
+
+  copr:
+    name: Build on COPR
+    needs: release
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Ask COPR for a build
+        env:
+          COPR_WEBHOOK: ${{ secrets.COPR_WEBHOOK }}
+        run: |
+          if [ -z "$COPR_WEBHOOK" ]; then
+              echo "::notice::No COPR_WEBHOOK secret: not built on COPR"
+              exit 0
+          fi
+          curl -fsS --retry 3 -X POST "$COPR_WEBHOOK"

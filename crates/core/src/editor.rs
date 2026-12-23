@@ -20,6 +20,7 @@ use crate::import;
 use crate::instances;
 use crate::layout::{self, Layout};
 use crate::manager;
+use crate::placement;
 use crate::process;
 use crate::runtime;
 use crate::settings::Settings;
@@ -220,15 +221,12 @@ impl Session {
     /// screen (for a frame that fills it). Applied right away,
     /// saved in the theme's settings with [`Session::save`].
     pub fn place_top_left(&mut self, margin: u32) -> Result<()> {
-        let Some((monitor, usable)) = self.screen() else {
+        let Some((_, usable)) = self.screen() else {
             return Ok(());
         };
-        // Without a chosen screen, conky aligns on the whole X screen: absolute gaps.
-        let (ox, oy) = if self.screen.is_some() {
-            (monitor.x, monitor.y)
-        } else {
-            (0, 0)
-        };
+        // The gaps count from the chosen screen, otherwise from the first one.
+        let (ox, oy) =
+            placement::reference_screen(&geometry::monitors(), self.screen).map_or((0, 0), |(_, r)| (r.x, r.y));
         // conky places the window at "gap − margin/2".
         let half = (margin / 2) as i32;
         self.options.alignment = Some(backend::Alignment::TopLeft);

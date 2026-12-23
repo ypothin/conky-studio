@@ -8,7 +8,7 @@
 //!   computer offers)
 //! - Themes: [`theme`] (discovery), [`runtime`] (temporary files), [`backend`]
 //!   (X11, layer-shell, XWayland/GNOME), [`theme_config`] (reading the settings of a
-//!   theme without running it), [`settings`], [`paths`], [`convert`] (from 1.9)
+//!   theme without running it), [`placement`] (position, screens), [`settings`], [`paths`], [`convert`] (from 1.9)
 //! - Layouts: [`variables`], [`blocks`] (catalog of elements), [`style`], [`layout`],
 //!   [`looks`], [`text_import`] (from a `conky.text`), [`templates`]
 //! - Widgets: [`instances`] (running conkys), [`window`] (their windows), [`glass`]
@@ -41,6 +41,7 @@ pub mod looks;
 pub mod machine;
 pub mod manager;
 pub mod paths;
+pub mod placement;
 pub mod preview;
 pub mod process;
 pub mod runtime;

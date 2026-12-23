@@ -19,6 +19,7 @@ BuildRequires:  rust
 BuildRequires:  gcc
 BuildRequires:  gettext
 BuildRequires:  desktop-file-utils
+BuildRequires:  libappstream-glib
 BuildRequires:  pkgconfig(gtk4) >= 4.10
 BuildRequires:  pkgconfig(libadwaita-1) >= 1.5
 BuildRequires:  pkgconfig(gtksourceview-5) >= 5.4
@@ -30,10 +31,10 @@ Recommends:     iw
 Recommends:     curl
 
 %description
-conky-studio launches and places Conky widgets and starts them at login,
-on X11, Wayland and GNOME. It imports and repairs themes, converts old
-ones, and edits them with a live preview: settings form, code view and a
-layout editor with styled bars, graphs, gauges and looks.
+conky studio starts, places and designs Conky desktop widgets, and starts
+them at login, on X11, Wayland and GNOME. It imports and repairs themes,
+converts old ones, and edits them with a live preview: settings form, code
+view and a layout editor with clocks, gauges, graphs, weather and disks.
 
 %prep
 %autosetup -n %{name}-%{version}
@@ -65,12 +66,14 @@ install -Dm644 data/icons/hicolor/symbolic/apps/%{app_id}-symbolic.svg \
 mkdir -p %{buildroot}%{_datadir}/applications
 sed "s|@BINDIR@|%{_bindir}|g" data/%{app_id}.desktop.in \
     > %{buildroot}%{_datadir}/applications/%{app_id}.desktop
+install -Dm644 data/%{app_id}.metainfo.xml %{buildroot}%{_metainfodir}/%{app_id}.metainfo.xml
 mkdir -p %{buildroot}%{_datadir}/locale
 cp -a locale/* %{buildroot}%{_datadir}/locale/
 %find_lang %{name}
 
 %check
 desktop-file-validate %{buildroot}%{_datadir}/applications/%{app_id}.desktop
+appstream-util validate-relax --nonet %{buildroot}%{_metainfodir}/%{app_id}.metainfo.xml
 
 %files -f %{name}.lang
 %license LICENSE
@@ -78,6 +81,7 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{app_id}.desktop
 %{_bindir}/conky-studio
 %{_bindir}/conky-studio-gui
 %{_datadir}/applications/%{app_id}.desktop
+%{_metainfodir}/%{app_id}.metainfo.xml
 %{_datadir}/icons/hicolor/scalable/apps/%{app_id}.svg
 %{_datadir}/icons/hicolor/symbolic/apps/%{app_id}-symbolic.svg
 

@@ -78,7 +78,7 @@ pub fn conky_version() -> Option<(u32, u32)> {
 }
 
 /// Adaptation context for a theme with the installed conky.
-fn conky_env(theme: &Theme) -> ConkyEnv {
+pub(crate) fn conky_env(theme: &Theme) -> ConkyEnv {
     let cfg = theme_config::read(theme);
     ConkyEnv {
         // Checked with conky 1.24: `own_window_argb_*` are deprecated there.

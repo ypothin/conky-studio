@@ -15,7 +15,9 @@ use std::time::Duration;
 
 use crate::backend::{self, Backend, Layer};
 use crate::convert;
+use crate::files::write_atomic;
 use crate::import;
+use crate::placement;
 use crate::process;
 use crate::settings::{MAX_START_DELAY, Settings, WidgetSettings};
 use crate::theme::{self, ConfigFormat, Theme};
@@ -139,17 +141,51 @@ pub fn update(theme: &Theme, edit: impl FnOnce(&mut WidgetSettings)) -> Result<(
     edit(&mut w);
     settings.upsert(w.clone());
     settings.save()?;
+    let applied = apply(theme, &w)?;
+    Ok((w, applied))
+}
 
+/// Applies the settings of a theme to its widget, if it is running.
+fn apply(theme: &Theme, w: &WidgetSettings) -> Result<Applied> {
     if !instances::is_running(theme) {
-        return Ok((w, Applied::Saved));
+        return Ok(Applied::Saved);
     }
     let backend = backend::detect().backend;
     if process::reload(theme, backend, &w.options(), w.raw)? {
-        return Ok((w, Applied::Reloaded));
+        return Ok(Applied::Reloaded);
     }
     instances::stop_and_wait(theme, RESTART_TIMEOUT)?;
-    let launched = launch(theme, &w, backend)?;
-    Ok((w, Applied::Restarted(launched)))
+    Ok(Applied::Restarted(launch(theme, w, backend)?))
+}
+
+/// Writes the position and transparency chosen for a theme in the theme
+/// itself, so that they go with it when it is shared. The previous version is
+/// kept in the history. The screen stays a setting: it depends on the computer.
+///
+/// Returns `None` (nothing is done) if nothing was chosen.
+pub fn save_placement(theme: &Theme) -> Result<Option<Applied>> {
+    let _guard = lock();
+    let mut settings = Settings::load()?;
+    let mut w = settings.get_or_default(&theme.path);
+    if !w.has_placement() {
+        return Ok(None);
+    }
+    if theme.format == ConfigFormat::Legacy {
+        return Err(Error::InvalidConfig(tr!("convert the theme to the Lua syntax first")));
+    }
+    let src = std::fs::read_to_string(&theme.path)?;
+    let out = placement::write_in_theme(
+        &src,
+        backend::detect().backend,
+        &w.options(),
+        &process::conky_env(theme),
+    )?;
+    crate::history::snapshot(&theme.path)?;
+    write_atomic(&theme.path, &out)?;
+    w.reset_placement();
+    settings.upsert(w.clone());
+    settings.save()?;
+    apply(theme, &w).map(Some)
 }
 
 /// Result of a stop.

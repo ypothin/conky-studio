@@ -5,6 +5,7 @@ use std::{fs, io};
 
 use walkdir::WalkDir;
 
+use crate::tr;
 use crate::{Error, Result};
 
 /// Maximum size of a file for it to be read as a conky config.
@@ -63,7 +64,7 @@ impl Theme {
 pub fn themes_root() -> Result<PathBuf> {
     dirs::data_dir()
         .map(|d| d.join("conky-studio").join("themes"))
-        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "data directory not found").into())
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, tr!("data folder not found")).into())
 }
 
 /// Locations to search for themes, by priority.

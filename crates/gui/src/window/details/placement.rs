@@ -2,6 +2,13 @@
 
 use super::*;
 
+/// Choice of the screen, shared with the placement with the mouse.
+pub(super) struct ScreenChoice {
+    pub(super) row: adw::ComboRow,
+    /// Gaps to apply with the next screen, when the widget is dropped on it.
+    pub(super) dropped: Rc<Cell<Option<(i32, i32)>>>,
+}
+
 impl Ui {
     /// Position, gaps and background opacity rows. A value left unchanged
     /// stays the theme's (shown as a subtitle).
@@ -12,6 +19,7 @@ impl Ui {
         w: &WidgetSettings,
         cfg: &ThemeConfig,
         ignored: bool,
+        screen: &ScreenChoice,
     ) {
         // Position.
         let theme_alignment = cfg
@@ -76,6 +84,8 @@ impl Ui {
             let theme_alignment = cfg.alignment;
             let (gx, gy) = (gap_x.clone(), gap_y.clone());
             let (sx, sy) = (gap_x.clone(), gap_y.clone());
+            let (dx, dy) = (gap_x.clone(), gap_y.clone());
+            let (current, chosen, dropped) = (screen.row.clone(), screen.row.clone(), screen.dropped.clone());
             row.add(&crate::preview::row(
                 theme,
                 move || {
@@ -90,6 +100,14 @@ impl Ui {
                 move |(x, y)| {
                     sx.set_value(f64::from(x));
                     sy.set_value(f64::from(y));
+                },
+                move || current.selected().checked_sub(1),
+                move |screen, (x, y)| {
+                    // Screen and gaps at once: the widget goes straight to its place.
+                    dropped.set(Some((x, y)));
+                    chosen.set_selected(screen + 1);
+                    dx.set_value(f64::from(x));
+                    dy.set_value(f64::from(y));
                 },
             ));
         }
@@ -118,6 +136,39 @@ impl Ui {
             });
         });
         row.add(&opacity_row);
+
+        // Chosen values written in the theme.
+        let save = gtk::Button::builder()
+            .label(tr!("Save"))
+            .valign(gtk::Align::Center)
+            .sensitive(!ignored && theme.format == ConfigFormat::Lua && editor::is_writable(theme))
+            .build();
+        let save_row = adw::ActionRow::builder()
+            .title(tr!("Save in the theme"))
+            .subtitle(tr!("Its position and transparency go with it when you share it"))
+            .build();
+        save_row.add_suffix(&save);
+        let (weak, t) = (Rc::downgrade(self), theme.clone());
+        save.connect_clicked(move |_| {
+            let (weak, t) = (weak.clone(), t.clone());
+            spawn(
+                {
+                    let t = t.clone();
+                    move || manager::save_placement(&t)
+                },
+                move |res| {
+                    let Some(ui) = weak.upgrade() else { return };
+                    match res {
+                        Ok(Some(_)) => ui.toast(&tr!("Position and transparency saved in the theme")),
+                        Ok(None) => return ui.toast(&tr!("The theme already has this position and transparency")),
+                        Err(e) => return ui.toast(&tr!("Error: {}", e)),
+                    }
+                    ui.reload_themes();
+                    ui.expand(&t);
+                },
+            );
+        });
+        row.add(&save_row);
 
         // Back to the theme's values.
         let reset = gtk::Button::builder()

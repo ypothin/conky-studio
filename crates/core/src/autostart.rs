@@ -32,7 +32,7 @@ impl fmt::Display for Method {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Method::Systemd => f.write_str(&tr!("systemd (user service)")),
-            Method::Xdg => f.write_str("XDG autostart (.desktop)"),
+            Method::Xdg => f.write_str(&tr!("XDG autostart (.desktop file)")),
         }
     }
 }
@@ -57,7 +57,8 @@ impl Status {
 }
 
 fn config_dir() -> Result<PathBuf> {
-    dirs::config_dir().ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "config directory not found").into())
+    dirs::config_dir()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, tr!("configuration folder not found")).into())
 }
 
 pub fn unit_path() -> Result<PathBuf> {

@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.conky_studio.ConkyStudio</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+
+  <name>conky studio</name>
+  <summary>Design, place and start your Conky widgets</summary>
+  <summary xml:lang="fr">Concevoir, placer et lancer vos widgets Conky</summary>
+
+  <developer id="io.github.ypothin">
+    <name>potpot</name>
+  </developer>
+
+  <description>
+    <p>
+      conky studio starts, places and designs Conky desktop widgets, on X11,
+      Wayland and GNOME.
+    </p>
+    <p xml:lang="fr">
+      conky studio lance, place et conçoit des widgets Conky pour le bureau,
+      sous X11, Wayland et GNOME.
+    </p>
+    <ul>
+      <li>Start, stop and place your widgets on any screen, below or above the windows, and start them at login</li>
+      <li xml:lang="fr">Lancer, arrêter et placer vos widgets sur n'importe quel écran, sous ou au-dessus des fenêtres, et les démarrer à l'ouverture de session</li>
+      <li>Design new ones with the mouse: clocks, gauges, graphs, weather, disks, and a live preview on the desktop</li>
+      <li xml:lang="fr">En concevoir de nouveaux à la souris : horloges, jauges, graphiques, météo, disques, avec un aperçu en direct sur le bureau</li>
+      <li>Import themes from archives, install their fonts, repair their paths and convert the old syntax, without running anything</li>
+      <li xml:lang="fr">Importer des thèmes depuis des archives, installer leurs polices, réparer leurs chemins et convertir l'ancienne syntaxe, sans rien exécuter</li>
+      <li>Keep the previous versions of your themes, and export them to share</li>
+      <li xml:lang="fr">Garder les versions précédentes de vos thèmes, et les exporter pour les partager</li>
+    </ul>
+  </description>
+
+  <launchable type="desktop-id">io.github.conky_studio.ConkyStudio.desktop</launchable>
+  <provides>
+    <binary>conky-studio</binary>
+    <binary>conky-studio-gui</binary>
+  </provides>
+  <requires>
+    <display_length compare="ge">768</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+
+  <url type="homepage">https://github.com/ypothin/conky-studio</url>
+  <url type="bugtracker">https://github.com/ypothin/conky-studio/issues</url>
+  <url type="help">https://github.com/ypothin/conky-studio/wiki</url>
+  <url type="vcs-browser">https://github.com/ypothin/conky-studio</url>
+
+  <screenshots>
+    <screenshot type="default">
+      <caption>Your themes, with their previews</caption>
+      <image>https://raw.githubusercontent.com/ypothin/conky-studio/master/docs/screenshots/main-window.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The layout editor</caption>
+      <image>https://raw.githubusercontent.com/ypothin/conky-studio/master/docs/screenshots/editor-layout.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The settings of a theme</caption>
+      <image>https://raw.githubusercontent.com/ypothin/conky-studio/master/docs/screenshots/theme-details.png</image>
+    </screenshot>
+  </screenshots>
+
+  <branding>
+    <color type="primary" scheme_preference="light">#9fd8f5</color>
+    <color type="primary" scheme_preference="dark">#3d4f7a</color>
+  </branding>
+
+  <content_rating type="oars-1.1"/>
+
+  <releases>
+    <release version="0.5.0" date="2026-12-17">
+      <description><p>Frosted glass effect for the blocks, and two looks in the style of macOS.</p></description>
+    </release>
+    <release version="0.4.0" date="2026-12-17">
+      <description><p>The editor opens in the main window, with a Layers tab. Widgets started at login show again on GNOME.</p></description>
+    </release>
+    <release version="0.3.0" date="2026-12-17">
+      <description><p>Calendar dial and weather elements, gallery of themes, palette of elements and modern looks.</p></description>
+    </release>
+    <release version="0.2.0" date="2026-12-12">
+      <description><p>Proportional resizing in the layout editor, and an analog clock.</p></description>
+    </release>
+    <release version="0.1.0" date="2026-12-11">
+      <description><p>First release.</p></description>
+    </release>
+  </releases>
+</component>

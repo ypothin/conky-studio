@@ -20,6 +20,7 @@ DESKTOP_FILE="$APPS_DIR/$APP_ID.desktop"
 ICON_FILE="$ICONS_DIR/scalable/apps/$APP_ID.svg"
 SYMBOLIC_FILE="$ICONS_DIR/symbolic/apps/$APP_ID-symbolic.svg"
 LOCALE_DIR="$PREFIX/share/locale"
+METAINFO_FILE="$PREFIX/share/metainfo/$APP_ID.metainfo.xml"
 
 languages() {
     grep -v '^[[:space:]]*$' "$SRC/po/LINGUAS"
@@ -37,7 +38,7 @@ refresh_caches() {
 }
 
 do_uninstall() {
-    rm -fv "$DESKTOP_FILE" "$ICON_FILE" "$SYMBOLIC_FILE" \
+    rm -fv "$DESKTOP_FILE" "$ICON_FILE" "$SYMBOLIC_FILE" "$METAINFO_FILE" \
         "$BINDIR/conky-studio" "$BINDIR/conky-studio-gui"
     for lang in $(languages); do
         rm -fv "$LOCALE_DIR/$lang/LC_MESSAGES/conky-studio.mo"
@@ -78,6 +79,7 @@ do_install() {
     mkdir -p "$APPS_DIR"
     sed "s|@BINDIR@|$BINDIR|g" "$SRC/data/$APP_ID.desktop.in" > "$DESKTOP_FILE"
     chmod 644 "$DESKTOP_FILE"
+    command install -Dm644 "$SRC/data/$APP_ID.metainfo.xml" "$METAINFO_FILE"
     if command -v desktop-file-validate >/dev/null; then
         desktop-file-validate "$DESKTOP_FILE"
     fi

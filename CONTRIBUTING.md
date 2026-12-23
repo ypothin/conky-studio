@@ -113,7 +113,8 @@ sudo pacman -S --needed base-devel cargo gettext
 ./packaging/build-arch.sh
 ```
 
-The RPM is built offline, from an archive of the crates. Its source package can be sent to COPR.
+The RPM is built offline, from an archive of the crates. Its source package can be sent to COPR:
+`./packaging/build-rpm.sh --source` builds it alone, and `.copr/Makefile` does so on COPR.
 
 ## Releases
 
@@ -127,6 +128,15 @@ For the maintainer:
 The tag runs the `Release` workflow, which builds the three packages and publishes them. To try
 it without publishing, run the workflow by hand (Actions → Release → Run workflow): the packages
 are kept as workflow artifacts.
+
+After the release, the workflow also updates the AUR and COPR, if these secrets exist
+(Settings → Secrets and variables → Actions):
+
+- `AUR_SSH_KEY`: private key of an AUR account that maintains `conky-studio`. The files come
+  from `./packaging/build-aur.sh`.
+- `COPR_WEBHOOK`: address of the custom webhook of the COPR project, ending with
+  `/conky-studio/`. The package there has the source type SCM, the address of this repository and
+  the method `make srpm`.
 
 ## Screenshots
 

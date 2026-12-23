@@ -244,6 +244,14 @@ impl Backend {
         if let Some(screen) = opts.screen {
             o.push(("xinerama_head", screen.to_string()));
         }
+        o.extend(self.placement_overrides(opts, env));
+        o
+    }
+
+    /// The part of [`Backend::lua_overrides`] about the position and the
+    /// background opacity, which a theme can also hold itself.
+    pub(crate) fn placement_overrides(self, opts: &LaunchOptions, env: &ConkyEnv) -> Vec<(&'static str, String)> {
+        let mut o = Vec::new();
         if let Some(alignment) = opts.alignment {
             o.push(("alignment", format!("'{}'", alignment.conky_name())));
         }

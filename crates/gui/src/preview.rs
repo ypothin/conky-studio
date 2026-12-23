@@ -1,6 +1,6 @@
 //! Placement preview: the screens in miniature and the widget, dragged
 //! with the mouse. Dragging changes the gaps (gap_x / gap_y) from the
-//! chosen edge; conky reloads its config and the preview follows the real window.
+//! chosen edge; dropped on another screen, the widget goes to that one. conky reloads its config and the preview follows the real window.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use adw::prelude::*;
 use conky_studio_core::backend::Alignment;
 use conky_studio_core::geometry::{self, Rect};
+use conky_studio_core::placement;
 use conky_studio_core::theme::Theme;
 use conky_studio_core::tr;
 use conky_studio_core::window;
@@ -33,6 +34,23 @@ struct State {
     released: Option<Instant>,
     start_gaps: (i32, i32),
     alignment: Option<Alignment>,
+    /// Screen chosen at the start of the drag (`None`: conky's choice).
+    screen: Option<u32>,
+}
+
+impl State {
+    /// Where the drag leads: another screen, if it changes, and the gaps.
+    fn target(&self) -> Option<(Option<u32>, (i32, i32))> {
+        let (alignment, base) = (self.alignment?, self.base?);
+        Some(placement::moved(
+            &self.monitors,
+            self.screen,
+            alignment,
+            self.start_gaps,
+            &base,
+            self.offset,
+        ))
+    }
 }
 
 /// Mapping from X pixels to preview pixels.
@@ -91,11 +109,14 @@ fn rounded(cr: &gtk::cairo::Context, (x, y, w, h): (f64, f64, f64, f64), r: f64)
 ///
 /// `alignment` gives the current reference edge; `gaps` reads the gaps
 /// shown and `set_gaps` changes them (which applies the new position).
+/// `screen` gives the chosen screen and `set_screen` changes it with the gaps.
 pub fn row(
     theme: &Theme,
     alignment: impl Fn() -> Alignment + 'static,
     gaps: impl Fn() -> (i32, i32) + 'static,
     set_gaps: impl Fn((i32, i32)) + 'static,
+    screen: impl Fn() -> Option<u32> + 'static,
+    set_screen: impl Fn(u32, (i32, i32)) + 'static,
 ) -> adw::PreferencesRow {
     let state = Rc::new(RefCell::new(State::default()));
 
@@ -191,30 +212,43 @@ pub fn row(
             st.released = None;
             st.start_gaps = gaps();
             st.alignment = Some(alignment());
+            st.screen = screen();
         });
     }
     {
         let (s, area) = (state.clone(), area.clone());
         drag.connect_drag_update(move |_, ox, oy| {
-            let new_gaps = {
+            let target = {
                 let mut st = s.borrow_mut();
-                let Some(alignment) = st.alignment else { return };
+                if st.alignment.is_none() {
+                    return;
+                }
                 let Some(layout) = Layout::new(&st.monitors, f64::from(area.width()), f64::from(area.height())) else {
                     return;
                 };
                 st.offset = ((ox / layout.scale).round() as i32, (oy / layout.scale).round() as i32);
-                alignment.drag_gaps(st.start_gaps, st.offset)
+                st.target()
             };
             area.queue_draw();
-            set_gaps(new_gaps);
+            // Over another screen, the widget only moves when it is dropped.
+            if let Some((None, gaps)) = target {
+                set_gaps(gaps);
+            }
         });
     }
     {
         let s = state.clone();
         drag.connect_drag_end(move |_, _, _| {
-            let mut st = s.borrow_mut();
-            if st.alignment.take().is_some() {
-                st.released = Some(Instant::now());
+            let target = {
+                let mut st = s.borrow_mut();
+                let target = st.target();
+                if st.alignment.take().is_some() {
+                    st.released = Some(Instant::now());
+                }
+                target
+            };
+            if let Some((Some(screen), gaps)) = target {
+                set_screen(screen, gaps);
             }
         });
     }
@@ -254,7 +288,8 @@ pub fn row(
                     (_, true) => tr!("Preview unavailable: no X server (XWayland) reachable."),
                     (None, false) => tr!("Start the widget to place it with the mouse."),
                     (Some(_), false) => tr!("Drag the blue rectangle: the widget moves on screen. \
-                         Offsets are counted from the edge chosen in “Position”."),
+                         Offsets are counted from the edge chosen in “Position”. \
+                         Drop it on another screen to move it there."),
                 });
             }
             area.queue_draw();

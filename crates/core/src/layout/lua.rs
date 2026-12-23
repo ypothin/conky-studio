@@ -81,6 +81,19 @@ fn render_element(out: &mut String, p: &Placed, block: &Block, dx: i32, dy: i32,
                 lua_quote(&label),
                 lua_quote(&value)
             ),
+            Drawn::Drives(g) => format!(
+                "{{ t = 'drives', y = {:.3}, s = {:.3}, rh = {:.3}, bh = {:.3}, rows = {}, ext = {}, bars = {}, mark = {}, sys = {}, none = {} }}",
+                g.y,
+                g.s,
+                g.row_h,
+                g.bar_h,
+                g.drives.rows,
+                g.drives.external_only,
+                g.drives.bars,
+                g.drives.mark,
+                lua_quote(&g.drives.system),
+                lua_quote(&g.drives.none)
+            ),
             Drawn::Image { y, h, path } => {
                 format!("{{ t = 'image', y = {y:.3}, h = {h:.3}, path = {} }}", lua_quote(&path))
             }
