@@ -6,6 +6,8 @@ All notable changes to conky studio are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-24
+
 ### Added
 - **Save in the theme** writes the position and transparency you chose in the
   theme itself, so that they go with it when you share it. The previous version
@@ -192,7 +194,8 @@ First release.
   French.
 - RPM, `.deb` and Arch Linux packages.
 
-[Unreleased]: https://github.com/ypothin/conky-studio/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/ypothin/conky-studio/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/ypothin/conky-studio/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/ypothin/conky-studio/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/ypothin/conky-studio/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/ypothin/conky-studio/compare/v0.2.0...v0.3.0

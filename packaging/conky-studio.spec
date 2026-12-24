@@ -4,7 +4,7 @@
 %global app_id io.github.conky_studio.ConkyStudio
 
 Name:           conky-studio
-Version:        0.5.0
+Version:        0.6.0
 Release:        1%{?dist}
 Summary:        Conky widget manager and theme editor
 
@@ -86,6 +86,12 @@ appstream-util validate-relax --nonet %{buildroot}%{_metainfodir}/%{app_id}.meta
 %{_datadir}/icons/hicolor/symbolic/apps/%{app_id}-symbolic.svg
 
 %changelog
+* Thu Dec 24 2026 potpot - 0.6.0-1
+- Launch screen, one window, zoom to the pixel and folding panels in the editor
+- Disks and drives element, more than a hundred variables to insert
+- Save the position in the theme, drag a widget to another screen
+- Keyboard shortcuts window, translated command line, AppStream description
+
 * Thu Dec 17 2026 potpot - 0.5.0-1
 - Frosted glass effect for the blocks: the blurred wallpaper behind the widget
 - Two looks in the style of macOS, dark and light
