@@ -15,6 +15,7 @@ mod parity;
 mod properties;
 mod render;
 mod widgets;
+mod zoom;
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
@@ -32,9 +33,13 @@ use backdrop::Backdrop;
 pub(crate) use render::render_png;
 use render::*;
 use widgets::*;
+use zoom::{Zoom, ZoomBar};
 thread_local! {
     /// Centre guides shown, shared by every editor of the session.
     static GUIDES: Cell<bool> = const { Cell::new(true) };
+    /// Side panels shown (elements and layers; properties), for the session.
+    static LEFT_PANEL: Cell<bool> = const { Cell::new(true) };
+    static RIGHT_PANEL: Cell<bool> = const { Cell::new(true) };
 }
 
 pub struct LayoutView {
@@ -55,6 +60,13 @@ pub struct LayoutView {
     selected: Cell<Option<Sel>>,
     /// Origin and scale of the frame in the drawing area.
     view: Cell<(f64, f64, f64)>,
+    /// Fitted, or the scale and position the user chose.
+    zoom: Cell<Zoom>,
+    zoom_bar: ZoomBar,
+    /// Where the pointer is over the area.
+    pointer: Cell<Option<(f64, f64)>>,
+    /// Origin of the frame when a Ctrl + drag of the view started.
+    panning: Cell<Option<(f64, f64)>>,
     drag: RefCell<Option<Drag>>,
     changed: Box<dyn Fn()>,
     /// Usable area of the widget's screen and conky's margins: (width, height, margin).
@@ -72,6 +84,9 @@ pub struct LayoutView {
     pub redo_button: gtk::Button,
     /// Shows the centre lines of the frame and of the selected block.
     pub guides_button: gtk::ToggleButton,
+    /// Show or fold the side panels, placed by the editor in its bar.
+    pub left_button: gtk::ToggleButton,
+    pub right_button: gtk::ToggleButton,
     /// Wallpaper under the frosted blocks, where it is read, and where the
     /// widget of a given size is on the screens.
     backdrop: Backdrop,
@@ -85,6 +100,9 @@ pub struct LayoutView {
 
 /// Position on the screens of the widget, for a frame of this size.
 type OriginOf = Box<dyn Fn((u32, u32)) -> (i32, i32)>;
+
+/// Zoom shortcut of the canvas.
+type ZoomAction = fn(&LayoutView);
 
 /// Applies choice number `usize` of a list to an element.
 type SetIndex = Box<dyn Fn(&mut Placed, usize)>;
@@ -106,7 +124,6 @@ impl LayoutView {
         let page = adw::PreferencesPage::builder().width_request(400).build();
         let paned = gtk::Paned::builder()
             .orientation(gtk::Orientation::Horizontal)
-            .start_child(&area)
             .end_child(&page)
             .resize_end_child(false)
             .shrink_end_child(false)
@@ -135,6 +152,16 @@ impl LayoutView {
             ))
             .active(GUIDES.get())
             .build();
+        let left_button = gtk::ToggleButton::builder()
+            .icon_name("sidebar-show-symbolic")
+            .tooltip_text(tr!("Elements and layers panel (F9)"))
+            .active(LEFT_PANEL.get())
+            .build();
+        let right_button = gtk::ToggleButton::builder()
+            .icon_name("sidebar-show-right-symbolic")
+            .tooltip_text(tr!("Properties panel (Shift+F9)"))
+            .active(RIGHT_PANEL.get())
+            .build();
         let view = Rc::new(LayoutView {
             widget: widget.clone(),
             outline,
@@ -144,6 +171,8 @@ impl LayoutView {
             folded: RefCell::new(BTreeSet::new()),
             renaming: Cell::new(false),
             guides_button: guides_button.clone(),
+            left_button: left_button.clone(),
+            right_button: right_button.clone(),
             backdrop: Backdrop::default(),
             wallpaper: std::cell::OnceCell::new(),
             origin: RefCell::new(None),
@@ -159,6 +188,10 @@ impl LayoutView {
             groups: RefCell::new(Vec::new()),
             selected: Cell::new(None),
             view: Cell::new((0.0, 0.0, 1.0)),
+            zoom: Cell::new(Zoom::Fit),
+            zoom_bar: ZoomBar::new(),
+            pointer: Cell::new(None),
+            panning: Cell::new(None),
             drag: RefCell::new(None),
             changed: Box::new(changed),
             screen: Box::new(screen),
@@ -169,8 +202,20 @@ impl LayoutView {
         });
 
         *view.me.borrow_mut() = Rc::downgrade(&view);
-        widget.append(&view.sidebar());
-        widget.append(&gtk::Separator::new(gtk::Orientation::Vertical));
+        let sidebar = view.sidebar();
+        let separator = gtk::Separator::new(gtk::Orientation::Vertical);
+        widget.append(&sidebar);
+        widget.append(&separator);
+        for w in [&sidebar, separator.upcast_ref()] {
+            left_button.bind_property("active", w, "visible").sync_create().build();
+        }
+        right_button
+            .bind_property("active", &view.page, "visible")
+            .sync_create()
+            .build();
+        left_button.connect_toggled(|b| LEFT_PANEL.set(b.is_active()));
+        right_button.connect_toggled(|b| RIGHT_PANEL.set(b.is_active()));
+        paned.set_start_child(Some(&view.zoomable()));
         widget.append(&paned);
         view.accept_drops();
         let weak = Rc::downgrade(&view);
@@ -182,21 +227,31 @@ impl LayoutView {
 
         let drag = gtk::GestureDrag::new();
         let weak = Rc::downgrade(&view);
-        drag.connect_drag_begin(move |_, x, y| {
+        drag.connect_drag_begin(move |g, x, y| {
             if let Some(v) = weak.upgrade() {
                 v.area.grab_focus();
-                v.drag_begin(x, y);
+                // Ctrl + drag moves the view, not the selection.
+                if g.current_event_state().contains(gdk::ModifierType::CONTROL_MASK) {
+                    v.pan_begin();
+                } else {
+                    v.drag_begin(x, y);
+                }
             }
         });
         let weak = Rc::downgrade(&view);
         drag.connect_drag_update(move |_, dx, dy| {
             if let Some(v) = weak.upgrade() {
-                v.drag_update(dx, dy);
+                if v.panning.get().is_some() {
+                    v.pan_update(dx, dy);
+                } else {
+                    v.drag_update(dx, dy);
+                }
             }
         });
         let weak = Rc::downgrade(&view);
         drag.connect_drag_end(move |_, _, _| {
             if let Some(v) = weak.upgrade()
+                && !v.pan_end()
                 && let Some(drag) = v.drag.take()
             {
                 if matches!(drag, Drag::ResizePanel { .. }) {
@@ -239,6 +294,40 @@ impl LayoutView {
         // Shortcuts active everywhere in the tab (an entry keeps
         // its own Ctrl+Z).
         let shortcuts = gtk::ShortcutController::new();
+        for (trigger, right) in [("F9", false), ("<Shift>F9", true)] {
+            let weak = Rc::downgrade(&view);
+            shortcuts.add_shortcut(gtk::Shortcut::new(
+                gtk::ShortcutTrigger::parse_string(trigger),
+                Some(gtk::CallbackAction::new(move |_, _| {
+                    if let Some(v) = weak.upgrade() {
+                        let b = if right { &v.right_button } else { &v.left_button };
+                        b.set_active(!b.is_active());
+                    }
+                    glib::Propagation::Stop
+                })),
+            ));
+        }
+        let zooms: [(&str, ZoomAction); 7] = [
+            ("<Control>plus", |v| v.zoom_by(1.25, None)),
+            ("<Control>equal", |v| v.zoom_by(1.25, None)),
+            ("<Control>KP_Add", |v| v.zoom_by(1.25, None)),
+            ("<Control>minus", |v| v.zoom_by(0.8, None)),
+            ("<Control>KP_Subtract", |v| v.zoom_by(0.8, None)),
+            ("<Control>0", |v| v.zoom_fit()),
+            ("<Control>1", |v| v.zoom_to(1.0, None)),
+        ];
+        for (trigger, zoom) in zooms {
+            let weak = Rc::downgrade(&view);
+            shortcuts.add_shortcut(gtk::Shortcut::new(
+                gtk::ShortcutTrigger::parse_string(trigger),
+                Some(gtk::CallbackAction::new(move |_, _| {
+                    if let Some(v) = weak.upgrade() {
+                        zoom(&v);
+                    }
+                    glib::Propagation::Stop
+                })),
+            ));
+        }
         for (trigger, redo) in [("<Control>z", false), ("<Control><Shift>z", true), ("<Control>y", true)] {
             let weak = Rc::downgrade(&view);
             shortcuts.add_shortcut(gtk::Shortcut::new(

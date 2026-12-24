@@ -108,10 +108,23 @@ pub(super) fn build(
     preview_label.set_mnemonic_widget(Some(&preview));
     preview_box.append(&preview_label);
     preview_box.append(&preview);
+    // Widgets "on the desktop" sit under the windows: one click shows them.
+    let show_desktop = gtk::Button::builder()
+        .icon_name("user-desktop-symbolic")
+        .tooltip_text(tr!("Minimize the window to see the preview on the desktop"))
+        .valign(gtk::Align::Center)
+        .build();
+    preview
+        .bind_property("active", &show_desktop, "sensitive")
+        .sync_create()
+        .build();
+    let win = window.clone();
+    show_desktop.connect_clicked(move |_| win.minimize());
+    preview_box.append(&show_desktop);
     let header = adw::HeaderBar::builder().title_widget(&switcher).build();
     let back = gtk::Button::builder()
         .icon_name("go-previous-symbolic")
-        .tooltip_text(tr!("Back to the themes"))
+        .tooltip_text(tr!("Back"))
         .build();
     let title = gtk::Label::builder()
         .css_classes(["heading"])
@@ -125,11 +138,13 @@ pub(super) fn build(
     header.pack_end(&preview_box);
     // Layout undo / redo, shown on its tab.
     let history = gtk::Box::builder().spacing(6).build();
+    history.append(&layout_view.left_button);
     let undo_redo = gtk::Box::builder().css_classes(["linked"]).build();
     undo_redo.append(&layout_view.undo_button);
     undo_redo.append(&layout_view.redo_button);
     history.append(&undo_redo);
     history.append(&layout_view.guides_button);
+    history.append(&layout_view.right_button);
     header.pack_start(&history);
     // Variables for the code, shown on its tab.
     let b = buffer.clone();

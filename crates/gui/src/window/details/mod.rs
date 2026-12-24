@@ -1,4 +1,5 @@
-//! Dialog of a theme: preview, placement settings, repairs, versions, files.
+//! Page of a theme, above the gallery: preview, placement settings, repairs,
+//! versions, files.
 
 mod files;
 mod placement;
@@ -9,14 +10,10 @@ use super::*;
 use placement::ScreenChoice;
 
 impl Ui {
-    /// Settings and details of a theme, in a dialog: preview, display
-    /// layer, screen, position, editor, repairs, versions, files.
+    /// Settings and details of a theme, in a page of the window: preview,
+    /// display layer, screen, position, editor, repairs, versions, files. A
+    /// page already open is replaced (to show the theme again after a change).
     pub(super) fn show_details(self: &Rc<Self>, theme: &Theme) {
-        // Taken out first: closing it runs its "closed" handler at once.
-        let old = self.details.borrow_mut().take();
-        if let Some(old) = old {
-            old.close();
-        }
         let Some(preview) = self
             .rows
             .borrow()
@@ -111,23 +108,20 @@ impl Ui {
         let toolbar = adw::ToolbarView::new();
         toolbar.add_top_bar(&header);
         toolbar.set_content(Some(&page));
-        let dialog = adw::Dialog::builder()
+        let details = adw::NavigationPage::builder()
             .title(display_name(&theme))
-            .content_width(620)
-            .content_height(720)
+            .tag(DETAILS_PAGE)
             .child(&toolbar)
             .build();
-        let weak = Rc::downgrade(self);
-        dialog.connect_closed(move |d| {
-            if let Some(ui) = weak.upgrade()
-                && let Ok(mut open) = ui.details.try_borrow_mut()
-                && open.as_ref() == Some(d)
-            {
-                open.take();
+        let old = self.details.replace(Some(details.clone()));
+        match (old, self.nav.find_page(GALLERY_PAGE)) {
+            // Replaced without animation, the editor above it closed.
+            (Some(_), Some(gallery)) => self.nav.replace(&[gallery, details]),
+            _ => {
+                self.nav.pop_to_tag(GALLERY_PAGE);
+                self.nav.push(&details);
             }
-        });
-        dialog.present(Some(&self.window));
-        *self.details.borrow_mut() = Some(dialog);
+        }
     }
 
     /// Large preview image and a button to (re)generate it.

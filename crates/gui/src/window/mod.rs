@@ -7,6 +7,7 @@
 
 mod details;
 mod dialogs;
+mod shortcuts;
 mod splash;
 mod theme_card;
 mod thumbnails;
@@ -34,6 +35,10 @@ use conky_studio_core::{i18n, n_, tr, trn};
 use gtk::{gio, glib};
 
 use thumbnails::PreviewWidgets;
+
+/// Tags of the pages of the window.
+const GALLERY_PAGE: &str = "gallery";
+const DETAILS_PAGE: &str = "theme";
 
 /// Interval for syncing the widget state with the processes.
 const SYNC_INTERVAL_SECS: u32 = 2;
@@ -84,8 +89,8 @@ struct Ui {
     grid_stack: gtk::Stack,
     count: gtk::Label,
     rows: RefCell<Vec<Row>>,
-    /// Settings and details of a theme, when open.
-    details: RefCell<Option<adw::Dialog>>,
+    /// Page of a theme (settings and details), when open.
+    details: RefCell<Option<adw::NavigationPage>>,
     backend: Backend,
 }
 
@@ -190,6 +195,7 @@ fn gallery(window: &adw::ApplicationWindow, backend: Backend) -> Rc<Ui> {
     menu.append(Some(&tr!("Refresh the list")), Some("win.refresh"));
     menu.append(Some(&tr!("Restart enabled widgets")), Some("win.restore"));
     menu.append(Some(&tr!("Stop all")), Some("win.stop-all"));
+    menu.append(Some(&tr!("Keyboard shortcuts")), Some("win.shortcuts"));
     menu.append(Some(&tr!("About conky studio")), Some("win.about"));
     let menu_button = gtk::MenuButton::builder()
         .icon_name("open-menu-symbolic")
@@ -282,7 +288,13 @@ fn gallery(window: &adw::ApplicationWindow, backend: Backend) -> Rc<Ui> {
 
     // The editor opens as a page above the gallery, in the same window.
     let nav = adw::NavigationView::new();
-    nav.add(&adw::NavigationPage::new(&toolbar, "conky studio"));
+    nav.add(
+        &adw::NavigationPage::builder()
+            .child(&toolbar)
+            .title("conky studio")
+            .tag(GALLERY_PAGE)
+            .build(),
+    );
 
     let ui = Rc::new(Ui {
         window: window.clone(),
@@ -294,6 +306,17 @@ fn gallery(window: &adw::ApplicationWindow, backend: Backend) -> Rc<Ui> {
         rows: RefCell::new(Vec::new()),
         details: RefCell::new(None),
         backend,
+    });
+
+    // The theme page is gone (back button, Escape, swipe).
+    let weak = Rc::downgrade(&ui);
+    ui.nav.connect_popped(move |_, page| {
+        if let Some(ui) = weak.upgrade()
+            && let Ok(mut open) = ui.details.try_borrow_mut()
+            && open.as_ref() == Some(page)
+        {
+            open.take();
+        }
     });
 
     content.append(&autostart_group(&ui));
@@ -396,6 +419,17 @@ fn after_shown(ui: &Rc<Ui>) {
             Box::new({
                 let ui = ui.clone();
                 move || {
+                    let dialog = shortcuts::show(&ui.window);
+                    let window = ui.window.clone();
+                    glib::timeout_add_local_once(Duration::from_millis(1500), move || {
+                        crate::screenshot::save(&window, "shortcuts");
+                        dialog.close();
+                    });
+                }
+            }),
+            Box::new({
+                let ui = ui.clone();
+                move || {
                     if let Ok(t) = theme::find(&theme::discover(), &crate::screenshot::theme()) {
                         ui.show_details(&t);
                     }
@@ -404,16 +438,13 @@ fn after_shown(ui: &Rc<Ui>) {
             Box::new({
                 let ui = ui.clone();
                 move || match ui.details.borrow().as_ref() {
-                    Some(d) => crate::screenshot::save(d, "theme-details"),
+                    Some(_) => crate::screenshot::save(&ui.window, "theme-details"),
                     None => eprintln!("screenshot: no settings dialog"),
                 }
             }),
             Box::new(move || {
                 // Closed once its capture is saved.
-                let open = ui.details.borrow_mut().take();
-                if let Some(d) = open {
-                    d.close();
-                }
+                // Opened above the theme page: closing it goes back there.
                 match theme::find(&theme::discover(), &crate::screenshot::theme()) {
                     Ok(t) => ui.open_editor(t),
                     Err(e) => eprintln!("screenshot: {e}"),
@@ -444,6 +475,12 @@ fn add_actions(ui: &Rc<Ui>) {
                 .license_type(gtk::License::Gpl30)
                 .build()
                 .present(Some(window));
+        })
+        .build();
+
+    let shortcuts = gio::ActionEntry::builder("shortcuts")
+        .activate(|window: &adw::ApplicationWindow, _, _| {
+            shortcuts::show(window);
         })
         .build();
 
@@ -524,9 +561,10 @@ fn add_actions(ui: &Rc<Ui>) {
         .build();
 
     ui.window
-        .add_action_entries([about, stop_all, restore, import_folder, import_file, refresh]);
+        .add_action_entries([about, shortcuts, stop_all, restore, import_folder, import_file, refresh]);
     if let Some(app) = ui.window.application() {
         app.set_accels_for_action("win.refresh", &["<Control>r", "F5"]);
+        app.set_accels_for_action("win.shortcuts", &["<Control>question"]);
     }
 }
 

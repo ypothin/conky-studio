@@ -79,12 +79,10 @@ impl Ui {
     }
 
     /// Opens the editor in the window, above the gallery.
+    /// Above the theme page when it is open: going back returns to it.
     pub(crate) fn open_editor(self: &Rc<Self>, theme: Theme) {
-        let details = self.details.borrow_mut().take();
-        if let Some(details) = details {
-            details.close();
-        }
         let (w1, w2, w3) = (Rc::downgrade(self), Rc::downgrade(self), Rc::downgrade(self));
+        let path = theme.path.clone();
         let callbacks = crate::editor::Callbacks {
             toast: Box::new(move |m| {
                 if let Some(ui) = w1.upgrade() {
@@ -94,6 +92,18 @@ impl Ui {
             closed: Box::new(move || {
                 if let Some(ui) = w2.upgrade() {
                     ui.reload_themes();
+                    // The theme page below shows the theme as it is now.
+                    let open = ui.details.borrow().is_some();
+                    if open
+                        && let Some(t) = ui
+                            .rows
+                            .borrow()
+                            .iter()
+                            .find(|r| r.theme.path == path)
+                            .map(|r| r.theme.clone())
+                    {
+                        ui.show_details(&t);
+                    }
                 }
             }),
             copied: Box::new(move || {

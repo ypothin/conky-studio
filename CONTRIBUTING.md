@@ -151,5 +151,7 @@ GDK_BACKEND=broadway BROADWAY_DISPLAY=:7 ADW_DEBUG_COLOR_SCHEME=prefer-dark \
 CONKY_STUDIO_SCREENSHOTS=docs/screenshots dbus-run-session -- target/debug/conky-studio-gui
 ```
 
-This saves the main window, the settings dialog and the editor of the "Sidebar" theme, then
-quits. `CONKY_STUDIO_SCREENSHOTS_THEME` chooses another theme.
+This saves the launch screen, the main window, the keyboard shortcuts, the page of the
+"Sidebar" theme and its editor (zoomed in, panels folded), then quits. If the broadway captures
+come out a step late (an empty first one), use a headless mutter instead:
+`mutter --headless --wayland --virtual-monitor 1024x768` inside the same `dbus-run-session`. `CONKY_STUDIO_SCREENSHOTS_THEME` chooses another theme.

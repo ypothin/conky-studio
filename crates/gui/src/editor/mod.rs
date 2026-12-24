@@ -136,6 +136,28 @@ fn screenshots(ed: &Rc<Editor>) {
     let (ed2, window) = (ed.clone(), ed.window.clone());
     sequence(vec![
         tab("layout", "editor-layout"),
+        Box::new({
+            let ed = ed.clone();
+            move || {
+                ed.stack.set_visible_child_name("layout");
+                ed.layout_view.zoom_at(12.0, (40.0, 30.0));
+                let ed = ed.clone();
+                glib::timeout_add_local_once(Duration::from_millis(2000), move || save(&ed.window, "editor-zoom"));
+            }
+        }),
+        Box::new({
+            let ed = ed.clone();
+            move || {
+                ed.layout_view.left_button.set_active(false);
+                ed.layout_view.right_button.set_active(false);
+                let ed = ed.clone();
+                glib::timeout_add_local_once(Duration::from_millis(1500), move || {
+                    save(&ed.window, "editor-folded");
+                    ed.layout_view.left_button.set_active(true);
+                    ed.layout_view.right_button.set_active(true);
+                });
+            }
+        }),
         tab("settings", "editor-settings"),
         // Back to the gallery, then close the window (and the application).
         Box::new(move || ed2.request_close(false)),

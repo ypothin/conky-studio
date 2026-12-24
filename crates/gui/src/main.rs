@@ -25,7 +25,13 @@ fn main() -> glib::ExitCode {
         gtk::Window::set_default_icon_name(APP_ID);
         load_css();
     });
-    app.connect_activate(window::build);
+    // One window: launching the application again brings it back.
+    app.connect_activate(
+        |app| match app.active_window().or_else(|| app.windows().into_iter().next()) {
+            Some(window) => window.present(),
+            None => window::build(app),
+        },
+    );
     app.run()
 }
 
@@ -81,6 +87,19 @@ const CSS: &str = "
   border-radius: 99px;
   background-image: linear-gradient(90deg, #5eead4, #38bdf8, #9fd8f5);
   box-shadow: 0 0 12px alpha(#38bdf8, 0.55);
+}
+.key-cap {
+  font-size: 0.85em;
+  font-weight: bold;
+  min-width: 14px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: alpha(currentColor, 0.08);
+  box-shadow: inset 0 -2px alpha(currentColor, 0.15);
+}
+.zoom-bar .drag-handle {
+  padding: 0 4px;
+  opacity: 0.6;
 }
 .layer-row {
   min-height: 34px;

@@ -19,6 +19,17 @@ All notable changes to conky studio are listed here. The format follows
 - **Launch screen**: the logo in a spinning ring and a progress bar, while the
   themes load. The missing previews are now drawn in the background, so the
   window no longer freezes at start.
+- **Zoom in the layout editor**, to place elements to the pixel: Ctrl + wheel
+  or pinch around the pointer, up to 3200 %, Ctrl + drag (or the wheel, or
+  the middle button) to move the view, a pixel grid from 800 %, the position
+  of the pointer, and buttons to fit or show the actual size. The zoom bar
+  moves by its handle.
+- The side panels of the layout editor fold away (buttons in the bar, F9 and
+  Shift+F9), to give the whole width to the frame.
+- **Keyboard shortcuts** window (Ctrl+? or the main menu), with every
+  shortcut of the application.
+- A button next to **Preview** minimizes the window to see the widget on the
+  desktop.
 - More variables to insert: time in 11 cities of the world, keyboard locks,
   workspace, sound volume, graphics card (NVIDIA or AMD, only when there is
   one), memory cache and free memory, free space in %, IPv6 addresses, DNS
@@ -28,6 +39,9 @@ All notable changes to conky studio are listed here. The format follows
   links to the site, the wiki and the issues.
 
 ### Changed
+- One window: the settings of a theme open as a page of the window, like the
+  editor, which goes back to them. Launching conky studio again brings its
+  window back instead of opening a second one.
 - The menu entry describes conky studio as a widget editor, with more keywords.
 - Everything the command line writes is translated, its help and errors included.
 

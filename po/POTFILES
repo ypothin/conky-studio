@@ -83,6 +83,7 @@ crates/gui/src/layout_view/render/panel.rs
 crates/gui/src/layout_view/render/shapes.rs
 crates/gui/src/layout_view/render/weather.rs
 crates/gui/src/layout_view/widgets.rs
+crates/gui/src/layout_view/zoom.rs
 crates/gui/src/main.rs
 crates/gui/src/preview.rs
 crates/gui/src/screenshot.rs
@@ -93,6 +94,7 @@ crates/gui/src/window/details/placement.rs
 crates/gui/src/window/details/repairs.rs
 crates/gui/src/window/dialogs.rs
 crates/gui/src/window/mod.rs
+crates/gui/src/window/shortcuts.rs
 crates/gui/src/window/splash.rs
 crates/gui/src/window/theme_card.rs
 crates/gui/src/window/thumbnails.rs

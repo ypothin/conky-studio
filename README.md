@@ -16,12 +16,18 @@ on X11, Wayland and GNOME. Written in Rust, with GTK4 and libadwaita.
 - **Runs your widgets**: start, stop, place on any screen, below or above the windows,
   and start them at login. Position and opacity change live.
 - **Designs new ones** with the mouse: clocks, gauges, graphs, weather, calendar,
-  layers, ready-made looks, undo, and a preview on the desktop.
+  disks and external drives, layers, ready-made looks, undo, and a preview on the desktop.
+  Zoom up to 3200 % with a pixel grid to place everything to the pixel, and fold the
+  side panels to give the frame the whole window.
+- **More than a hundred variables** to insert in a text, with their real values on the
+  desktop: system, session, world clock, keyboard, sound, graphics card, disks, network…
 - **Frosted glass**: the blurred wallpaper behind a block, as in macOS (GNOME only for now).
 - **Imports themes** from zip, tar or 7z archives, installs their fonts, repairs their paths
   and converts the old 1.9 syntax. Nothing runs on import, and the commands a theme
   will run are listed first.
 - **Keeps previous versions** of the themes you edit, and exports them to share.
+- **One window**: the gallery, the settings of a theme and the editor are pages of the
+  same window. Every keyboard shortcut is listed with Ctrl+?.
 - Works from the **command line** too, in English and French.
 
 ![Theme editor, Layout tab](docs/screenshots/editor-layout.png)
@@ -29,9 +35,21 @@ on X11, Wayland and GNOME. Written in Rust, with GTK4 and libadwaita.
 <details>
 <summary>More screenshots</summary>
 
-The settings of a theme: preview, display layer, screen, position.
+The launch screen, while the themes and their previews load.
 
-![Settings dialog of a theme](docs/screenshots/theme-details.png)
+![Launch screen](docs/screenshots/launch-screen.png)
+
+The settings of a theme, as a page of the window: preview, display layer, screen, position.
+
+![Settings page of a theme](docs/screenshots/theme-details.png)
+
+Zoomed in to place to the pixel, with the side panels folded.
+
+![Theme editor zoomed in, with the pixel grid](docs/screenshots/editor-zoom.png)
+
+All the keyboard shortcuts (Ctrl+?).
+
+![Keyboard shortcuts window](docs/screenshots/shortcuts.png)
 
 The conky settings of a theme, as a form.
 
@@ -57,6 +75,8 @@ To build it yourself, see [Installation](https://github.com/ypothin/conky-studio
 1. Open **conky studio** and click **New theme**, or import one from its menu.
 2. Change what you like in the editor, with **Preview** on to see it on the desktop.
 3. Save, go back, and turn on the switch of the theme.
+
+Press **Ctrl+?** to see every keyboard shortcut.
 
 Or from a terminal:
 

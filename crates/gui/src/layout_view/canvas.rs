@@ -2,9 +2,6 @@
 
 use super::*;
 
-/// Margin around the frame in the preview.
-const PAD: f64 = 24.0;
-
 /// Distance (screen pixels) under which a dragged block or element
 /// sticks to the centre of its frame or block, while the guides are shown.
 const MAGNET: f64 = 6.0;
@@ -13,9 +10,12 @@ impl LayoutView {
     pub(super) fn draw(&self, cr: &Context, aw: f64, ah: f64) {
         let layout = self.layout.borrow();
         let (fw, fh) = (f64::from(layout.width.max(1)), f64::from(layout.height.max(1)));
-        let z = ((aw - 2.0 * PAD) / fw).min((ah - 2.0 * PAD) / fh).clamp(0.05, 2.0);
-        let (ox, oy) = (((aw - fw * z) / 2.0).max(PAD / 2.0), PAD);
-        self.view.set((ox, oy, z));
+        let (ox, oy, z) = zoom::origin(self.zoom.get(), aw, ah, fw, fh);
+        let resized = self.view.replace((ox, oy, z)).2 != z;
+        if resized && let Some(v) = self.me.borrow().upgrade() {
+            // Fitted scale changed with the area: its label, after drawing.
+            glib::idle_add_local_once(move || v.show_level());
+        }
 
         let _ = cr.save();
         cr.translate(ox, oy);
@@ -108,6 +108,9 @@ impl LayoutView {
                 let _ = cr.fill();
             }
         }
+        if z >= zoom::PIXEL_GRID {
+            draw_pixel_grid(cr, (ox, oy, z), (aw, ah), (fw, fh));
+        }
         if self.guides_button.is_active() {
             self.draw_guides(cr, &layout, z);
         }
@@ -171,4 +174,26 @@ impl LayoutView {
             self.changed();
         }
     }
+}
+
+/// Outline of each widget pixel, over the visible part of the frame, for
+/// placing to the pixel.
+fn draw_pixel_grid(cr: &Context, (ox, oy, z): (f64, f64, f64), (aw, ah): (f64, f64), (fw, fh): (f64, f64)) {
+    let x0 = (-ox / z).floor().max(0.0);
+    let x1 = ((aw - ox) / z).ceil().min(fw);
+    let y0 = (-oy / z).floor().max(0.0);
+    let y1 = ((ah - oy) / z).ceil().min(fh);
+    cr.set_source_rgba(1.0, 1.0, 1.0, 0.08);
+    let line = 1.0 / z;
+    let mut x = x0;
+    while x <= x1 {
+        cr.rectangle(x, y0, line, y1 - y0);
+        x += 1.0;
+    }
+    let mut y = y0;
+    while y <= y1 {
+        cr.rectangle(x0, y, x1 - x0, line);
+        y += 1.0;
+    }
+    let _ = cr.fill();
 }
