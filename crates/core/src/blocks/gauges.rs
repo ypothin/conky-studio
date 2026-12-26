@@ -57,6 +57,17 @@ pub(super) fn ring_sources() -> Vec<(String, String)> {
     list
 }
 
+/// Icon of a gauge source, for the small gauges of the calendar.
+pub(super) fn gauge_icon(id: &str) -> &'static str {
+    match id {
+        _ if id.starts_with("fs:") => "disk",
+        "mem" | "swap" => "memory",
+        _ if id.starts_with("temp:") => "temp",
+        _ if id.starts_with("bat:") => "battery",
+        _ => "cpu",
+    }
+}
+
 /// Short name of a gauge source, for the small gauges of the calendar.
 pub(super) fn short_label(id: &str) -> String {
     if let Some(n) = id.strip_prefix("core") {
@@ -212,6 +223,11 @@ pub(super) fn calendar() -> Block {
             gauge("gauge1", tr!("First gauge"), pick(&["fs:/"])),
             gauge("gauge2", tr!("Second gauge"), pick(&["mem"])),
             gauge("gauge3", tr!("Third gauge"), pick(&["temp:", "cpu"])),
+            choice_option(
+                "marks",
+                tr!("In the gauges"),
+                vec![("icons".into(), tr!("Icons")), ("text".into(), tr!("Short names"))],
+            ),
             BlockOption {
                 id: "seconds",
                 label: tr!("Minute and second markers"),
@@ -221,6 +237,12 @@ pub(super) fn calendar() -> Block {
             BlockOption {
                 id: "hours",
                 label: tr!("Hours of the day"),
+                kind: OptKind::Bool,
+                default: OptValue::Bool(true),
+            },
+            BlockOption {
+                id: "gradient",
+                label: tr!("Gradient hour bars"),
                 kind: OptKind::Bool,
                 default: OptValue::Bool(true),
             },
@@ -244,6 +266,7 @@ fn gen_calendar(v: &Values) -> Vec<Item> {
                 text,
                 text_sample: format!("{}{unit}", (sample * max).round()),
                 sample,
+                icon: gauge_icon(id),
             })
         })
         .collect();
@@ -252,5 +275,7 @@ fn gen_calendar(v: &Values) -> Vec<Item> {
         seconds: flag(v, "seconds"),
         hours: flag(v, "hours"),
         twelve: choice(v, "format") == "12h",
+        icons: choice(v, "marks") == "icons",
+        gradient: flag(v, "gradient"),
     })]
 }

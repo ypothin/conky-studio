@@ -6,6 +6,12 @@ All notable changes to conky studio are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Calendar dial**: icons in the small gauges (disk, memory, processor,
+  temperature, battery) instead of their short names, and hour bars filled
+  with a gradient. Both are on by default and can be turned off in the
+  settings of the element.
+
 ## [0.6.0] - 2026-12-24
 
 ### Added

@@ -87,6 +87,8 @@ pub struct CalendarGeometry {
     pub seconds: bool,
     pub hours: bool,
     pub twelve: bool,
+    pub icons: bool,
+    pub gradient: bool,
 }
 
 /// Placed analog clock: center relative to the block, radius.
@@ -321,6 +323,8 @@ pub fn geometry(placed: &Placed, block: &Block) -> (Vec<Drawn>, f64) {
                 seconds,
                 hours,
                 twelve,
+                icons,
+                gradient,
             }) => {
                 let d = f64::from(placed.width).max(80.0);
                 out.push(Drawn::Calendar(CalendarGeometry {
@@ -331,6 +335,8 @@ pub fn geometry(placed: &Placed, block: &Block) -> (Vec<Drawn>, f64) {
                     seconds,
                     hours,
                     twelve,
+                    icons,
+                    gradient,
                 }));
                 top += d;
             }

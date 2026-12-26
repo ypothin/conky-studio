@@ -154,22 +154,25 @@ fn render_element(out: &mut String, p: &Placed, block: &Block, dx: i32, dy: i32,
                     .iter()
                     .map(|t| {
                         format!(
-                            "{{ value = {}, max = {}, label = {}, text = {} }}",
+                            "{{ value = {}, max = {}, label = {}, icon = '{}', text = {} }}",
                             lua_quote(&t.value),
                             t.max,
                             lua_quote(&t.label),
+                            t.icon,
                             lua_quote(&t.text)
                         )
                     })
                     .collect();
                 format!(
-                    "{{ t = 'calendar', cx = {:.3}, cy = {:.3}, r = {:.3}, sec = {}, hrs = {}, h12 = {}, gauges = {{ {} }} }}",
+                    "{{ t = 'calendar', cx = {:.3}, cy = {:.3}, r = {:.3}, sec = {}, hrs = {}, h12 = {}, icons = {}, grad = {}, gauges = {{ {} }} }}",
                     g.cx,
                     g.cy,
                     g.r,
                     g.seconds,
                     g.hours,
                     g.twelve,
+                    g.icons,
+                    g.gradient,
                     gauges.join(", "),
                 )
             }

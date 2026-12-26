@@ -156,10 +156,14 @@ pub(in crate::layout_view) fn draw_calendar(cr: &Context, p: &Placed, cx: f64, c
             set(cr, colour, 1.0);
             arc(cr, gx, gy, gr, -FRAC_PI_2, -FRAC_PI_2 + TAU * frac);
         }
-        font(cr, &p.font, r * 0.032, false);
         set(cr, lc, 1.0);
-        cr.move_to(gx - advance(cr, &gd.label) / 2.0, gy - gr * 0.15);
-        let _ = cr.show_text(&gd.label);
+        if g.icons {
+            gauge_icon(cr, gd.icon, gx, gy - gr * 0.38, gr * 0.3, (gr * 0.075).max(1.0));
+        } else {
+            font(cr, &p.font, r * 0.032, false);
+            cr.move_to(gx - advance(cr, &gd.label) / 2.0, gy - gr * 0.15);
+            let _ = cr.show_text(&gd.label);
+        }
         font(cr, &p.font, r * 0.046, true);
         set(cr, c, 1.0);
         cr.move_to(gx - advance(cr, &gd.text_sample) / 2.0, gy + gr * 0.5);
@@ -207,10 +211,12 @@ pub(in crate::layout_view) fn draw_calendar(cr: &Context, p: &Placed, cx: f64, c
             if f > 0.0 {
                 let fh = (bh * f).max(bw);
                 rounded(cr, x - bw / 2.0, y + bh - fh, bw, fh, bw / 2.0);
-                if k == h {
-                    set(cr, ac2, 1.0);
+                let (colour, alpha) = if k == h { (ac2, 1.0) } else { (ac, 0.85) };
+                if g.gradient {
+                    let pat = linear(0.0, y + bh, 0.0, y, &[(0.0, colour, alpha), (1.0, colour, 0.2)]);
+                    let _ = cr.set_source(&pat);
                 } else {
-                    set(cr, ac, 0.85);
+                    set(cr, colour, alpha);
                 }
                 let _ = cr.fill();
             }
@@ -218,6 +224,68 @@ pub(in crate::layout_view) fn draw_calendar(cr: &Context, p: &Placed, cx: f64, c
             set(cr, lc, if k == h { 1.0 } else { 0.6 });
             cr.move_to(x - advance(cr, &s) / 2.0, y + bh + r * 0.04);
             let _ = cr.show_text(&s);
+        }
+    }
+}
+
+/// Icon of a small gauge (same drawing as `gauge_icon` in the Lua script),
+/// centered on (x, y), `u` half its height, in the current colour.
+pub(in crate::layout_view) fn gauge_icon(cr: &Context, kind: &str, x: f64, y: f64, u: f64, lw: f64) {
+    use std::f64::consts::{PI, TAU};
+    let ellipse = |cy: f64, rx: f64, ry: f64, a0: f64, a1: f64| {
+        let _ = cr.save();
+        cr.translate(x, cy);
+        cr.scale(rx, ry);
+        cr.new_sub_path();
+        cr.arc(0.0, 0.0, 1.0, a0, a1);
+        let _ = cr.restore();
+    };
+    let line = |x0: f64, y0: f64, x1: f64, y1: f64| {
+        cr.move_to(x0, y0);
+        cr.line_to(x1, y1);
+    };
+    cr.set_line_width(lw);
+    match kind {
+        "disk" => {
+            let (w, e) = (u * 0.8, u * 0.28);
+            let (top, bottom) = (y - u + e, y + u - e);
+            ellipse(top, w, e, 0.0, TAU);
+            ellipse(y, w, e, 0.0, PI);
+            ellipse(bottom, w, e, 0.0, PI);
+            line(x - w, top, x - w, bottom);
+            line(x + w, top, x + w, bottom);
+            let _ = cr.stroke();
+        }
+        "memory" => {
+            cr.rectangle(x - u, y - u * 0.45, u * 2.0, u * 0.8);
+            for k in [-0.6, -0.2, 0.2, 0.6] {
+                line(x + k * u, y + u * 0.35, x + k * u, y + u * 0.8);
+            }
+            let _ = cr.stroke();
+        }
+        "temp" => {
+            rounded(cr, x - u * 0.22, y - u, u * 0.44, u * 1.3, u * 0.22);
+            let _ = cr.stroke();
+            disc(cr, x, y + u * 0.55, u * 0.4);
+        }
+        "battery" => {
+            rounded(cr, x - u * 0.55, y - u * 0.75, u * 1.1, u * 1.6, u * 0.12);
+            let _ = cr.stroke();
+            cr.rectangle(x - u * 0.22, y - u, u * 0.44, u * 0.2);
+            cr.rectangle(x - u * 0.32, y + u * 0.05, u * 0.64, u * 0.5);
+            let _ = cr.fill();
+        }
+        _ => {
+            cr.rectangle(x - u * 0.55, y - u * 0.55, u * 1.1, u * 1.1);
+            for k in [-0.25, 0.25] {
+                line(x + k * u, y - u * 0.55, x + k * u, y - u * 0.9);
+                line(x + k * u, y + u * 0.55, x + k * u, y + u * 0.9);
+                line(x - u * 0.55, y + k * u, x - u * 0.9, y + k * u);
+                line(x + u * 0.55, y + k * u, x + u * 0.9, y + k * u);
+            }
+            let _ = cr.stroke();
+            cr.rectangle(x - u * 0.25, y - u * 0.25, u * 0.5, u * 0.5);
+            let _ = cr.fill();
         }
     }
 }

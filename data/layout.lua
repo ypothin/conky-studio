@@ -962,6 +962,63 @@ local function calendar_ring(cr, b, cx, cy, r0, r1, list, lit)
   end
 end
 
+-- Icon of a small gauge, centered on (x, y), u half its height, in the
+-- current colour.
+local function gauge_icon(cr, kind, x, y, u, lw)
+  local function ellipse(cy, rx, ry, a0, a1)
+    cairo_save(cr)
+    cairo_translate(cr, x, cy)
+    cairo_scale(cr, rx, ry)
+    cairo_new_sub_path(cr)
+    cairo_arc(cr, 0, 0, 1, a0, a1)
+    cairo_restore(cr)
+  end
+  local function line(x0, y0, x1, y1)
+    cairo_move_to(cr, x0, y0)
+    cairo_line_to(cr, x1, y1)
+  end
+  cairo_set_line_width(cr, lw)
+  if kind == 'disk' then
+    local w, e = u * 0.8, u * 0.28
+    local top, bottom = y - u + e, y + u - e
+    ellipse(top, w, e, 0, 2 * math.pi)
+    ellipse(y, w, e, 0, math.pi)
+    ellipse(bottom, w, e, 0, math.pi)
+    line(x - w, top, x - w, bottom)
+    line(x + w, top, x + w, bottom)
+    cairo_stroke(cr)
+  elseif kind == 'memory' then
+    cairo_rectangle(cr, x - u, y - u * 0.45, u * 2, u * 0.8)
+    for _, k in ipairs({ -0.6, -0.2, 0.2, 0.6 }) do
+      line(x + k * u, y + u * 0.35, x + k * u, y + u * 0.8)
+    end
+    cairo_stroke(cr)
+  elseif kind == 'temp' then
+    rounded(cr, x - u * 0.22, y - u, u * 0.44, u * 1.3, u * 0.22)
+    cairo_stroke(cr)
+    cairo_new_sub_path(cr)
+    cairo_arc(cr, x, y + u * 0.55, u * 0.4, 0, 2 * math.pi)
+    cairo_fill(cr)
+  elseif kind == 'battery' then
+    rounded(cr, x - u * 0.55, y - u * 0.75, u * 1.1, u * 1.6, u * 0.12)
+    cairo_stroke(cr)
+    cairo_rectangle(cr, x - u * 0.22, y - u, u * 0.44, u * 0.2)
+    cairo_rectangle(cr, x - u * 0.32, y + u * 0.05, u * 0.64, u * 0.5)
+    cairo_fill(cr)
+  else
+    cairo_rectangle(cr, x - u * 0.55, y - u * 0.55, u * 1.1, u * 1.1)
+    for _, k in ipairs({ -0.25, 0.25 }) do
+      line(x + k * u, y - u * 0.55, x + k * u, y - u * 0.9)
+      line(x + k * u, y + u * 0.55, x + k * u, y + u * 0.9)
+      line(x - u * 0.55, y + k * u, x - u * 0.9, y + k * u)
+      line(x + u * 0.55, y + k * u, x + u * 0.9, y + k * u)
+    end
+    cairo_stroke(cr)
+    cairo_rectangle(cr, x - u * 0.25, y - u * 0.25, u * 0.5, u * 0.5)
+    cairo_fill(cr)
+  end
+end
+
 local function draw_calendar_at(cr, b, it, cx, cy, now, values)
   local r = it.r
   local nm = calendar_names()
@@ -1005,10 +1062,14 @@ local function draw_calendar_at(cr, b, it, cx, cy, now, values)
       rgba(cr, c)
       arc(cr, gx, gy, gr, -math.pi / 2, -math.pi / 2 + 2 * math.pi * frac)
     end
-    font(cr, b, r * 0.032, false)
     rgba(cr, b.lc)
-    cairo_move_to(cr, gx - text_width(cr, gd.label) / 2, gy - gr * 0.15)
-    cairo_show_text(cr, gd.label)
+    if it.icons then
+      gauge_icon(cr, gd.icon, gx, gy - gr * 0.38, gr * 0.3, math.max(1, gr * 0.075))
+    else
+      font(cr, b, r * 0.032, false)
+      cairo_move_to(cr, gx - text_width(cr, gd.label) / 2, gy - gr * 0.15)
+      cairo_show_text(cr, gd.label)
+    end
     local s = gd.shown
     font(cr, b, r * 0.046, true)
     rgba(cr, b.c)
@@ -1054,8 +1115,13 @@ local function draw_calendar_at(cr, b, it, cx, cy, now, values)
       if f > 0 then
         local fh = math.max(bw, bh * f)
         rounded(cr, x - bw / 2, y + bh - fh, bw, fh, bw / 2)
-        rgba(cr, k == h and b.ac2 or b.ac, k == h and 1 or 0.85)
-        cairo_fill(cr)
+        local c, alpha = k == h and b.ac2 or b.ac, k == h and 1 or 0.85
+        if it.grad then
+          fill_with(cr, linear(0, y + bh, 0, y, { { 0, c, alpha }, { 1, c, 0.2 } }))
+        else
+          rgba(cr, c, alpha)
+          cairo_fill(cr)
+        end
       end
       local s = tostring(k)
       rgba(cr, b.lc, k == h and 1 or 0.6)

@@ -106,6 +106,9 @@ pub struct Gauge {
     pub text_sample: String,
     /// Fill in the preview (0 to 1).
     pub sample: f64,
+    /// Icon drawn instead of the label when the dial shows icons: "disk",
+    /// "memory", "cpu", "temp" or "battery".
+    pub icon: &'static str,
 }
 
 /// Calendar dial: ring of the months, ring of the weekdays (the current ones
@@ -119,6 +122,10 @@ pub struct Calendar {
     pub hours: bool,
     /// 12-hour time (02:45 PM).
     pub twelve: bool,
+    /// Icons in the gauges instead of their short names.
+    pub icons: bool,
+    /// Hour bars filled with a gradient instead of a flat colour.
+    pub gradient: bool,
 }
 
 /// Analog clock face and hands.

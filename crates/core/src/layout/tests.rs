@@ -43,6 +43,8 @@ fn calendar_dial_is_square_with_its_gauges() {
     assert_eq!((g.cx, g.cy, g.r), (150.0, 150.0, 150.0));
     let labels: Vec<&str> = g.gauges.iter().map(|t| t.label.as_str()).collect();
     assert_eq!(labels, ["RAM", "CPU"], "an empty gauge is left out");
+    let icons: Vec<&str> = g.gauges.iter().map(|t| t.icon).collect();
+    assert_eq!(icons, ["memory", "cpu"]);
 
     let mut panel = Panel::new(String::new(), 0, 0);
     panel.elements.push(e);
@@ -51,6 +53,8 @@ fn calendar_dial_is_square_with_its_gauges() {
     let lua = render_lua(&l, &catalog);
     assert!(lua.contains("t = 'calendar'"));
     assert!(lua.contains(r#"value = "${memperc}""#));
+    assert!(lua.contains("icon = 'memory'"), "the gauges show icons by default");
+    assert!(lua.contains("icons = true, grad = true"));
     assert!(
         lua.contains("calendar = draw_calendar"),
         "the renderer knows the element"

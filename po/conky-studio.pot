@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: conky-studio\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 13:12+0100\n"
+"POT-Creation-Date: 2026-12-26 00:15+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -861,7 +861,7 @@ msgstr ""
 msgid "Empty line"
 msgstr ""
 
-#: crates/core/src/blocks/basic.rs:54 crates/core/src/blocks/gauges.rs:105
+#: crates/core/src/blocks/basic.rs:54 crates/core/src/blocks/gauges.rs:116
 msgid "Thickness"
 msgstr ""
 
@@ -947,7 +947,7 @@ msgstr ""
 msgid "Time in a large font, with the date"
 msgstr ""
 
-#: crates/core/src/blocks/clock.rs:17 crates/core/src/blocks/gauges.rs:209
+#: crates/core/src/blocks/clock.rs:17 crates/core/src/blocks/gauges.rs:220
 msgid "Format"
 msgstr ""
 
@@ -1121,91 +1121,107 @@ msgstr ""
 msgid "Processor temperature"
 msgstr ""
 
-#: crates/core/src/blocks/gauges.rs:83 crates/core/src/blocks/gauges.rs:186
+#: crates/core/src/blocks/gauges.rs:94 crates/core/src/blocks/gauges.rs:197
 #: crates/core/src/style.rs:72
 msgid "None"
 msgstr ""
 
-#: crates/core/src/blocks/gauges.rs:88
+#: crates/core/src/blocks/gauges.rs:99
 msgid "Ring gauge"
 msgstr ""
 
-#: crates/core/src/blocks/gauges.rs:89
+#: crates/core/src/blocks/gauges.rs:100
 msgid "A circular gauge, with an optional inner ring"
 msgstr ""
 
-#: crates/core/src/blocks/gauges.rs:92
+#: crates/core/src/blocks/gauges.rs:103
 msgid "Value"
 msgstr ""
 
-#: crates/core/src/blocks/gauges.rs:93
+#: crates/core/src/blocks/gauges.rs:104
 msgid "Inner ring"
 msgstr ""
 
-#: crates/core/src/blocks/gauges.rs:96
+#: crates/core/src/blocks/gauges.rs:107
 msgid "Shape"
 msgstr ""
 
-#: crates/core/src/blocks/gauges.rs:98
+#: crates/core/src/blocks/gauges.rs:109
 msgid "Gauge (270°)"
 msgstr ""
 
-#: crates/core/src/blocks/gauges.rs:99
+#: crates/core/src/blocks/gauges.rs:110
 msgid "Full circle"
 msgstr ""
 
-#: crates/core/src/blocks/gauges.rs:100
+#: crates/core/src/blocks/gauges.rs:111
 msgid "Half circle"
 msgstr ""
 
-#: crates/core/src/blocks/gauges.rs:111
+#: crates/core/src/blocks/gauges.rs:122
 msgid "Rotation (degrees)"
 msgstr ""
 
-#: crates/core/src/blocks/gauges.rs:117
+#: crates/core/src/blocks/gauges.rs:128
 msgid "Rounded ends"
 msgstr ""
 
-#: crates/core/src/blocks/gauges.rs:123
+#: crates/core/src/blocks/gauges.rs:134
 msgid "Value in the center"
 msgstr ""
 
-#: crates/core/src/blocks/gauges.rs:129
+#: crates/core/src/blocks/gauges.rs:140
 msgid "Label in the center"
 msgstr ""
 
-#: crates/core/src/blocks/gauges.rs:135
+#: crates/core/src/blocks/gauges.rs:146
 msgid "Label (empty: name of the value)"
 msgstr ""
 
-#: crates/core/src/blocks/gauges.rs:203
+#: crates/core/src/blocks/gauges.rs:214
 msgid "Calendar dial"
 msgstr ""
 
-#: crates/core/src/blocks/gauges.rs:204
+#: crates/core/src/blocks/gauges.rs:215
 msgid ""
 "Months and weekdays around the time, with small gauges and the hours of the "
 "day"
 msgstr ""
 
-#: crates/core/src/blocks/gauges.rs:212
+#: crates/core/src/blocks/gauges.rs:223
 msgid "First gauge"
 msgstr ""
 
-#: crates/core/src/blocks/gauges.rs:213
+#: crates/core/src/blocks/gauges.rs:224
 msgid "Second gauge"
 msgstr ""
 
-#: crates/core/src/blocks/gauges.rs:214
+#: crates/core/src/blocks/gauges.rs:225
 msgid "Third gauge"
 msgstr ""
 
-#: crates/core/src/blocks/gauges.rs:217
+#: crates/core/src/blocks/gauges.rs:228
+msgid "In the gauges"
+msgstr ""
+
+#: crates/core/src/blocks/gauges.rs:229
+msgid "Icons"
+msgstr ""
+
+#: crates/core/src/blocks/gauges.rs:229
+msgid "Short names"
+msgstr ""
+
+#: crates/core/src/blocks/gauges.rs:233
 msgid "Minute and second markers"
 msgstr ""
 
-#: crates/core/src/blocks/gauges.rs:223
+#: crates/core/src/blocks/gauges.rs:239
 msgid "Hours of the day"
+msgstr ""
+
+#: crates/core/src/blocks/gauges.rs:245
+msgid "Gradient hour bars"
 msgstr ""
 
 #: crates/core/src/blocks/options.rs:34
