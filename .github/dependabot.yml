@@ -1,4 +1,6 @@
-# Keeps the commit-pinned GitHub Actions up to date (one grouped pull request a month).
+# Keeps the dependencies up to date: one grouped pull request a month for the
+# GitHub Actions (pinned to a commit), and one for the Rust crates. Security
+# fixes are opened right away, apart from this schedule.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -7,4 +9,11 @@ updates:
       interval: monthly
     groups:
       actions:
+        patterns: ['*']
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      crates:
         patterns: ['*']
