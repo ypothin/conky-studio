@@ -15,7 +15,7 @@ on X11, Wayland and GNOME. Written in Rust, with GTK4 and libadwaita.
 
 - **Runs your widgets**: start, stop, place on any screen, below or above the windows,
   and start them at login. Position and opacity change live.
-- **Designs new ones** with the mouse: clocks, gauges, graphs, weather, calendar,
+- **Designs new ones** with the mouse: clocks, gauges, graphs, weather, a calendar dial,
   disks and external drives, layers, ready-made looks, undo, and a preview on the desktop.
   Zoom up to 3200 % with a pixel grid to place everything to the pixel, and fold the
   side panels to give the frame the whole window.
@@ -50,6 +50,11 @@ Zoomed in to place to the pixel, with the side panels folded.
 All the keyboard shortcuts (Ctrl+?).
 
 ![Keyboard shortcuts window](docs/screenshots/shortcuts.png)
+
+The calendar dial: months and weekdays around the time, the minute and second
+markers, small gauges with icons and the hours of the day.
+
+![Calendar dial element](docs/screenshots/calendar-dial.png)
 
 The conky settings of a theme, as a form.
 
