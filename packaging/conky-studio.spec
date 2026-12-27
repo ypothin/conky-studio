@@ -4,7 +4,7 @@
 %global app_id io.github.conky_studio.ConkyStudio
 
 Name:           conky-studio
-Version:        0.6.0
+Version:        0.7.0
 Release:        1%{?dist}
 Summary:        Conky widget manager and theme editor
 
@@ -86,6 +86,9 @@ appstream-util validate-relax --nonet %{buildroot}%{_metainfodir}/%{app_id}.meta
 %{_datadir}/icons/hicolor/symbolic/apps/%{app_id}-symbolic.svg
 
 %changelog
+* Sun Dec 27 2026 potpot - 0.7.0-1
+- Calendar dial: icons in the small gauges and gradient hour bars
+
 * Thu Dec 24 2026 potpot - 0.6.0-1
 - Launch screen, one window, zoom to the pixel and folding panels in the editor
 - Disks and drives element, more than a hundred variables to insert

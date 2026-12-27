@@ -6,6 +6,8 @@ All notable changes to conky studio are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-27
+
 ### Added
 - **Calendar dial**: icons in the small gauges (disk, memory, processor,
   temperature, battery) instead of their short names, and hour bars filled
@@ -200,7 +202,8 @@ First release.
   French.
 - RPM, `.deb` and Arch Linux packages.
 
-[Unreleased]: https://github.com/ypothin/conky-studio/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/ypothin/conky-studio/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/ypothin/conky-studio/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/ypothin/conky-studio/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/ypothin/conky-studio/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/ypothin/conky-studio/compare/v0.3.0...v0.4.0
